@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>CDP 테스트 앱</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        font: 20px sans-serif;
+        background: #fff;
+      }
+      body > * {
+        margin: 8px 0;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="count">0</p>
+    <button id="rename" onclick="document.title = '바뀐 제목'">제목 바꾸기</button>
+    <input id="text" style="font: 20px sans-serif; width: 300px" />
+    <select id="pick" style="font: 20px sans-serif">
+      <option>하나</option>
+      <option>둘</option>
+      <option>셋</option>
+    </select>
+    <script>
+      // 화면이 계속 바뀌게 (프레임이 끊기지 않고 옴)
+      let n = 0;
+      setInterval(() => {
+        document.getElementById("count").textContent = String(++n);
+      }, 100);
+    </script>
+  </body>
+</html>

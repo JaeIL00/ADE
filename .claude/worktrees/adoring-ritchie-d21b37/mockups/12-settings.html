@@ -1,0 +1,1254 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>12 설정 · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    /* ---------- 설정 창 셸 ---------- */
+    .p12-win { grid-template-rows: var(--titlebar-h) minmax(0, 1fr); }
+    .p12-tb { padding: 0 var(--space-6); }
+    .p12-title { flex: 1; text-align: center; font: 600 13px/18px var(--font-ui); }
+    .p12-tb-pad { width: 64px; flex: none; }
+    .p12-navsearch { margin: 0 0 var(--space-4); }
+    .p12-navrow { gap: var(--space-4); }
+    .p12-navrow svg.lucide { width: 14px; height: 14px; color: var(--text-secondary); }
+    .p12-navrow.selected svg.lucide { color: var(--accent); }
+    .p12-navrow .dot { margin-left: auto; }
+
+    /* v0.2: 페이지형 여백 · 구분선 예산 (공통 .settings 를 페이지에서 보정) */
+    .p12-win .settings-nav { border-right: 0; padding: var(--space-4) var(--space-4); }
+    .p12-win .settings-body { padding: var(--inset-dialog) var(--inset-page); gap: var(--stack-xl); }
+
+    /* 본문 섹션 */
+    .p12-sec { display: flex; flex-direction: column; gap: var(--stack-sm); }
+    .p12-gt { font: 600 11px/14px var(--font-ui); color: var(--text-secondary); padding: 0 var(--inset-card); }
+    .p12-lead { font: 400 12px/18px var(--font-ui); color: var(--text-secondary); }
+    .p12-ctrl { display: flex; align-items: center; gap: var(--space-3); flex: none; }
+    .form-row .label .hint.warn { color: var(--warning); }
+    .form-row .label .hint.err { color: var(--danger); }
+    .p12-path { font: 400 11.5px/16px var(--font-mono); color: var(--text-secondary); }
+    .p12-row-col { flex-direction: column; align-items: stretch; gap: var(--space-4); }
+    .p12-row-danger { background: var(--danger-subtle); }
+    .form-row.p12-row-danger:first-child { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+    .p12-row-hover { background: var(--bg-hover); }
+    .p12-disabled { opacity: 0.4; }
+
+    /* 강조 색 견본 */
+    .p12-sw { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px var(--separator); }
+    .p12-sw.claude { background: var(--accent); }
+    .p12-sw.system { background: var(--text-link); }
+
+    /* 슬라이더 (50~100%) */
+    .p12-slider { position: relative; width: 180px; height: 16px; flex: none; }
+    .p12-slider .track { position: absolute; left: 0; right: 0; top: 6px; height: 4px; border-radius: var(--radius-full); background: var(--separator-strong); }
+    .p12-slider .fill { position: absolute; left: 0; top: 6px; height: 4px; border-radius: var(--radius-full); background: var(--accent); width: calc((var(--v) - 50) / 50 * 100%); }
+    .p12-slider .thumb { position: absolute; top: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--bg-surface-raised); box-shadow: inset 0 0 0 1px var(--separator-strong), var(--shadow-sm); left: calc((var(--v) - 50) / 50 * 100% - 8px); }
+    .p12-slider .mark { position: absolute; top: 3px; width: 1px; height: 10px; background: var(--text-tertiary); left: calc((var(--m) - 50) / 50 * 100%); }
+    .p12-val { width: 40px; text-align: right; font: 600 13px/18px var(--font-ui); font-variant-numeric: tabular-nums; }
+
+    /* 코드 한 줄 · 입력 */
+    .p12-cmd { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-2) 0 var(--space-4); height: var(--control-md); border-radius: var(--radius-md); background: var(--bg-surface-sunken); box-shadow: inset 0 0 0 1px var(--separator); font: 400 12px/16px var(--font-mono); }
+    .p12-cmd .dim { color: var(--text-tertiary); }
+    .p12-num { width: 88px; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+    .p12-textarea { font: 400 12px/18px var(--font-mono); white-space: pre-wrap; min-height: 110px; background: var(--bg-surface); }
+    .p12-textarea .cm { font-style: normal; }
+    .p12-searched { display: flex; flex-direction: column; gap: 2px; font: 400 11.5px/16px var(--font-mono); color: var(--text-secondary); }
+    .p12-searched span { display: flex; align-items: center; gap: var(--space-3); }
+    .p12-searched svg.lucide { width: 12px; height: 12px; color: var(--text-tertiary); }
+
+    /* 프로젝트 행 */
+    .p12-proj-ico { width: 28px; height: 28px; border-radius: var(--radius-sm); background: var(--accent-subtle); color: var(--accent); display: flex; align-items: center; justify-content: center; flex: none; }
+    .p12-proj-ico svg.lucide { width: 14px; height: 14px; }
+    .p12-meta { font: 400 11.5px/16px var(--font-ui); color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* 표 (기억된 설정 · 단축키) */
+    .p12-table { width: 100%; border-collapse: collapse; font: 400 12px/16px var(--font-ui); }
+    .p12-table th { font: 600 11px/14px var(--font-ui); color: var(--text-secondary); text-align: left; padding: var(--space-4) var(--space-5) var(--space-3); border-bottom: 1px solid var(--separator); }
+    .p12-table td { padding: 0 var(--space-5); height: 32px; border-bottom: 1px solid var(--separator); white-space: nowrap; }
+    .p12-table tr:last-child td { border-bottom: 0; }
+    .p12-table .grp td { height: var(--bar-sm); font: 600 11px/14px var(--font-ui); color: var(--text-tertiary); background: var(--bg-hover); }
+    .p12-table .r { text-align: right; }
+    .p12-table .kbd + .kbd { margin-left: var(--space-2); }
+    .p12-table .scope { color: var(--text-secondary); }
+    .p12-searchbar { display: flex; align-items: center; gap: var(--space-5); }
+    .p12-searchbar .input { width: 240px; }
+    /* v0.2 신규 화면 */
+    .p12-gap-xs { gap: var(--space-2); }
+    .p12-gap-lg { gap: var(--space-6); }
+    .p12-label-col { display: flex; flex-direction: column; gap: var(--space-1); }
+    .p12-lead-inset { padding: 0 var(--inset-card); }
+    .p12-rowlock { width: var(--control-sm); height: var(--control-sm); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+    .p12-checks { display: flex; flex-direction: column; gap: var(--space-2); padding-left: var(--space-1); }
+    .p12-check-row { display: flex; align-items: center; gap: var(--space-4); height: var(--control-sm); font-size: 12px; }
+    .p12-check-row .mono { font-size: 11.5px; }
+    .p12-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--stack-md); }
+    .p12-preset { display: flex; flex-direction: column; align-items: center; gap: var(--stack-xs); }
+    .p12-preset .mini { width: 100%; height: 72px; display: grid; gap: 3px; padding: var(--space-2); border-radius: var(--radius-md); background: var(--vibrancy-sidebar); box-shadow: inset 0 0 0 1px var(--separator); }
+    .p12-preset .mini i { display: block; border-radius: var(--radius-xs); background: var(--bg-surface); box-shadow: 0 0 0 1px var(--separator); }
+    .p12-preset .mini .p12-m-act, .p12-preset .mini .p12-m-side { background: transparent; box-shadow: none; }
+    .p12-preset .mini .p12-m-rv { display: grid; grid-template-rows: 1fr 0.55fr; gap: 3px; }
+    .p12-preset.on .mini { box-shadow: 0 0 0 2px var(--accent); }
+    .p12-preset-label { gap: var(--space-2); font: 500 12px/16px var(--font-ui); margin-top: var(--space-2); }
+    .p12-preset.on .p12-preset-label { font-weight: 600; }
+  </style>
+</head>
+<body>
+<main class="board">
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="12-A 설정 창 · 일반과 Claude Code" data-desc="ST-01, ST-02, ST-06, 7.3. 설정은 메인 창과 분리된 <b>macOS 설정 창</b>(⌘,)으로 엽니다. 왼쪽 목록(L0 vibrancy) + 오른쪽 그룹형 폼(macOS 시스템 설정 방식). 변경은 <b>즉시 적용·자동 저장</b>되며 저장 버튼이 없습니다.">
+
+    <div class="frame" data-name="12-01 일반" data-prd="ST-06, 7.3, 12" style="width:760px;height:576px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">일반</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-sec">
+            <div class="p12-gt">모양</div>
+            <div class="form-group" data-component="FormGroup" data-spec="모양 그룹">
+              <div class="form-row" data-spec="테마 (ST-06)">
+                <div class="label"><span>테마</span></div>
+                <div class="segmented" data-component="Segmented" data-note="기본 '시스템' · nativeTheme.themeSource 에 반영 · 전환은 --duration-base 크로스페이드">
+                  <span class="on"><i data-lucide="monitor" class="i12"></i>시스템</span><span><i data-lucide="sun" class="i12"></i>라이트</span><span><i data-lucide="moon" class="i12"></i>다크</span>
+                </div>
+              </div>
+              <div class="form-row" data-spec="재질 강도 (7.3)">
+                <div class="label"><span>재질 강도</span><span class="hint">시스템 '투명도 줄이기'가 켜지면 Tinted로 고정됩니다.</span></div>
+                <div class="segmented" data-note="Clear: tint 알파 −0.12 / Standard: 기본 / Tinted: 불투명, blur 없음">
+                  <span>Clear</span><span class="on">Standard</span><span>Tinted</span>
+                </div>
+              </div>
+              <div class="form-row" data-spec="강조 색">
+                <div class="label"><span>강조 색</span><span class="hint">시스템: macOS 강조 색을 따릅니다.</span></div>
+                <div class="segmented" data-note="시스템 선택 시 systemPreferences.getAccentColor() 로 --accent 덮어씀. 견본 색은 현재 시스템 값을 그대로 표시">
+                  <span class="on"><span class="p12-sw claude"></span>Claude</span><span><span class="p12-sw system"></span>시스템</span>
+                </div>
+              </div>
+              <div class="form-row" data-spec="UI 배율 (12장)">
+                <div class="label"><span>UI 배율</span><span class="hint">90~130% · 에디터 글꼴 크기와는 따로 적용됩니다.</span></div>
+                <span class="select" data-component="Select" data-note="90 / 100 / 110 / 120 / 130% · --font-* 에 배율 곱">100%<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">에디터</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="에디터 글꼴 (ST-06)">
+                <div class="label"><span>글꼴</span><span class="hint">에디터와 터미널에 함께 적용됩니다.</span></div>
+                <span class="select" data-note="설치된 고정폭 글꼴 목록 · 기본 SF Mono"><span class="mono">SF Mono</span><i data-lucide="chevrons-up-down"></i></span>
+              </div>
+              <div class="form-row" data-spec="에디터 글꼴 크기">
+                <div class="label"><span>글꼴 크기</span></div>
+                <span class="select num" data-note="11~20px, 0.5 단위 · 기본 12.5">12.5 px<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">언어</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="언어">
+                <div class="label"><span>언어</span><span class="hint">메뉴 막대는 앱을 다시 시작하면 바뀝니다.</span></div>
+                <span class="select">한국어<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+            </div>
+          </div>
+      </div>
+        </div>
+      </div>
+      <span class="pin" style="left:730px;top:101px;">1</span>
+      <span class="pin" style="left:730px;top:150px;">2</span>
+      <span class="pin" style="left:730px;top:205px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 메뉴 Claude ADE &gt; 설정… 또는 <code>⌘,</code>. 이미 열려 있으면 앞으로 가져옵니다. 창 760×560 기본(최소 680×480), 크기와 마지막 항목을 기억합니다.</p>
+        <p><span class="pin-ref">1</span>테마: 시스템 / 라이트 / 다크. 바꾸는 즉시 메인 창·설정 창 모두 전환.</p>
+        <p><span class="pin-ref">2</span>재질 강도(7.3): Clear / Standard / Tinted. 시스템 "투명도 줄이기"가 켜져 있으면 Tinted에 고정되고 나머지 두 칸은 비활성 + 툴팁 "시스템 설정에서 투명도 줄이기가 켜져 있습니다".</p>
+        <p><span class="pin-ref">3</span>강조 색: Claude(Terracotta) / 시스템. 견본 점은 실제 적용될 색.</p>
+        <ul>
+          <li>레이아웃 (v0.2): 목록 200px + 본문. 본문 여백은 페이지형 규칙(5.2) — 세로 <code>--inset-dialog</code> 24, 가로 <code>--inset-page</code> 40, 섹션 사이 <code>--stack-xl</code> 24, 그룹 제목–그룹 <code>--stack-sm</code> 8. 그룹 제목 시작선 = 행 글자 시작선(12px, <code>--inset-card</code>).</li>
+          <li>구분선 예산(6.2): 목록과 본문 사이 세로선은 없앴습니다(재질 차이로 구분). 그룹 안 행 사이 1px 선은 "표의 행 사이"로 허용. 설정 창 툴바 44px(<code>--bar-lg</code>), 아래 선 없음.</li>
+          <li>목록 (v0.2): 일반 · Claude Code · 새 대화 기본값 · <b>레이아웃</b> · 커밋 메시지 · <b>Git · PR</b> · <b>TypeScript</b> · 사용량 · 프로젝트 · 단축키 (12-D).</li>
+          <li>그룹 제목 11px 600 <code>--text-secondary</code>, 그룹 <code>--radius-lg</code>, 행 최소 44px.</li>
+          <li>컨트롤은 행 오른쪽 정렬, 설명(hint)은 라벨 아래 11.5px. 설정 변경 시 토스트를 띄우지 않습니다(즉시 보이는 변화가 곧 피드백).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="12-02 Claude Code · 정상" data-prd="ST-01, ST-02" style="width:760px;height:560px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">Claude Code</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-sec">
+            <div class="p12-gt">실행 파일</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="실행 파일 경로 (ST-01)">
+                <div class="label"><span>claude 실행 파일</span><span class="p12-path">/opt/homebrew/bin/claude</span></div>
+                <div class="p12-ctrl">
+                  <span class="pill success" data-note="앱 시작 시 로그인 셸의 which claude → 알려진 설치 위치 순으로 탐지"><i data-lucide="check" class="i12"></i>자동 탐지됨</span>
+                  <button class="btn sm secondary" data-note="파일 선택 대화상자 · 선택 후 --version 으로 검증">변경…</button>
+                </div>
+              </div>
+              <div class="form-row" data-spec="버전">
+                <div class="label"><span>버전</span><span class="hint">앱이 지원하는 범위: 2.1.200 이상</span></div>
+                <div class="p12-ctrl"><span class="mono num">2.1.278</span><span class="pill success">호환</span></div>
+              </div>
+              <div class="form-row" data-spec="로그인 셸 환경">
+                <div class="label"><span>로그인 셸 환경 사용</span><span class="hint">zsh 로그인 셸의 PATH와 환경 변수로 claude를 실행합니다.</span></div>
+                <span class="toggle on" data-component="Toggle"></span>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">계정</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="로그인 상태 (ST-02)" data-note="claude 의 인증 상태 조회 결과만 표시 · 토큰·키체인을 읽지 않음 (8장 보안)">
+                <div class="label"><span>로그인 상태</span><span class="hint">앱은 인증 정보를 다루지 않습니다. 로그인과 로그아웃은 터미널의 claude에서 합니다.</span></div>
+                <div class="p12-ctrl"><span class="dot success"></span><span>로그인됨</span><span class="pill">구독 Max</span></div>
+              </div>
+              <div class="form-row" data-spec="다시 확인">
+                <div class="label"><span>마지막 확인</span><span class="hint num">오늘 13:02 · 앱 시작 시와 이 화면을 열 때 확인합니다.</span></div>
+                <button class="btn sm secondary" data-note="경로·버전·로그인을 다시 확인 · 확인 중 라벨 유지 + 앞에 12px 스피너 (11.0 로딩 규칙)"><i data-lucide="refresh-cw" class="i12"></i>다시 확인</button>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">내장 구성 요소</div>
+            <div class="form-group">
+              <div class="form-row">
+                <div class="label"><span>Claude Agent SDK</span><span class="hint">앱에 포함된 버전으로 고정됩니다 (리스크 R3).</span></div>
+                <span class="mono num c-secondary">0.3.12</span>
+              </div>
+            </div>
+          </div>
+      </div>
+        </div>
+      </div>
+      <span class="pin" style="left:730px;top:106px;">1</span>
+      <span class="pin" style="left:730px;top:160px;">2</span>
+      <span class="pin" style="left:730px;top:324px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 설정 &gt; Claude Code. 상태 바의 CLI 점을 클릭해도 이 화면이 열립니다.</p>
+        <p><span class="pin-ref">1</span>경로는 자동 탐지 결과를 모노 글꼴로 표시하고 <code>자동 탐지됨</code> 캡슐을 붙입니다. 직접 지정하면 캡슐이 "직접 지정"으로 바뀌고 [자동 탐지로 되돌리기] 링크가 생깁니다.</p>
+        <p><span class="pin-ref">2</span>버전: <code>claude --version</code> 결과. 지원 범위 밖이면 캡슐 <code>--warning</code> "업데이트 필요" + 상태 바 점 경고(11-01 ⑦).</p>
+        <p><span class="pin-ref">3</span>로그인 상태: 초록 점 + "로그인됨" + 구독 종류. <b>"앱은 인증 정보를 다루지 않습니다"</b>를 항상 hint로 보여줍니다(ST-02, R1).</p>
+        <ul><li>[다시 확인]은 세 항목을 순서대로 다시 검사합니다. 1초 이내에 끝나면 스피너를 보여주지 않습니다.</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="12-03 Claude Code · 탐지 실패" data-prd="ST-01" style="width:760px;height:560px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">Claude Code</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="square-terminal"></i><span>Claude Code</span><span class="dot danger" data-note="문제가 있는 항목에 상태 점"></span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="banner danger rounded" data-component="InlineBanner" data-spec="탐지 실패 배너" data-note="원인 + 다음 행동 (13.1)">
+            <i data-lucide="octagon-alert"></i>
+            <span class="grow">claude 실행 파일을 찾지 못했습니다. 설치했다면 경로를 직접 지정하세요.</span>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">실행 파일</div>
+            <div class="form-group">
+              <div class="form-row p12-row-danger" data-spec="실행 파일 경로 / 실패">
+                <div class="label"><span>claude 실행 파일</span><span class="hint err">찾지 못함 · 아래 위치를 확인했습니다.</span></div>
+                <button class="btn sm primary" data-note="화면의 유일한 Primary · 파일 선택 대화상자 (기본 위치 /opt/homebrew/bin)">경로 선택…</button>
+              </div>
+              <div class="form-row" data-spec="탐지한 위치 목록">
+                <div class="p12-searched">
+                  <span><i data-lucide="x"></i>which claude (zsh 로그인 셸)</span>
+                  <span><i data-lucide="x"></i>/opt/homebrew/bin/claude</span>
+                  <span><i data-lucide="x"></i>/usr/local/bin/claude</span>
+                  <span><i data-lucide="x"></i>~/.local/bin/claude</span>
+                  <span><i data-lucide="x"></i>~/.npm-global/bin/claude</span>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="label"><span>버전</span></div>
+                <span class="c-tertiary">—</span>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">설치</div>
+            <div class="form-group">
+              <div class="form-row p12-row-col" data-spec="설치 안내">
+                <div class="label"><span>Claude Code 설치</span><span class="hint">터미널에서 설치하고 로그인한 뒤 [다시 확인]을 누르세요.</span></div>
+                <div class="p12-cmd" data-note="모노 12px · 오른쪽 복사 버튼 · 복사 후 아이콘 check 로 1.5초"><span class="dim">$</span><span class="grow">npm install -g @anthropic-ai/claude-code</span><div class="icon-btn" title="복사 ⌘C" aria-label="설치 명령 복사"><i data-lucide="copy" class="i14"></i></div></div>
+                <div class="row-flex">
+                  <button class="btn sm secondary" data-note="앱 통합 터미널 새 탭에 명령을 입력만 해 두고 실행은 사용자가 (Enter)"><i data-lucide="square-terminal" class="i12"></i>터미널에서 열기</button>
+                  <button class="btn sm plain"><i data-lucide="refresh-cw" class="i12"></i>다시 확인</button>
+                  <span class="spacer"></span>
+                  <span class="c-link t-callout row-flex" style="gap:var(--space-2);">설치 문서<i data-lucide="external-link" class="i12"></i></span>
+                </div>
+              </div>
+            </div>
+          </div>
+      </div>
+        </div>
+      </div>
+      <span class="pin" style="left:730px;top:73px;">1</span>
+      <span class="pin" style="left:730px;top:162px;">2</span>
+      <span class="pin" style="left:730px;top:241px;">3</span>
+      <span class="pin" style="left:730px;top:444px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 앱 시작 시 claude를 찾지 못함. 메인 창 상태 바는 11-01 ⑧, 채팅 입력창은 "Claude Code를 찾지 못했습니다 [설정 열기]" 배너로 막힙니다. 목록의 Claude Code 항목에 빨간 점.</p>
+        <p><span class="pin-ref">1</span>배너: 원인 + 다음 행동 한 문장.</p>
+        <p><span class="pin-ref">2</span>실패 행은 <code>--danger-subtle</code> 배경. [경로 선택…]이 이 화면의 유일한 Primary.</p>
+        <p><span class="pin-ref">3</span>확인한 위치를 모두 보여줘 "어디를 봤는지"를 숨기지 않습니다(P5).</p>
+        <p><span class="pin-ref">4</span>설치 명령은 복사 가능한 코드 한 줄. [터미널에서 열기]는 명령을 입력만 해 두고 실행하지 않습니다.</p>
+        <ul><li><b>전이</b>: 경로를 고르거나 [다시 확인]에 성공하면 12-02 상태로 바뀌고, 로그인이 안 되어 있으면 12-03b.</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="12-03b Claude Code · 로그인 안 됨" data-prd="ST-02" style="width:760px;height:400px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">Claude Code</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="square-terminal"></i><span>Claude Code</span><span class="dot danger" data-note="문제가 있는 항목에 상태 점"></span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-sec">
+            <div class="p12-gt">실행 파일</div>
+            <div class="form-group">
+              <div class="form-row">
+                <div class="label"><span>claude 실행 파일</span><span class="p12-path">/opt/homebrew/bin/claude</span></div>
+                <span class="pill success"><i data-lucide="check" class="i12"></i>자동 탐지됨</span>
+              </div>
+              <div class="form-row">
+                <div class="label"><span>버전</span></div>
+                <div class="p12-ctrl"><span class="mono num">2.1.278</span><span class="pill success">호환</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">계정</div>
+            <div class="form-group">
+              <div class="form-row p12-row-danger" data-spec="로그인 상태 / 안 됨">
+                <div class="label"><span>로그인 상태</span><span class="hint">터미널에서 <span class="mono">claude</span>를 실행해 로그인하세요. 앱은 인증 정보를 다루지 않습니다.</span></div>
+                <div class="p12-ctrl"><span class="dot danger"></span><span class="c-danger">로그인되지 않음</span></div>
+              </div>
+              <div class="form-row">
+                <div class="label"><span>로그인하기</span><span class="hint">통합 터미널에 <span class="mono">claude</span>를 열어 둡니다. 로그인을 마치면 자동으로 다시 확인합니다.</span></div>
+                <div class="p12-ctrl">
+                  <button class="btn sm secondary" data-note="메인 창 터미널 새 탭에서 claude 실행 · 탭이 종료되면 자동 재확인"><i data-lucide="square-terminal" class="i12"></i>터미널에서 claude 실행</button>
+                  <button class="btn sm plain"><i data-lucide="refresh-cw" class="i12"></i>다시 확인</button>
+                </div>
+              </div>
+            </div>
+          </div>
+      </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 실행 파일은 있지만 claude가 로그인되지 않은 상태로 응답. 상태 바 CLI 점 <code>--danger</code>.</p>
+        <ul>
+          <li>앱은 OAuth·키체인·토큰을 읽거나 저장하지 않습니다(PRD 8장 보안). 로그인은 반드시 <b>사용자가 터미널에서</b> 합니다.</li>
+          <li>[터미널에서 claude 실행]: 메인 창을 앞으로 가져와 통합 터미널 새 탭에서 <code>claude</code>를 실행합니다. 그 탭이 닫히거나 3초마다 상태 확인이 성공하면 이 행이 12-02의 "로그인됨"으로 바뀝니다.</li>
+          <li>API 키 입력란은 만들지 않습니다(구독 로그인 전제, <code>--bare</code> 미사용).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="12-B 대화 · 커밋 · 사용량" data-desc="ST-03, ST-04, ST-05, CF-06, CM-03/04/07. 새 대화의 설정 바 초기값, 커밋 메시지 생성 규칙, 사용량 경고 기준을 정합니다.">
+
+    <div class="frame" data-name="12-04 새 대화 기본값" data-prd="ST-03, CF-06, CF-03, CF-07" style="width:760px;height:536px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">새 대화 기본값</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <p class="p12-lead">새 대화를 시작할 때 설정 바의 초기값입니다. 프로젝트별로 기억된 값이 있으면 그 값을 먼저 씁니다. <span class="c-link">프로젝트 설정 보기</span></p>
+          <div class="p12-sec">
+            <div class="p12-gt">모델</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="기본 모델 (CF-01)">
+                <div class="label"><span>모델</span></div>
+                <span class="select" data-note="목록은 system/init · 모델 조회 결과로 갱신 (하드코딩 금지)"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+              <div class="form-row" data-spec="effort (CF-02)">
+                <div class="label"><span>effort</span></div>
+                <div class="segmented" data-note="모델이 지원하지 않는 단계는 비활성 + 툴팁 '이 모델은 xhigh를 지원하지 않습니다'">
+                  <span>low</span><span>medium</span><span class="on">high</span><span>xhigh</span><span>max</span>
+                </div>
+              </div>
+              <div class="form-row" data-spec="thinking (CF-03) / 잠김">
+                <div class="label"><span class="row-flex" style="gap:var(--space-2);">thinking<i data-lucide="lock" class="i12 c-tertiary"></i></span><span class="hint">Opus 5.5는 thinking을 끌 수 없습니다.</span></div>
+                <span class="toggle on is-disabled" data-note="Opus 5.5 · Fable 계열: 켜진 채 비활성 (R4 모델별 지원 매트릭스)"></span>
+              </div>
+              <div class="form-row" data-spec="thinking 요약 표시">
+                <div class="label"><span>thinking 요약 표시</span><span class="hint">Claude가 생각한 과정을 접힌 요약으로 보여줍니다.</span></div>
+                <span class="toggle on"></span>
+              </div>
+              <div class="form-row" data-spec="1M 컨텍스트 (CF-07)">
+                <div class="label"><span>1M 컨텍스트</span><span class="hint">긴 작업에 유리하지만 한도를 더 빨리 씁니다. <span class="mono">[1m]</span> 모델로 시작합니다.</span></div>
+                <span class="toggle"></span>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">권한</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="기본 권한 모드 (CF-04)">
+                <div class="label"><span>권한 모드</span><span class="hint">전체 허용은 기본값으로 지정할 수 없습니다. 대화마다 확인을 거쳐 켭니다.</span></div>
+                <span class="select" data-note="Plan / 기본 / 편집 자동승인 / Auto 만 선택 가능 (bypassPermissions 제외, CF-05)"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+            </div>
+          </div>
+      </div>
+        </div>
+      </div>
+      <span class="pin" style="left:730px;top:205px;">1</span>
+      <span class="pin" style="left:730px;top:254px;">2</span>
+      <span class="pin" style="left:730px;top:465px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 설정 &gt; 새 대화 기본값. <code>⌘N</code>으로 새 대화를 시작할 때 설정 바(11.11)에 이 값이 들어갑니다.</p>
+        <p><span class="pin-ref">1</span>effort 5단계 segmented. 모델을 바꾸면 지원 범위 밖 단계는 비활성, 선택된 값이 범위 밖이면 가장 가까운 하위 단계로 자동 조정하고 행 hint로 알립니다.</p>
+        <p><span class="pin-ref">2</span>thinking: Opus 5.5·Fable 계열은 켜진 채 잠김(자물쇠 + 이유 문장). Sonnet 5·Haiku 4.5를 고르면 토글이 풀립니다.</p>
+        <p><span class="pin-ref">3</span>권한 모드 목록에서 <b>전체 허용은 빠집니다</b>. 위험한 모드가 기본값이 되는 일을 막습니다(CF-05).</p>
+        <ul><li>우선순위: 대화 중 변경 &gt; 프로젝트별 기억값(WS-04, 12-07) &gt; 이 화면의 기본값.</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="12-05 커밋 메시지" data-prd="ST-04, CM-03, CM-04, CM-05, CM-07" style="width:760px;height:632px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">커밋 메시지</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-sec">
+            <div class="p12-gt">생성</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="생성 모델 (CM-04)">
+                <div class="label"><span>생성 모델</span><span class="hint">한도 소모가 적은 모델을 권장합니다.</span></div>
+                <span class="select" data-note="기본 Haiku 4.5 · 메인 대화와 분리된 일회성 호출 (maxTurns 1, 도구 비활성, 세션 저장 안 함)"><i data-lucide="cpu"></i>Haiku 4.5<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+              <div class="form-row" data-spec="최근 커밋 예시 개수 (CM-03)">
+                <div class="label"><span>최근 커밋 예시</span><span class="hint">저장소의 기존 규칙을 따르도록 함께 보냅니다.</span></div>
+                <span class="select num">10개<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+              <div class="form-row" data-spec="diff 축약 기준 (CM-05)">
+                <div class="label"><span>diff 축약 기준</span><span class="hint">넘으면 파일별 요약과 <span class="mono">git diff --stat</span>으로 줄여 보냅니다.</span></div>
+                <div class="p12-ctrl"><span class="input sm p12-num">50,000</span><span class="c-secondary">자</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">규칙 프롬프트</div>
+            <div class="form-group">
+              <div class="form-row p12-row-col" data-spec="규칙 프롬프트 (CM-04)">
+                <div class="label"><span>기본 규칙</span><span class="hint">저장소 커밋에서 규칙을 찾지 못할 때 이 규칙을 씁니다.</span></div>
+                <div class="textarea p12-textarea is-focus" data-component="Textarea" data-note="모노 12/18 · 최소 110px, 내용에 따라 늘어남 (최대 240px 후 스크롤) · 포커스 링">[타입] 한국어 제목 형식으로 작성하세요.
+타입: feat, fix, refactor, docs, test, chore
+제목은 50자 이내, 명령형이 아닌 명사형으로 끝냅니다.
+본문은 무엇을 바꿨는지보다 왜 바꿨는지를 적습니다.<span class="caret"></span></div>
+                <div class="row-flex">
+                  <button class="btn sm plain" data-note="확인 없이 복원 + 되돌리기 토스트"><i data-lucide="undo-2" class="i12"></i>기본값으로 되돌리기</button>
+                  <span class="spacer"></span>
+                  <span class="t-caption c-tertiary num">142자</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">서명</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="Co-Authored-By (CM-07)">
+                <div class="label"><span>Co-Authored-By 추가</span><span class="p12-path">Co-Authored-By: Claude &lt;noreply@anthropic.com&gt;</span></div>
+                <span class="toggle on"></span>
+              </div>
+            </div>
+          </div>
+      </div>
+        </div>
+      </div>
+      <span class="pin" style="left:730px;top:106px;">1</span>
+      <span class="pin" style="left:730px;top:215px;">2</span>
+      <span class="pin" style="left:730px;top:390px;">3</span>
+      <span class="pin" style="left:730px;top:564px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 설정 &gt; 커밋 메시지. Git 패널의 AI 생성 버튼(<code>sparkles</code>) 우클릭 &gt; "생성 설정…"으로도 엽니다.</p>
+        <p><span class="pin-ref">1</span>생성 모델: 기본 <b>Haiku 4.5</b>(한도 절약, CM-04). 메인 대화와 분리된 일회성 호출입니다.</p>
+        <p><span class="pin-ref">2</span>diff 축약 기준: 기본 50,000자(CM-05). 숫자 입력, 천 단위 쉼표, 범위 10,000~200,000.</p>
+        <p><span class="pin-ref">3</span>규칙 프롬프트: 기본값은 <code>[타입] 한국어 제목</code>. 저장소 최근 커밋에서 규칙을 추론할 수 있으면 그쪽이 우선합니다(PRD Q2). 입력은 0.5초 뒤 자동 저장.</p>
+        <p><span class="pin-ref">4</span>Co-Authored-By: 켜면 생성된 메시지 끝에 한 줄을 붙입니다. 미리보기 문자열을 hint 자리에 모노로 보여줍니다.</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="12-06 사용량" data-prd="ST-05, US-02, 5.7 출처 4" style="width:760px;height:600px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">사용량</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-sec">
+            <div class="p12-gt">경고 기준</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="경고 기준 슬라이더">
+                <div class="label"><span>경고</span><span class="hint">상태 바가 주황색이 되고 한 번 알립니다.</span></div>
+                <div class="p12-ctrl">
+                  <div class="p12-slider" style="--v:80;" data-component="Slider" data-note="범위 50~100%, 5% 단위 스냅 · 위험 기준보다 크게 끌 수 없음 · 기본값 위치에 1px 눈금"><span class="track"></span><span class="fill"></span><span class="mark" style="--m:80;"></span><span class="thumb"></span></div>
+                  <span class="p12-val c-warning">80%</span>
+                </div>
+              </div>
+              <div class="form-row" data-spec="위험 기준 슬라이더">
+                <div class="label"><span>위험</span><span class="hint">빨간색으로 바뀌고 모델 전환을 제안합니다.</span></div>
+                <div class="p12-ctrl">
+                  <div class="p12-slider" style="--v:95;"><span class="track"></span><span class="fill"></span><span class="mark" style="--m:95;"></span><span class="thumb"></span></div>
+                  <span class="p12-val c-danger">95%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">알림</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="알림 방식">
+                <div class="label"><span>알림 방식</span><span class="hint">자동: 창이 활성이면 앱 안 토스트, 비활성이면 macOS 알림</span></div>
+                <div class="segmented"><span class="on">자동</span><span>앱 안만</span><span>끄기</span></div>
+              </div>
+              <div class="form-row" data-spec="모델 전환 제안">
+                <div class="label"><span>위험 기준에서 모델 전환 제안</span><span class="hint">채팅에 Sonnet 5 · medium 전환 버튼을 보여줍니다.</span></div>
+                <span class="toggle on"></span>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">실험 기능</div>
+            <div class="form-group">
+              <div class="form-row p12-row-col" data-spec="비공식 사용률 조회 (5.7 출처 4)">
+                <div class="row-flex" style="gap:var(--space-6);">
+                  <div class="label grow" style="display:flex;flex-direction:column;gap:2px;"><span class="row-flex" style="gap:var(--space-3);">비공식 사용률 조회<span class="pill warning">실험</span></span><span class="hint">경고 구간 밖에서도 5시간·주간 %를 채웁니다.</span></div>
+                  <span class="toggle" data-note="기본 꺼짐 · 켤 때 확인 대화상자 없음(되돌릴 수 있음), 대신 아래 경고를 항상 표시"></span>
+                </div>
+                <div class="notice warning" data-spec="실험 기능 경고">
+                  <i data-lucide="triangle-alert"></i>
+                  <div>공식 인터페이스가 아니어서 Claude Code 업데이트로 언제든 동작하지 않을 수 있습니다. 끄면 <span class="mono">rate_limit_event</span> 값만 씁니다.</div>
+                </div>
+              </div>
+              <div class="form-row p12-disabled" data-spec="조회 간격 / 비활성">
+                <div class="label"><span>조회 간격</span><span class="hint">실험 기능을 켜면 바꿀 수 있습니다.</span></div>
+                <span class="select">5분<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+            </div>
+          </div>
+      </div>
+        </div>
+      </div>
+      <span class="pin" style="left:730px;top:133px;">1</span>
+      <span class="pin" style="left:730px;top:261px;">2</span>
+      <span class="pin" style="left:730px;top:446px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 설정 &gt; 사용량. 한도 팝오버(11-02)의 "변경…" 또는 값 없음 팝오버(11-03)의 "설정 열기"로도 옵니다.</p>
+        <p><span class="pin-ref">1</span>경고·위험 슬라이더: 50~100%, 5% 단위. 두 값은 서로를 넘을 수 없습니다(경고 &lt; 위험). 값 글자는 해당 상태 색 + 숫자로 함께 표시. 기본값 위치에 1px 눈금.</p>
+        <p><span class="pin-ref">2</span>알림 방식: 자동 / 앱 안만 / 끄기. 끄기여도 상태 바 색은 바뀝니다(상태는 항상 정직하게).</p>
+        <p><span class="pin-ref">3</span>실험 기능(PRD 5.7 출처 4): 기본 꺼짐, <code>실험</code> 캡슐 + 경고 문구를 항상 노출. 끈 상태에서 하위 행(조회 간격)은 opacity 0.4.</p>
+        <ul><li>켜면 상태 바 값의 출처 표기가 "비공식 조회 · 13:05"로 바뀌어 공식 값과 구분됩니다(11-02 출처 줄).</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="12-C 프로젝트 · 단축키 · 다크" data-desc="WS-03 신뢰 목록과 WS-04 프로젝트별 기억된 설정, 14장 단축키 목록. 마지막은 다크 테마 확인용.">
+
+    <div class="frame" data-name="12-07 프로젝트" data-prd="WS-03, WS-04" style="width:760px;height:520px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">프로젝트</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-sec">
+            <div class="p12-gt">신뢰한 프로젝트</div>
+            <div class="form-group" data-component="TrustedProjectList" data-note="신뢰 일시 내림차순 · 행 hover 시에만 [신뢰 해제] 강조">
+              <div class="form-row">
+                <span class="p12-proj-ico"><i data-lucide="folder"></i></span>
+                <div class="label"><span class="t-headline">my-app</span><span class="p12-path">~/project/my-app</span></div>
+                <span class="p12-meta">9월 12일 신뢰</span>
+                <button class="btn sm plain">신뢰 해제</button>
+              </div>
+              <div class="form-row p12-row-hover" data-spec="행 / hover">
+                <span class="p12-proj-ico"><i data-lucide="folder"></i></span>
+                <div class="label"><span class="t-headline">claude-ade</span><span class="p12-path">~/Desktop/project/claude-ade</span></div>
+                <span class="p12-meta">9월 3일 신뢰</span>
+                <button class="btn sm secondary" data-note="확인 없이 해제 + 되돌리기 토스트 (R3 아님: 다음에 열 때 다시 확인할 뿐)">신뢰 해제</button>
+              </div>
+              <div class="form-row">
+                <span class="p12-proj-ico"><i data-lucide="folder"></i></span>
+                <div class="label"><span class="t-headline">dotfiles</span><span class="p12-path">~/dotfiles</span></div>
+                <span class="p12-meta">8월 28일 신뢰</span>
+                <button class="btn sm plain">신뢰 해제</button>
+              </div>
+            </div>
+            <p class="p12-lead" style="padding:0 var(--space-5);">신뢰를 해제하면 다음에 열 때 hooks · <span class="mono">.mcp.json</span> · <span class="mono">.claude/settings.json</span> 확인을 다시 거칩니다.</p>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">프로젝트별 기억된 설정</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="기억 켜기 (WS-04)">
+                <div class="label"><span>마지막 설정 기억</span><span class="hint">모델 · effort · 권한 모드를 프로젝트마다 기억해 새 대화에 씁니다.</span></div>
+                <span class="toggle on"></span>
+              </div>
+              <div class="form-row" style="padding:0;">
+                <table class="p12-table" data-component="RememberedSettingsTable">
+                  <thead><tr><th>프로젝트</th><th>모델</th><th>effort</th><th>권한 모드</th><th></th></tr></thead>
+                  <tbody>
+                    <tr><td>my-app</td><td>Opus 5.5</td><td>high</td><td>기본 모드</td><td class="r"><div class="icon-btn" title="기억된 설정 지우기" aria-label="기억된 설정 지우기"><i data-lucide="x" class="i14"></i></div></td></tr>
+                    <tr><td>claude-ade</td><td>Sonnet 5</td><td>medium</td><td class="c-accent">편집 자동승인</td><td class="r"><div class="icon-btn" title="기억된 설정 지우기" aria-label="기억된 설정 지우기"><i data-lucide="x" class="i14"></i></div></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+      </div>
+        </div>
+      </div>
+      <span class="pin" style="left:730px;top:158px;">1</span>
+      <span class="pin" style="left:730px;top:427px;">2</span>
+      <div class="notes">
+        <p><b>상황</b>: 설정 &gt; 프로젝트. 신뢰 확인 시트(WS-03, 11.17)에서 [신뢰하고 열기]를 누른 프로젝트가 여기에 쌓입니다.</p>
+        <p><span class="pin-ref">1</span>신뢰 목록: 이름 + 경로(모노) + 신뢰 날짜(13.3 표기). [신뢰 해제]는 평소 Plain, 행 hover 시 Secondary로 드러납니다. 해제는 되돌릴 수 있어 확인 대화상자 없이 실행 + 되돌리기 토스트.</p>
+        <p><span class="pin-ref">2</span>기억된 설정(WS-04): 프로젝트에서 마지막으로 쓴 모델·effort·권한 모드. 권한 모드는 설정 바와 같은 색 규칙(편집 자동승인 <code>--accent</code>). 전체 허용은 기억하지 않습니다.</p>
+        <ul><li>현재 열려 있는 프로젝트의 신뢰를 해제하면 hooks·MCP는 즉시 멈추지 않고, 다음에 열 때부터 적용된다는 hint를 행 아래에 한 줄 추가합니다.</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="12-08 단축키" data-prd="14장, 6.3, LY-02, LY-04, LY-05, TS-02, CH-13" style="width:760px;height:900px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">단축키</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-searchbar">
+            <div class="input sm" data-component="SearchField" data-note="동작 이름 · 키 기호 모두 검색 (예: '⌘⇧' 입력 시 해당 조합만)"><i data-lucide="search" class="i14 c-tertiary"></i><span class="ph">단축키 검색</span></div>
+            <span class="t-callout c-secondary">보기 전용 · 키 변경은 이후 버전에서 지원</span>
+          </div>
+          <div class="form-group" data-component="ShortcutTable" data-note="행 32px · 키캡은 --text-tertiary 대신 기본 kbd 스타일 (여기서는 정보 자체이므로)">
+            <table class="p12-table">
+              <thead><tr><th>동작</th><th>단축키</th><th>범위</th></tr></thead>
+              <tbody>
+                <tr class="grp"><td colspan="3">일반</td></tr>
+                <tr><td>새 대화</td><td><span class="kbd">⌘N</span></td><td class="scope">전역</td></tr>
+                <tr><td>폴더 열기</td><td><span class="kbd">⌘O</span></td><td class="scope">전역</td></tr>
+                <tr><td>파일 빠른 열기</td><td><span class="kbd">⌘P</span></td><td class="scope">전역</td></tr>
+                <tr><td>명령 팔레트</td><td><span class="kbd">⌘K</span></td><td class="scope">전역</td></tr>
+                <tr><td>설정</td><td><span class="kbd">⌘,</span></td><td class="scope">전역</td></tr>
+                <tr class="grp"><td colspan="3">패널</td></tr>
+                <tr><td>탐색기 / Git / 대화 목록</td><td><span class="kbd">⌘⇧E</span><span class="kbd">⌘⇧G</span><span class="kbd">⌘⇧H</span></td><td class="scope">전역</td></tr>
+                <tr><td>채팅 입력창 포커스</td><td><span class="kbd">⌘L</span></td><td class="scope">전역</td></tr>
+                <tr data-spec="v0.2 LY-04"><td>검토 패널 토글</td><td><span class="kbd">⌘J</span></td><td class="scope">전역</td></tr>
+                <tr data-spec="v0.2 LY-02"><td>사이드 패널 토글</td><td><span class="kbd">⌘B</span></td><td class="scope">전역</td></tr>
+                <tr data-spec="v0.2 LY-05"><td>대화 집중 (검토 패널 접기)</td><td><span class="kbd">⌘⇧Enter</span></td><td class="scope">전역</td></tr>
+                <tr><td>하단 패널(터미널) 토글</td><td><span class="kbd">⌃`</span></td><td class="scope">전역</td></tr>
+                <tr data-spec="v0.2 TS-02"><td>문제 패널</td><td><span class="kbd">⌘⇧U</span></td><td class="scope">전역</td></tr>
+                <tr class="grp"><td colspan="3">편집 · 채팅 · Git</td></tr>
+                <tr><td>저장</td><td><span class="kbd">⌘S</span></td><td class="scope">에디터</td></tr>
+                <tr><td>중단</td><td><span class="kbd">Esc</span><span class="kbd">⌘.</span></td><td class="scope">채팅 / 전역</td></tr>
+                <tr data-spec="v0.2 CH-13"><td>되감기</td><td><span class="kbd">Esc Esc</span></td><td class="scope">입력창 (비어 있을 때)</td></tr>
+                <tr data-spec="v0.2 TS-04"><td>TS 서버 재시작</td><td><span class="kbd">⌘K</span> <span class="c-secondary">→ TypeScript 서버 재시작</span></td><td class="scope">전역</td></tr>
+                <tr><td>모델 선택</td><td><span class="kbd">⌘⇧M</span></td><td class="scope">입력창</td></tr>
+                <tr><td>effort 순환</td><td><span class="kbd">⌘⇧.</span></td><td class="scope">입력창</td></tr>
+                <tr><td>권한 모드 순환</td><td><span class="kbd">⇧Tab</span></td><td class="scope">입력창</td></tr>
+                <tr><td>커밋</td><td><span class="kbd">⌘⏎</span></td><td class="scope">Git 패널</td></tr>
+              </tbody>
+            </table>
+          </div>
+      </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 설정 &gt; 단축키. DESIGN_SYSTEM 14장 + 11.11 설정 바 단축키를 한 표로 보여줍니다.</p>
+        <ul>
+          <li>그룹 행(일반 / 패널 / 편집·채팅·Git)은 24px(<code>--bar-sm</code>, 섹션 헤더 높이), <code>--bg-hover</code> 배경, 11px 600 <code>--text-tertiary</code>.</li>
+          <li><b>v0.2 추가</b>: 검토 패널 <code>⌘J</code> · 사이드 패널 <code>⌘B</code> · 대화 집중 <code>⌘⇧Enter</code>(v0.1 "채팅 중앙 확장"을 대체) · 문제 패널 <code>⌘⇧U</code> · 되감기 <code>Esc Esc</code> · TS 서버 재시작(⌘K 명령, 전용 키 없음).</li>
+          <li>범위 열: 전역 / 에디터 / 입력창 / Git 패널처럼 포커스 조건을 적습니다(같은 키가 영역마다 다른 동작일 수 있음: <code>Esc</code>).</li>
+          <li>검색 결과가 없으면 표 대신 "'⌘J'에 해당하는 단축키가 없습니다" 한 줄.</li>
+          <li>MVP는 보기 전용입니다. 키 변경을 지원하게 되면 행 hover 시 오른쪽에 [변경] 버튼이 생깁니다.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="12-09 일반 · 다크" data-prd="ST-06" data-theme="dark" style="width:760px;height:576px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">일반</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-sec">
+            <div class="p12-gt">모양</div>
+            <div class="form-group">
+              <div class="form-row">
+                <div class="label"><span>테마</span></div>
+                <div class="segmented"><span><i data-lucide="monitor" class="i12"></i>시스템</span><span><i data-lucide="sun" class="i12"></i>라이트</span><span class="on"><i data-lucide="moon" class="i12"></i>다크</span></div>
+              </div>
+              <div class="form-row">
+                <div class="label"><span>재질 강도</span><span class="hint">시스템 '투명도 줄이기'가 켜지면 Tinted로 고정됩니다.</span></div>
+                <div class="segmented"><span>Clear</span><span class="on">Standard</span><span>Tinted</span></div>
+              </div>
+              <div class="form-row">
+                <div class="label"><span>강조 색</span><span class="hint">시스템: macOS 강조 색을 따릅니다.</span></div>
+                <div class="segmented"><span class="on"><span class="p12-sw claude"></span>Claude</span><span><span class="p12-sw system"></span>시스템</span></div>
+              </div>
+              <div class="form-row">
+                <div class="label"><span>UI 배율</span><span class="hint">90~130% · 에디터 글꼴 크기와는 따로 적용됩니다.</span></div>
+                <span class="select">100%<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">에디터</div>
+            <div class="form-group">
+              <div class="form-row">
+                <div class="label"><span>글꼴</span><span class="hint">에디터와 터미널에 함께 적용됩니다.</span></div>
+                <span class="select"><span class="mono">SF Mono</span><i data-lucide="chevrons-up-down"></i></span>
+              </div>
+              <div class="form-row">
+                <div class="label"><span>글꼴 크기</span></div>
+                <span class="select num">12.5 px<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">언어</div>
+            <div class="form-group">
+              <div class="form-row">
+                <div class="label"><span>언어</span><span class="hint">메뉴 막대는 앱을 다시 시작하면 바뀝니다.</span></div>
+                <span class="select">한국어<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+            </div>
+          </div>
+      </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 테마를 다크로 고른 직후. 설정 창 자신도 즉시 다크로 바뀝니다.</p>
+        <ul>
+          <li>본문 <code>--bg-surface</code>(23) 위 그룹은 <code>--bg-window</code>(1C)로 한 단계 어둡게, 구분은 <code>--separator</code> 1px.</li>
+          <li>segmented 선택 칸은 <code>--bg-surface-raised</code>(2C), 토글·Primary 글자는 <code>--on-accent</code>(어두운 색)로 뒤집힙니다.</li>
+          <li>목록(L0)은 vibrancy 그대로. 재질 강도 Tinted면 불투명 <code>--bg-window</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="12-D v0.2 레이아웃 · TypeScript · Git" data-desc="LY-01~05, TS-01~06, PR-01~06, GT-14. v0.2에서 새로 생긴 설정 항목입니다. 목록에 <b>레이아웃 · Git · PR · TypeScript</b>가 추가되었고, 모든 설정 화면은 페이지형 여백(<code>--inset-page</code> 40)과 구분선 예산(목록–본문 사이 선 없음)을 따릅니다.">
+
+    <div class="frame" data-name="12-10 레이아웃" data-prd="LY-01, LY-02, LY-03, LY-04, LY-05" style="width:760px;height:600px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">레이아웃</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-sec">
+            <div class="p12-gt">기본 프리셋</div>
+            <div class="form-group" data-component="LayoutPresetPicker" data-note="LY-05 · 새 창·새 프로젝트를 열 때 적용 · 창 메뉴 &gt; 레이아웃에도 같은 세 항목">
+              <div class="form-row p12-row-col">
+                <div class="p12-presets">
+                  <div class="p12-preset" data-spec="프리셋 / 대화 집중">
+                    <div class="mini" style="grid-template-columns:6px 18px 1fr;"><i class="p12-m-act"></i><i class="p12-m-side"></i><i class="p12-m-chat"></i></div>
+                    <span class="row-flex p12-preset-label">대화 집중</span>
+                    <span class="t-caption c-tertiary">검토 패널 접힘</span>
+                  </div>
+                  <div class="p12-preset on" data-spec="프리셋 / 균형 / 선택">
+                    <div class="mini" style="grid-template-columns:6px 18px 1fr 0.8fr;"><i class="p12-m-act"></i><i class="p12-m-side"></i><i class="p12-m-chat"></i><span class="p12-m-rv"><i></i><i></i></span></div>
+                    <span class="row-flex p12-preset-label"><i data-lucide="check" class="i12 c-accent"></i>균형</span>
+                    <span class="t-caption c-tertiary">기본 · 대화 632 · 검토 500</span>
+                  </div>
+                  <div class="p12-preset" data-spec="프리셋 / 검토 집중">
+                    <div class="mini" style="grid-template-columns:6px 18px 0.62fr 1fr;"><i class="p12-m-act"></i><i class="p12-m-side"></i><i class="p12-m-chat"></i><span class="p12-m-rv"><i></i><i></i></span></div>
+                    <span class="row-flex p12-preset-label">검토 집중</span>
+                    <span class="t-caption c-tertiary">대화 420 · 검토 최대</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">패널 크기</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="프로젝트별 기억 (LY-03)">
+                <div class="label"><span>패널 크기를 프로젝트별로 기억</span><span class="hint">크기와 접힘 상태를 <span class="mono">.claude-ade/config.json</span>에 저장합니다.</span></div>
+                <span class="toggle on" data-component="Toggle"></span>
+              </div>
+              <div class="form-row" data-spec="검토 패널 자동 펼침 (LY-04)">
+                <div class="label"><span>파일을 열면 검토 패널 펼치기</span><span class="hint">접혀 있어도 파일·diff를 열면 자동으로 엽니다.</span></div>
+                <span class="toggle on"></span>
+              </div>
+              <div class="form-row" data-spec="현재 크기 · 초기화 (LY-02, LY-05)">
+                <div class="label"><span>현재 크기 · my-app</span><span class="hint mono num">사이드 240 · 대화 가변 · 검토 500 · 하단 35%</span></div>
+                <button class="btn sm secondary" data-note="확인 없이 기본 크기로 · 되돌리기 토스트 '레이아웃을 초기화했습니다 [되돌리기]' · 창 메뉴 &gt; 레이아웃 초기화와 같은 동작">레이아웃 초기화</button>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:730px;top:96px;">1</span>
+      <span class="pin" style="left:730px;top:330px;">2</span>
+      <span class="pin" style="left:730px;top:392px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 설정 &gt; 레이아웃. 창 메뉴 &gt; 레이아웃 &gt; "레이아웃 설정…"으로도 엽니다. v0.2 대화 중심 레이아웃(10.1)의 기본값을 정합니다.</p>
+        <p><span class="pin-ref">1</span><b>기본 프리셋</b> 3개: 대화 집중(검토 접힘) / <b>균형</b>(기본, 대화 632 · 검토 500) / 검토 집중(대화 최소 420, 검토 최대). 미니 도식은 실제 비율로 그리고, 선택 칸은 2px <code>--accent</code> 링 + <code>check</code>. 새 창·처음 여는 프로젝트에 적용되며 기억된 크기(LY-03)가 있으면 그쪽이 우선합니다.</p>
+        <p><span class="pin-ref">2</span>프로젝트별 기억(LY-03): 켜면 스플리터로 바꾼 크기와 접힘 상태를 프로젝트의 <code>config.json</code>에 저장합니다. 끄면 항상 기본 프리셋으로 열립니다. 아래 행: 파일을 열면 검토 패널 자동 펼침(LY-04).</p>
+        <p><span class="pin-ref">3</span>[레이아웃 초기화]: 현재 프로젝트의 크기를 기본 프리셋 값으로 되돌립니다. 되돌릴 수 있으므로 확인 대화상자 없이 실행하고 되돌리기 토스트를 띄웁니다. 현재 값은 모노·tabular로 보여줍니다.</p>
+        <ul>
+          <li>여백 (v0.2): 본문 가로 <code>--inset-page</code> 40 · 세로 <code>--inset-dialog</code> 24 · 섹션 사이 <code>--stack-xl</code> · 그룹 제목과 그룹 사이 <code>--stack-sm</code>. 그룹 제목 시작선 = 행 글자 시작선(12px).</li>
+          <li>목록과 본문 사이 세로 구분선은 v0.2 구분선 예산(6.2)에 따라 없앴습니다. 재질 차이(L0 vibrancy ↔ 불투명 본문)로 구분합니다.</li>
+          <li>프리셋 아이콘은 새로 만들지 않습니다(9.1). 목록 아이콘 <code>columns-3</code>은 사전 9.4 추가 대상(설정 목록 전용)입니다.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="12-11 TypeScript" data-prd="TS-01, TS-03, TS-04, TS-05, TS-06" style="width:760px;height:740px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">TypeScript</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-sec">
+            <div class="p12-gt">TS 서버</div>
+            <div class="form-group" data-component="TsServerStatus">
+              <div class="form-row" data-spec="TS 버전 선택 (TS-01)">
+                <div class="label"><span>TypeScript 버전</span><span class="p12-path">node_modules/typescript · 5.6.3</span></div>
+                <span class="select" data-component="Select" data-note="프로젝트 버전(기본) / 앱 내장 5.7.2 · 프로젝트에 typescript가 없으면 내장 버전으로 자동 전환하고 hint로 알림 · 바꾸면 즉시 재시작"><i data-lucide="braces"></i>프로젝트 버전<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+              <div class="form-row" data-spec="상태 · 재시작 (TS-03, TS-04)">
+                <div class="label"><span class="row-flex p12-gap-xs"><span class="dot success"></span>실행 중</span><span class="hint num">my-app · 진단 파일 14개 · 오류 3 · 마지막 갱신 13:04</span></div>
+                <div class="p12-ctrl">
+                  <button class="btn sm plain" data-note="TS 서버 로그를 하단 패널 출력 탭에 표시">로그 보기</button>
+                  <button class="btn sm secondary" data-note="상태 바 메뉴 · ⌘K · 문제 패널 헤더와 같은 동작 (TS-04)"><i data-lucide="refresh-cw" class="i12"></i>TS 서버 재시작</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">자동 재시작</div>
+            <div class="form-group">
+              <div class="form-row p12-row-col" data-spec="자동 재시작 조건 (TS-05)">
+                <div class="row-flex p12-gap-lg">
+                  <div class="label grow p12-label-col"><span>자동으로 다시 시작</span><span class="hint">아래 변경이 생기면 TS 서버를 다시 시작합니다. 재시작 중에는 진단이 흐려집니다.</span></div>
+                  <span class="toggle on"></span>
+                </div>
+                <div class="p12-checks" data-note="마스터 토글이 꺼지면 이 목록은 opacity 0.4 · 각 항목은 개별로 끌 수 있음">
+                  <span class="p12-check-row"><span class="check on"><i data-lucide="check" class="i12"></i></span><span class="mono">package.json</span> · lock 파일 변경</span>
+                  <span class="p12-check-row"><span class="check on"><i data-lucide="check" class="i12"></i></span><span class="mono">tsconfig*.json</span> 변경</span>
+                  <span class="p12-check-row"><span class="check on"><i data-lucide="check" class="i12"></i></span><span class="mono">node_modules</span> 변경</span>
+                  <span class="p12-check-row"><span class="check on"><i data-lucide="check" class="i12"></i></span>Claude가 패키지 설치 명령을 실행한 직후 <span class="c-tertiary mono">npm i · pnpm add · yarn add</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">낡은 진단 감지</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="낡은 진단 감지 (TS-06)">
+                <div class="label"><span>낡은 진단 알림</span><span class="hint">Claude가 파일을 고친 뒤 진단이 갱신되지 않으면 배너로 알립니다.</span></div>
+                <span class="toggle on"></span>
+              </div>
+              <div class="form-row" data-spec="대기 시간">
+                <div class="label"><span>갱신 대기 시간</span></div>
+                <span class="select num" data-note="15 / 30 / 60초 · 기본 30초">30초<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+              <div class="form-row" data-spec="tsc 결과 비교">
+                <div class="label"><span>tsc 결과와 비교</span><span class="hint">Bash 카드의 <span class="mono">tsc</span> 오류 수가 에디터와 다르면 알립니다.</span></div>
+                <span class="toggle on"></span>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:730px;top:96px;">1</span>
+      <span class="pin" style="left:730px;top:150px;">2</span>
+      <span class="pin" style="left:730px;top:280px;">3</span>
+      <span class="pin" style="left:730px;top:500px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 설정 &gt; TypeScript. 상태 바 TS 항목 메뉴 &gt; "TypeScript 설정…"으로도 엽니다. 프로젝트에 <code>tsconfig.json</code>이 없으면 이 화면 상단에 info 배너 "이 프로젝트에는 tsconfig.json이 없어 TS 서버를 실행하지 않습니다"만 보이고 나머지는 비활성.</p>
+        <p><span class="pin-ref">1</span><b>TS 버전 선택</b>(TS-01): 기본은 프로젝트의 <code>node_modules/typescript</code>. 없으면 앱 내장 버전으로 자동 전환하고 hint에 "앱 내장 5.7.2 사용 중"을 표시합니다. 바꾸면 즉시 재시작.</p>
+        <p><span class="pin-ref">2</span><b>상태 · 재시작</b>(TS-03, TS-04): 상태 점(실행 중 <code>--success</code> / 분석 중 스피너 / 멈춤 <code>--warning</code>) + 진단 요약. [TS 서버 재시작]은 <code>refresh-cw</code>(9.4 재시작 전용) Secondary. 누르면 라벨 앞 아이콘이 회전하고 "재시작 중… 2.1초"로 바뀝니다.</p>
+        <p><span class="pin-ref">3</span><b>자동 재시작</b>(TS-05): 마스터 토글 + 조건 4개 체크. 자동 재시작이 일어나면 상태 바 TS 항목이 <code>refresh-cw</code> 회전 + 툴팁 "package.json이 바뀌어 다시 시작함".</p>
+        <p><span class="pin-ref">4</span><b>낡은 진단 감지</b>(TS-06): Claude가 파일을 수정한 뒤 대기 시간(기본 30초) 안에 진단이 갱신되지 않거나, <code>tsc</code> 결과와 에디터 진단 수가 다르면 에디터·문제 패널 상단에 warning 배너 + 상태 바 "오래됨"(11-01 TS 행).</p>
+        <ul><li>모든 변경은 즉시 저장. 재시작이 필요한 변경(버전)만 즉시 재시작하고, 나머지는 다음 이벤트부터 적용합니다.</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="12-12 Git · PR · 호스트와 기본값" data-prd="PR-01, PR-04, PR-05, PR-06, Q6" style="width:760px;height:760px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">Git · PR</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-sec">
+            <div class="p12-gt">Git 호스트</div>
+            <div class="form-group" data-component="GitHostList" data-note="PR-01 · 원격 URL의 도메인으로 호스트 판별 · 등록 순서대로 검사">
+              <div class="form-row" data-spec="호스트 / GitHub (내장)">
+                <span class="host-pill">GitHub</span>
+                <div class="label"><span class="mono">github.com</span><span class="hint">GitHub Enterprise는 도메인을 추가하세요.</span></div>
+                <span class="p12-meta row-flex p12-gap-xs"><span class="dot success"></span>gh 2.62 · 로그인됨</span>
+                <span class="p12-rowlock" title="기본 호스트는 지울 수 없습니다" aria-label="기본 호스트"><i data-lucide="lock" class="i12 c-tertiary"></i></span>
+              </div>
+              <div class="form-row" data-spec="호스트 / Gitea (등록)">
+                <span class="host-pill">Gitea</span>
+                <div class="label"><span class="mono">git.nextlab.ai</span><span class="hint">PR 도구: Gitea MCP (자동 탐지)</span></div>
+                <span class="p12-meta row-flex p12-gap-xs"><span class="dot success"></span>MCP 연결됨</span>
+                <div class="icon-btn" title="호스트 삭제" aria-label="git.nextlab.ai 호스트 삭제"><i data-lucide="x" class="i14"></i></div>
+              </div>
+              <div class="form-row" data-spec="호스트 추가">
+                <div class="input sm grow" data-note="도메인만 입력 (https:// 생략) · 추가 시 tea · MCP 사용 가능 여부를 자동 탐지 (PRD Q6)"><span class="ph">Gitea 도메인 추가 (예: git.example.com)</span></div>
+                <button class="btn sm secondary">추가</button>
+              </div>
+              <div class="form-row" data-spec="Gitea PR 도구 (Q6)">
+                <div class="label"><span>Gitea PR 도구</span><span class="hint">둘 다 있으면 MCP를 먼저 씁니다.</span></div>
+                <div class="segmented"><span class="on">MCP 우선</span><span><span class="mono">tea</span> CLI</span></div>
+              </div>
+            </div>
+            <p class="p12-lead p12-lead-inset">앱은 토큰을 다루지 않습니다. 인증은 <span class="mono">gh auth</span> · <span class="mono">tea login</span> · MCP 설정을 그대로 씁니다 (PR-06).</p>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">PR 기본값</div>
+            <div class="form-group" data-component="PrDefaults" data-note="PR 확인 시트(11.26)의 초기값 · 시트에서 매번 바꿀 수 있음">
+              <div class="form-row" data-spec="base 브랜치">
+                <div class="label"><span>base 브랜치</span><span class="hint">저장소 기본 브랜치를 따릅니다.</span></div>
+                <span class="select"><i data-lucide="git-branch"></i>main (저장소 기본)<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+              <div class="form-row" data-spec="초안">
+                <div class="label"><span>초안(draft)으로 만들기</span></div>
+                <span class="toggle"></span>
+              </div>
+              <div class="form-row" data-spec="담당자 @me (PR-05)">
+                <div class="label"><span>나를 담당자로 지정</span><span class="hint mono">--assignee @me</span></div>
+                <span class="toggle on"></span>
+              </div>
+              <div class="form-row" data-spec="템플릿 경로 (PR-04)">
+                <div class="label"><span>PR 템플릿</span><span class="p12-path">.github/PULL_REQUEST_TEMPLATE.md · 자동 탐지</span></div>
+                <button class="btn sm secondary" data-note="저장소 안 .md 파일 선택 · 없으면 CLAUDE.md의 PR 규칙 → 앱 기본 양식 순">변경…</button>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:730px;top:96px;">1</span>
+      <span class="pin" style="left:730px;top:210px;">2</span>
+      <span class="pin" style="left:730px;top:312px;">3</span>
+      <span class="pin" style="left:730px;top:400px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 설정 &gt; Git · PR. Git 패널 PR 카드의 "PR 설정…" 또는 PR 확인 시트의 "기본값 변경"으로도 엽니다.</p>
+        <p><span class="pin-ref">1</span><b>Git 호스트</b>(PR-01): <code>github.com</code>은 내장(지울 수 없음, 자물쇠 표시). Gitea·GitHub Enterprise는 도메인을 등록합니다. 호스트는 브랜드 로고 대신 <b>글자 캡슐</b>(<code>.host-pill</code>, 9.5)로 표시하고, 오른쪽에 사용 도구와 인증 상태 점을 붙입니다.</p>
+        <p><span class="pin-ref">2</span>도메인 추가: 입력 후 [추가]하면 <code>tea</code>·Gitea MCP 사용 가능 여부를 탐지해 hint에 표시합니다. Gitea PR 도구는 MCP 우선 / <code>tea</code> CLI 중 선택(PRD Q6 제안안).</p>
+        <p><span class="pin-ref">3</span>인증 안내: 앱은 토큰을 저장하지 않습니다(PR-06). 로그인 안 됨이면 점이 <code>--danger</code>, hint "터미널에서 <code>gh auth login</code>을 실행하세요" + [터미널 열기].</p>
+        <p><span class="pin-ref">4</span><b>PR 기본값</b>(PR-05): base 브랜치(저장소 기본), 초안 여부, <code>--assignee @me</code>(기본 켜짐), 템플릿 경로(<code>.github/</code>·<code>.gitea/PULL_REQUEST_TEMPLATE.md</code> 자동 탐지). 이 값은 PR 확인 시트의 초기값일 뿐, 시트에서 매번 바꿀 수 있습니다.</p>
+        <ul><li>보호 브랜치 목록은 같은 화면 아래에 이어집니다(12-13).</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="12-13 Git · PR · 보호 브랜치" data-prd="GT-14" style="width:760px;height:560px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">Git · PR</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-sec">
+            <div class="p12-gt">보호 브랜치</div>
+            <div class="form-group" data-component="ProtectedBranchList" data-note="GT-14 · 이 목록의 브랜치에서 Claude가 첫 Edit/Write를 요청하면 승인 카드 위에 경고(11.28)">
+              <div class="form-row" data-spec="보호 / 기본 main">
+                <i data-lucide="lock" class="i14 c-warning"></i>
+                <div class="label"><span class="mono">main</span></div>
+                <span class="p12-meta">기본</span>
+                <span class="p12-rowlock" title="기본 보호 브랜치는 지울 수 없습니다" aria-label="기본 보호 브랜치"><i data-lucide="lock" class="i12 c-tertiary"></i></span>
+              </div>
+              <div class="form-row" data-spec="보호 / 기본 master">
+                <i data-lucide="lock" class="i14 c-warning"></i>
+                <div class="label"><span class="mono">master</span></div>
+                <span class="p12-meta">기본</span>
+                <span class="p12-rowlock" title="기본 보호 브랜치는 지울 수 없습니다" aria-label="기본 보호 브랜치"><i data-lucide="lock" class="i12 c-tertiary"></i></span>
+              </div>
+              <div class="form-row p12-row-hover" data-spec="보호 / 패턴 · hover">
+                <i data-lucide="lock" class="i14 c-warning"></i>
+                <div class="label"><span class="mono">release/*</span><span class="hint">패턴 · 이 저장소에서 2개 일치</span></div>
+                <span class="p12-meta">직접 추가</span>
+                <div class="icon-btn is-hover" title="보호 해제" aria-label="release/* 보호 해제"><i data-lucide="x" class="i14"></i></div>
+              </div>
+              <div class="form-row" data-spec="보호 브랜치 추가">
+                <div class="input sm grow is-focus" data-note="브랜치 이름 또는 glob 패턴 · Enter로 추가"><span class="mono">develop</span><span class="caret"></span></div>
+                <button class="btn sm secondary">추가</button>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">경고 동작</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="편집 전 경고">
+                <div class="label"><span>보호 브랜치에서 편집 전 경고</span><span class="hint">첫 Edit·Write 승인 카드 위에 경고와 [새 브랜치 만들기…]를 보여줍니다.</span></div>
+                <span class="toggle on"></span>
+              </div>
+              <div class="form-row" data-spec="새 브랜치 접두어">
+                <div class="label"><span>새 브랜치 이름 접두어</span><span class="hint">대화 제목 슬러그 앞에 붙습니다 · 예: <span class="mono">feat/login-form</span></span></div>
+                <span class="input sm p12-num mono">feat/</span>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:730px;top:96px;">1</span>
+      <span class="pin" style="left:730px;top:196px;">2</span>
+      <span class="pin" style="left:730px;top:244px;">3</span>
+      <span class="pin" style="left:730px;top:380px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 설정 &gt; Git · PR을 아래로 스크롤. 보호 브랜치 경고(11.28)의 "보호 브랜치 설정…" 링크로 오면 이 섹션으로 바로 스크롤합니다.</p>
+        <p><span class="pin-ref">1</span><code>main</code>·<code>master</code>는 기본 보호(지울 수 없음). 행 아이콘 <code>lock</code>(9.4 보호 브랜치)은 <code>--warning</code>.</p>
+        <p><span class="pin-ref">2</span>직접 추가한 항목은 glob 패턴을 허용하고, 이 저장소에서 몇 개가 일치하는지 hint로 보여줍니다. 행 hover 시 [보호 해제](<code>x</code>)가 나타납니다.</p>
+        <p><span class="pin-ref">3</span>추가 입력: 브랜치 이름 또는 패턴, Enter로 추가. 이미 있는 이름이면 입력 아래 "이미 보호 중입니다".</p>
+        <p><span class="pin-ref">4</span>경고 동작: 끄면 보호 브랜치에서도 경고 없이 승인 카드만 보입니다(권장하지 않음 → hint). 새 브랜치 접두어는 경고의 [새 브랜치 만들기…] 이름 제안에 쓰입니다.</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="12-14 레이아웃 · 다크" data-prd="LY-05, ST-06" data-theme="dark" style="width:760px;height:600px;">
+      <div class="app p12-win" data-component="SettingsWindow" data-note="별도 BrowserWindow · 기본 760×560 (최소 680×480) · hiddenInset 신호등 · ⌘, 로 열기, 이미 열려 있으면 앞으로">
+        <div class="titlebar p12-tb" data-spec="설정 창 툴바" data-note="44px (--bar-lg) · 가운데 현재 항목 제목 · 구분선 없음"><div class="traffic"><i></i><i></i><i></i></div><div class="p12-title">레이아웃</div><div class="p12-tb-pad"></div></div>
+        <div class="settings">
+          <nav class="settings-nav" data-component="SettingsNav" data-note="L0 vibrancy · 200px · 행 28px · 선택 --accent-subtle, 아이콘 --accent · 본문과 사이 구분선 없음 (6.2)">
+            <div class="input sm p12-navsearch"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="settings"></i><span>일반</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+            <div class="list-row p12-navrow selected" data-spec="목록 행 / 선택"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="git-pull-request"></i><span>Git · PR</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="braces"></i><span>TypeScript</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="gauge"></i><span>사용량</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+            <div class="list-row p12-navrow"><i data-lucide="keyboard"></i><span>단축키</span></div>
+          </nav>
+          <div class="settings-body" data-component="SettingsPane" data-note="패딩 세로 24 (--inset-dialog) · 가로 40 (--inset-page) · 섹션 간격 24 (--stack-xl) · 넘치면 본문만 스크롤">
+          <div class="p12-sec">
+            <div class="p12-gt">기본 프리셋</div>
+            <div class="form-group" data-component="LayoutPresetPicker" data-note="LY-05 · 새 창·새 프로젝트를 열 때 적용 · 창 메뉴 &gt; 레이아웃에도 같은 세 항목">
+              <div class="form-row p12-row-col">
+                <div class="p12-presets">
+                  <div class="p12-preset" data-spec="프리셋 / 대화 집중">
+                    <div class="mini" style="grid-template-columns:6px 18px 1fr;"><i class="p12-m-act"></i><i class="p12-m-side"></i><i class="p12-m-chat"></i></div>
+                    <span class="row-flex p12-preset-label">대화 집중</span>
+                    <span class="t-caption c-tertiary">검토 패널 접힘</span>
+                  </div>
+                  <div class="p12-preset on" data-spec="프리셋 / 균형 / 선택">
+                    <div class="mini" style="grid-template-columns:6px 18px 1fr 0.8fr;"><i class="p12-m-act"></i><i class="p12-m-side"></i><i class="p12-m-chat"></i><span class="p12-m-rv"><i></i><i></i></span></div>
+                    <span class="row-flex p12-preset-label"><i data-lucide="check" class="i12 c-accent"></i>균형</span>
+                    <span class="t-caption c-tertiary">기본 · 대화 632 · 검토 500</span>
+                  </div>
+                  <div class="p12-preset" data-spec="프리셋 / 검토 집중">
+                    <div class="mini" style="grid-template-columns:6px 18px 0.62fr 1fr;"><i class="p12-m-act"></i><i class="p12-m-side"></i><i class="p12-m-chat"></i><span class="p12-m-rv"><i></i><i></i></span></div>
+                    <span class="row-flex p12-preset-label">검토 집중</span>
+                    <span class="t-caption c-tertiary">대화 420 · 검토 최대</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="p12-sec">
+            <div class="p12-gt">패널 크기</div>
+            <div class="form-group">
+              <div class="form-row" data-spec="프로젝트별 기억 (LY-03)">
+                <div class="label"><span>패널 크기를 프로젝트별로 기억</span><span class="hint">크기와 접힘 상태를 <span class="mono">.claude-ade/config.json</span>에 저장합니다.</span></div>
+                <span class="toggle on" data-component="Toggle"></span>
+              </div>
+              <div class="form-row" data-spec="검토 패널 자동 펼침 (LY-04)">
+                <div class="label"><span>파일을 열면 검토 패널 펼치기</span><span class="hint">접혀 있어도 파일·diff를 열면 자동으로 엽니다.</span></div>
+                <span class="toggle on"></span>
+              </div>
+              <div class="form-row" data-spec="현재 크기 · 초기화 (LY-02, LY-05)">
+                <div class="label"><span>현재 크기 · my-app</span><span class="hint mono num">사이드 240 · 대화 가변 · 검토 500 · 하단 35%</span></div>
+                <button class="btn sm secondary" data-note="확인 없이 기본 크기로 · 되돌리기 토스트 '레이아웃을 초기화했습니다 [되돌리기]' · 창 메뉴 &gt; 레이아웃 초기화와 같은 동작">레이아웃 초기화</button>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 12-10을 다크 테마로. 미니 도식의 패널은 <code>--bg-surface</code>, 창 배경은 <code>--vibrancy-sidebar</code>라 두 테마 모두에서 떠 있는 패널 구조가 보입니다.</p>
+        <ul><li>선택 링 <code>--accent</code>(다크 #E08A6B), 체크 아이콘도 같은 색.</li></ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

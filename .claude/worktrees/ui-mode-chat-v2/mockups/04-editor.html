@@ -1,0 +1,1188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>04 에디터 · 뷰어 · diff · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    /* ---------- 04 페이지 전용 (.p04-) ---------- */
+    /* 근접 프레임: 상태 라벨 + 샘플 */
+    .p04-states { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-5) var(--space-6); align-items: center; }
+    .p04-label { font: 500 11px/14px var(--font-ui); color: var(--text-secondary); }
+    .p04-label b { display: block; font: 600 12px/16px var(--font-ui); color: var(--text-primary); margin-bottom: var(--space-1); }
+    .p04-strip { height: var(--tabs-h); border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px var(--separator); overflow: hidden; width: max-content; max-width: 100%; }
+    .p04-strip .tab { height: var(--tabs-h); }
+    .p04-strip .tab.is-hover { background: var(--bg-hover); color: var(--text-primary); }
+    .p04-strip .close.is-hover { background: var(--bg-pressed); color: var(--text-primary); opacity: 1; }
+    .p04-strip.overflow { width: 560px; position: relative; }
+    .p04-strip.overflow .p04-scroll { display: flex; overflow: hidden; flex: 1; min-width: 0; -webkit-mask-image: linear-gradient(to right, black calc(100% - 40px), transparent); mask-image: linear-gradient(to right, black calc(100% - 40px), transparent); }
+    .p04-strip.overflow .tab { flex: none; }
+    .p04-scrollbar { position: absolute; left: 0; bottom: 0; height: 3px; width: 46%; border-radius: var(--radius-full); background: var(--separator-strong); }
+    .p04-tab-spinner { width: 10px; height: 10px; margin: 0 4px; }
+
+    /* 떠 있는 동작 버튼 (선택 영역 옆) */
+    .p04-float { position: absolute; z-index: 12; display: inline-flex; align-items: center; gap: var(--space-3); height: var(--control-md); padding: 0 var(--space-3) 0 var(--space-4); border-radius: var(--radius-md); font: 500 12px/1 var(--font-ui); white-space: nowrap; }
+    .p04-float svg.lucide { width: 14px; height: 14px; color: var(--accent); }
+    .p04-float.is-hover { background: var(--bg-surface-raised); }
+
+    /* 줄 하이라이트 flash (CH-10) */
+    .code .line.p04-flash { background: var(--accent-subtle); box-shadow: inset 2px 0 0 var(--accent); }
+    .code .line.p04-flash .ln { color: var(--accent); font-weight: 600; }
+    .p04-scrollmark { position: absolute; right: 64px; width: 10px; height: 3px; background: var(--accent); border-radius: 1px; }
+    .md code.path.p04-hover { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+    /* diff */
+    .p04-filler { flex: 1; align-self: stretch; background: repeating-linear-gradient(-45deg, var(--separator) 0 1px, transparent 1px 6px); }
+    .code .line.p04-fold { color: var(--text-tertiary); background: var(--bg-surface-sunken); font: 400 11.5px/19px var(--font-ui); }
+    .code .line.p04-fold .src { display: flex; align-items: center; gap: var(--space-3); }
+    .code .line.p04-fold svg.lucide { width: 12px; height: 12px; }
+    .p04-diffhead { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--inset-panel); height: var(--bar-sm); font: 500 11px/14px var(--font-ui); color: var(--text-secondary); background: var(--bg-surface-sunken); }
+    .p04-diffhead-split { display: grid; grid-template-columns: 1fr 1fr; flex: none; }
+    .p04-diffhead-split > .p04-diffhead + .p04-diffhead { border-left: 1px solid var(--separator); }
+    .p04-inline .ln { width: 40px; padding-right: var(--space-3); }
+    .p04-curchange { box-shadow: inset 3px 0 0 var(--accent); }
+    .diff-toolbar .p04-path { font: 400 12px/16px var(--font-mono); color: var(--text-secondary); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .diff-toolbar > :not(.p04-path):not(.spacer) { flex: none; white-space: nowrap; }
+    .diff-toolbar .p04-count { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+    /* 패널 툴바 안 캡슐 그룹: 대화 헤더와 같은 평면 변형 (7.5) */
+    .diff-toolbar .tb-group, .p04-imgbar .tb-group { height: 24px; box-shadow: none; background: var(--bg-hover); }
+    .diff-toolbar .tb-group .icon-btn, .p04-imgbar .tb-group .icon-btn { width: 26px; height: 20px; }
+    .tb-group .p04-count, .tb-group .p04-zoom { padding: 0 var(--space-2); }
+
+    /* 이미지 미리보기 (ED-04) */
+    .p04-imgbar { height: var(--bar-md); flex: none; display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-4) 0 var(--inset-panel); background: var(--bg-surface-sunken); font-size: 12px; color: var(--text-secondary); }
+    .p04-imgbar > * { flex: none; white-space: nowrap; }
+    .p04-imgbar > .grow { flex: 1; }
+    .p04-imgbar .num { color: var(--text-primary); }
+    .p04-zoom { font: 500 12px/1 var(--font-ui); min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+    .p04-checker { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative;
+      background-color: var(--bg-surface);
+      background-image: repeating-conic-gradient(var(--bg-surface-sunken) 0 25%, transparent 0 50%);
+      background-size: 16px 16px; }
+    .p04-image { width: 400px; height: 300px; box-shadow: var(--shadow-md), 0 0 0 1px var(--separator); background: var(--bg-window); display: flex; align-items: center; justify-content: center; position: relative; }
+    .p04-image-card { width: 220px; padding: var(--space-6); border-radius: var(--radius-lg); background: var(--bg-surface); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: var(--space-4); }
+    .p04-image-card .t { height: 10px; width: 50%; border-radius: 3px; background: var(--text-primary); opacity: 0.8; }
+    .p04-image-card .f { height: 26px; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px var(--separator-strong); }
+    .p04-image-card .b { height: 28px; border-radius: var(--radius-sm); background: var(--accent); }
+    .p04-image-card .e { height: 8px; width: 70%; border-radius: 3px; background: var(--danger); opacity: 0.7; }
+    .p04-dim { position: absolute; font: 500 10px/12px var(--font-mono); color: var(--text-tertiary); }
+
+    /* 마크다운 미리보기 */
+    .p04-mdsplit { display: grid; grid-template-columns: 1fr 1fr; flex: 1; min-height: 0; }
+    .p04-mdsplit > * + * { border-left: 1px solid var(--separator); }
+    .p04-mdprev { padding: var(--inset-dialog) var(--inset-dialog); overflow: hidden; font: 400 14px/22px var(--font-ui); max-width: 100%; }
+    .p04-mdprev h1 { font: 700 24px/30px var(--font-display); margin: 0 0 var(--space-5); padding-bottom: var(--space-4); border-bottom: 1px solid var(--separator); }
+    .p04-mdprev h2 { font: 600 17px/24px var(--font-display); margin: var(--space-7) 0 var(--space-4); }
+    .p04-mdprev p { margin: 0 0 var(--space-4); }
+    .p04-mdprev ul { padding-left: var(--space-7); margin: 0; }
+    .p04-mdprev li { margin: var(--space-2) 0; }
+    .p04-mdprev code { font: 400 12.5px/1 var(--font-mono); background: var(--bg-surface-sunken); padding: var(--space-1) var(--space-2); border-radius: var(--radius-xs); }
+    .p04-mdprev pre { margin: 0; padding: var(--space-5); border-radius: var(--radius-md); background: var(--bg-surface-sunken); font: 400 12.5px/19px var(--font-mono); box-shadow: inset 0 0 0 1px var(--separator); }
+    .p04-mdprev .p04-sync { background: var(--accent-subtle); border-radius: var(--radius-xs); box-shadow: 0 0 0 4px var(--accent-subtle); }
+
+    /* 빈 에디터 단축키 안내 */
+    .p04-hints { display: grid; grid-template-columns: auto auto; gap: var(--space-4) var(--space-8); margin-top: var(--space-6); font-size: 13px; color: var(--text-secondary); text-align: left; }
+    .p04-hints .kbd { justify-self: end; font-size: 12px; padding: 2px 6px; }
+    .p04-bigmark { width: 56px; height: 56px; opacity: 0.25; color: var(--text-tertiary); margin-bottom: var(--space-4); }
+
+    /* 저장 피드백 미니 에디터 */
+    .p04-mini { border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--separator); background: var(--bg-surface); overflow: hidden; display: flex; flex-direction: column; }
+    .p04-mini .tabs { height: var(--tabs-h); flex: none; }
+    .p04-mini .code { flex: none; }
+    .p04-mini .statusbar { height: var(--statusbar-h); flex: none; }
+    .p04-saved { color: var(--text-secondary); }
+
+    /* 전 → 후 비교 */
+    .p04-flow { display: flex; align-items: center; gap: var(--space-6); flex: 1; min-height: 0; }
+    .p04-flow > .p04-arrow { color: var(--text-tertiary); flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); font: 500 11px/14px var(--font-ui); }
+    .p04-panel { position: relative; border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px var(--separator), var(--shadow-sm); background: var(--bg-surface); overflow: hidden; display: flex; flex-direction: column; }
+    .p04-caption { font: 600 11px/14px var(--font-ui); color: var(--text-tertiary); letter-spacing: 0.02em; margin-bottom: var(--space-3); }
+  </style>
+</head>
+<body>
+<main class="board">
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="04-A 탭 · 편집 · 저장" data-desc="ED-01 · ED-02. Monaco 기반 에디터의 탭 규칙. 탭 바 32px(<code>--bar-md</code>) 안에 24px 캡슐 탭, 최소 96 / 최대 220px, 긴 이름은 가운데 말줄임. 한 번 클릭 = 미리보기 탭(이탤릭, 다음 파일이 대체), 더블클릭 또는 편집 시작 = 고정 탭.">
+
+    <div class="frame" data-name="04-01 여러 파일 열림 · 기본" data-prd="ED-01, ED-02" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main">
+            <div class="tabs" data-component="EditorTabs" data-note="검토 패널 윗부분 · 32px (--bar-md) · 캡슐 탭 24px · 탭 최소 96 / 최대 220px · 가로 스크롤 · 드래그로 순서 변경 · 탭과 본문 사이 구분선 없음">
+              <div class="tab" data-spec="탭 / 기본"><i data-lucide="file-code" class="ico"></i><span class="tab-name">App.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab active" data-spec="탭 / 활성" data-note="캡슐 24px · --bg-selected-inactive · 탭 바와 본문 사이 구분선 없음 (6.2)"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab" data-spec="탭 / 저장 안 됨 (ED-02)" data-note="닫기 자리에 8px 점 (--text-secondary). hover 시 닫기 버튼으로 바뀜"><i data-lucide="file-code" class="ico"></i><span class="tab-name">auth.mts</span><span class="dirty-dot"></span></div>
+              <div class="tab preview" data-spec="탭 / 미리보기" data-note="탐색기 한 번 클릭으로 연 탭. 이탤릭. 다른 파일을 한 번 클릭하면 이 탭이 대체됨"><i data-lucide="file-code" class="ico"></i><span class="tab-name">useAuth.mts</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tabs-actions">
+                <div class="icon-btn" title="diff 보기" aria-label="diff 보기"><i data-lucide="git-compare" class="i14"></i></div>
+                <div class="icon-btn" title="오른쪽으로 분할 ⌘\" aria-label="오른쪽으로 분할"><i data-lucide="columns-2" class="i14"></i></div>
+                <div class="icon-btn" title="열린 탭 목록" aria-label="열린 탭 목록"><i data-lucide="ellipsis" class="i14"></i></div>
+              </div>
+            </div>
+            <x-editor no-tabs></x-editor>
+            <x-terminal></x-terminal>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:1080px;top:32px;">1</span>
+      <span class="pin" style="left:1186px;top:32px;">2</span>
+      <span class="pin" style="left:1288px;top:32px;">3</span>
+      <span class="pin" style="left:1200px;top:83px;">4</span>
+      <span class="pin" style="left:910px;top:317px;">5</span>
+      <span class="pin" style="left:1346px;top:120px;">6</span>
+      <span class="pin" style="left:1190px;top:852px;">7</span>
+      <div class="notes">
+        <p><b>상황</b>: 탐색기·<code>⌘P</code>·채팅 경로 클릭으로 파일 여러 개를 연 기본 상태. 탭 순서 = 연 순서, 드래그로 재배치.</p>
+        <p><span class="pin-ref">1</span><b>활성 탭</b> 24px 캡슐 <code>--bg-selected-inactive</code>, 탭 바와 본문 사이 선 없음(6.2). 닫기 버튼 항상 표시. <code>⌘W</code> 닫기, <code>⌃Tab</code> / <code>⌘⇧[ ]</code> 이동.</p>
+        <p><span class="pin-ref">2</span><b>저장 안 됨</b> 닫기 자리에 8px 점. <code>⌘S</code> 저장, <code>⌘⌥S</code> 모두 저장.</p>
+        <p><span class="pin-ref">3</span><b>미리보기 탭</b> 이탤릭. 편집을 시작하거나 탭을 더블클릭하면 고정 탭으로 바뀝니다.</p>
+        <p><span class="pin-ref">4</span><b>브레드크럼</b> 24px · 폴더/심볼 클릭 시 형제 목록 드롭다운.</p>
+        <p><span class="pin-ref">5</span><b>현재 줄</b> <code>--bg-hover</code> · 줄 번호 <code>--text-primary</code>.</p>
+        <p><span class="pin-ref">6</span><b>미니맵</b> 64px · 설정에서 끌 수 있음 (기본 켬).</p>
+        <p><span class="pin-ref">7</span><b>상태 바</b> 인코딩 · 줄바꿈 · 언어 모드. 클릭 시 선택 메뉴.</p>
+        <ul><li>구문 강조 테마: <code>claude-ade-light</code> / <code>claude-ade-dark</code> (토큰 → Monaco 변환, DS 15.3)</li><li>글꼴 SF Mono 12.5 / 19px, 탭 크기 2</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="04-02 탭 상태 · 근접" data-prd="ED-01, ED-02, ED-03" style="width:860px;height:780px;">
+      <div class="cmp" data-component="EditorTabs">
+        <div class="p04-states">
+          <div class="p04-label"><b>기본</b>비활성 탭 · 닫기 숨김</div>
+          <div class="tabs p04-strip"><div class="tab" data-spec="탭 / 기본"><i data-lucide="file-code" class="ico"></i><span class="tab-name">App.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div></div>
+
+          <div class="p04-label"><b>hover</b>배경 --bg-hover · 닫기 표시</div>
+          <div class="tabs p04-strip"><div class="tab is-hover" data-spec="탭 / hover" data-note="--duration-instant(80ms)로 배경 전환"><i data-lucide="file-code" class="ico"></i><span class="tab-name">App.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div></div>
+
+          <div class="p04-label"><b>닫기 버튼 hover</b>18px · --bg-pressed</div>
+          <div class="tabs p04-strip"><div class="tab is-hover"><i data-lucide="file-code" class="ico"></i><span class="tab-name">App.tsx</span><span class="close is-hover" data-spec="탭 닫기 / hover" data-note="18×18 · --radius-xs · 가운데 클릭으로도 닫힘"><i data-lucide="x" class="i12"></i></span></div></div>
+
+          <div class="p04-label"><b>활성</b>캡슐 --bg-selected-inactive</div>
+          <div class="tabs p04-strip"><div class="tab active" data-spec="탭 / 활성"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div></div>
+
+          <div class="p04-label"><b>저장 안 됨 → hover</b>점이 닫기 버튼으로 바뀜</div>
+          <div class="row-flex" style="gap:var(--space-6);">
+            <div class="tabs p04-strip"><div class="tab" data-spec="탭 / 저장 안 됨"><i data-lucide="file-code" class="ico"></i><span class="tab-name">auth.mts</span><span class="dirty-dot"></span></div></div>
+            <i data-lucide="arrow-right" class="i14 c-tertiary"></i>
+            <div class="tabs p04-strip"><div class="tab is-hover" data-spec="탭 / 저장 안 됨 · hover" data-note="닫기를 누르면 04-03 확인 대화상자"><i data-lucide="file-code" class="ico"></i><span class="tab-name">auth.mts</span><span class="close"><i data-lucide="x" class="i12"></i></span></div></div>
+          </div>
+
+          <div class="p04-label"><b>미리보기</b>이탤릭 · 다음 파일이 대체</div>
+          <div class="tabs p04-strip"><div class="tab preview" data-spec="탭 / 미리보기"><i data-lucide="file-code" class="ico"></i><span class="tab-name">useAuth.mts</span><span class="close"><i data-lucide="x" class="i12"></i></span></div></div>
+
+          <div class="p04-label"><b>외부 수정 경고</b>ED-03 · 이름 옆 warning 삼각형</div>
+          <div class="tabs p04-strip"><div class="tab active" data-spec="탭 / 외부 수정 충돌 (ED-03)" data-note="편집 중(저장 안 됨) 파일을 Claude가 디스크에서 수정했을 때. 12px --warning 삼각형 + 저장 안 됨 점 유지. 툴팁: Claude가 14:32에 이 파일을 수정했습니다"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><i data-lucide="triangle-alert" class="warn"></i><span class="dirty-dot"></span></div></div>
+
+          <div class="p04-label"><b>긴 이름</b>가운데 말줄임 · 최대 220px</div>
+          <div class="tabs p04-strip"><div class="tab" data-spec="탭 / 긴 이름" data-note="확장자를 보존하도록 가운데를 줄임. 전체 경로는 툴팁"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginFormValid…test.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div></div>
+
+          <div class="p04-label" style="align-self:start;padding-top:var(--space-3);"><b>탭 넘침</b>가로 스크롤 + 오른쪽 페이드 · 목록 드롭다운</div>
+          <div style="position:relative;height:330px;">
+            <div class="tabs p04-strip overflow" data-spec="탭 바 / 넘침" data-note="트랙패드 가로 스크롤 · 활성 탭은 항상 보이도록 자동 스크롤 · 오른쪽 40px 페이드 마스크 · 스크롤 막대 3px(스크롤 중에만)">
+              <div class="p04-scroll">
+                <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">App.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="tab active"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">auth.mts</span><span class="dirty-dot"></span></div>
+                <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">useAuth.mts</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">Button.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              </div>
+              <div class="tabs-actions">
+                <div class="icon-btn is-active" title="열린 탭 목록 (9)" data-spec="열린 탭 목록 버튼" aria-label="열린 탭 목록"><i data-lucide="chevron-down" class="i14"></i></div>
+              </div>
+              <span class="p04-scrollbar"></span>
+            </div>
+            <div class="menu glass-l3" style="left:300px;top:40px;width:260px;" data-component="OpenTabsMenu" data-note="L3 · 열린 순서 · 입력하면 필터 · 저장 안 됨 점 표시 · 선택 시 해당 탭으로 스크롤">
+              <div class="menu-label">열린 탭 9개</div>
+              <div class="menu-item"><i data-lucide="file-code" class="i14"></i>App.tsx<span class="kbd">src</span></div>
+              <div class="menu-item on"><i data-lucide="check" class="i14"></i>LoginForm.tsx<span class="kbd">components</span></div>
+              <div class="menu-item"><i data-lucide="file-code" class="i14"></i>auth.mts <span class="dot" style="margin-left:var(--space-2);"></span><span class="kbd">api</span></div>
+              <div class="menu-item"><i data-lucide="file-code" class="i14"></i>useAuth.mts<span class="kbd">hooks</span></div>
+              <div class="menu-item"><i data-lucide="file-code" class="i14"></i>Button.tsx<span class="kbd">components</span></div>
+              <div class="menu-item"><i data-lucide="file-code" class="i14"></i>Modal.tsx<span class="kbd">components</span></div>
+              <div class="menu-item"><i data-lucide="file-json" class="i14"></i>package.json<span class="kbd">my-app</span></div>
+              <div class="menu-sep"></div>
+              <div class="menu-item">저장된 탭 모두 닫기</div>
+              <div class="menu-item">모두 닫기<span class="kbd">⌘⌥W</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 탭 컴포넌트가 가질 수 있는 모든 상태. 여러 상태가 겹치면 <b>경고 삼각형 → 저장 안 됨 점 → 닫기</b> 순서로 오른쪽에 붙습니다.</p>
+        <ul>
+          <li>hover·닫기 hover 전환 <code>--duration-instant</code> 80ms</li>
+          <li>탭 넘침: 탭을 줄이지 않고 가로 스크롤. 최소 너비 96px 유지</li>
+          <li>목록 드롭다운: 타이핑하면 필터, <code>↑↓ ⏎</code> 선택, Esc 닫기 · 등장 <code>--duration-base</code> + <code>--ease-spring</code></li>
+          <li>우클릭 메뉴: 닫기 / 다른 탭 닫기 / 오른쪽 탭 닫기 / 경로 복사 / 탐색기에서 보기 / 고정</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="04-03 저장 안 한 탭 닫기 · 확인" data-prd="ED-02" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main">
+            <div class="tabs">
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">App.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab active"><i data-lucide="file-code" class="ico"></i><span class="tab-name">auth.mts</span><span class="close is-hover"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tabs-actions"><div class="icon-btn" title="diff 보기" aria-label="diff 보기"><i data-lucide="git-compare" class="i14"></i></div><div class="icon-btn" title="오른쪽으로 분할 ⌘\" aria-label="오른쪽으로 분할"><i data-lucide="columns-2" class="i14"></i></div><div class="icon-btn" title="열린 탭 목록 · 더 보기" aria-label="더 보기"><i data-lucide="ellipsis" class="i14"></i></div></div>
+            </div>
+            <x-editor no-tabs>
+              <div class="breadcrumb">src <i data-lucide="chevron-right"></i> api <i data-lucide="chevron-right"></i> auth.mts <i data-lucide="chevron-right"></i> <span class="c-primary">postLogin</span></div>
+              <div class="code">
+                <div class="line"><span class="ln">1</span><span class="src"><span class="cm">// 로그인 요청 페이로드</span></span></div>
+                <div class="line"><span class="ln">2</span><span class="src"><span class="k">export type</span> <span class="ty">Credentials</span> = { id: <span class="ty">string</span>; password: <span class="ty">string</span> };</span></div>
+                <div class="line"><span class="ln">3</span><span class="src"></span></div>
+                <div class="line"><span class="ln">4</span><span class="src"><span class="cm">// 로그인 API 호출</span></span></div>
+                <div class="line"><span class="ln">5</span><span class="src"><span class="k">export const</span> <span class="f">postLogin</span> = <span class="k">async</span> (body: <span class="ty">Credentials</span>) =&gt; {</span></div>
+                <div class="line"><span class="ln">6</span><span class="src">  <span class="k">const</span> res = <span class="k">await</span> <span class="f">fetch</span>(<span class="s">"/api/login"</span>, {</span></div>
+                <div class="line"><span class="ln">7</span><span class="src">    method: <span class="s">"POST"</span>,</span></div>
+                <div class="line"><span class="ln">8</span><span class="src">    headers: { <span class="s">"Content-Type"</span>: <span class="s">"application/json"</span> },</span></div>
+                <div class="line"><span class="ln">9</span><span class="src">    body: <span class="ty">JSON</span>.<span class="f">stringify</span>(body),</span></div>
+                <div class="line"><span class="ln">10</span><span class="src">    credentials: <span class="s">"include"</span>,</span></div>
+                <div class="line cur"><span class="ln">11</span><span class="src">    signal: <span class="ty">AbortSignal</span>.<span class="f">timeout</span>(<span class="n">10_000</span>),</span></div>
+                <div class="line"><span class="ln">12</span><span class="src">  });</span></div>
+                <div class="line"><span class="ln">13</span><span class="src">  <span class="k">return</span> res.<span class="f">json</span>();</span></div>
+                <div class="line"><span class="ln">14</span><span class="src">};</span></div>
+              </div>
+              <div class="minimap"></div>
+            </x-editor>
+            <x-terminal></x-terminal>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        <div class="scrim">
+          <div class="dialog" data-component="UnsavedChangesDialog" data-spec="대화상자 / 저장 안 한 변경" data-note="Alert 420px · L4 · --radius-xl · 등장 --duration-slow(360ms) --ease-spring">
+            <i data-lucide="save" class="i48 c-accent d-icon"></i>
+            <div class="t-title2">auth.mts의 변경 사항을 저장할까요?</div>
+            <div class="t-body c-secondary">저장하지 않으면 마지막 저장 이후의 변경 사항 1곳이 사라집니다.</div>
+            <div class="d-actions">
+              <button class="btn destructive-plain" data-spec="저장 안 함" data-note="⌘D · 파괴 동작이지만 macOS 규칙대로 왼쪽 Plain">저장 안 함</button>
+              <span class="spacer"></span>
+              <button class="btn secondary" data-spec="취소" data-note="Esc">취소</button>
+              <button class="btn primary is-focus" data-spec="저장 (기본 버튼)" data-note="⏎ · 기본 포커스">저장</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:1264px;top:32px;">1</span>
+      <span class="pin" style="left:486px;top:504px;">2</span>
+      <span class="pin" style="left:936px;top:504px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 저장 안 된 탭(점)에 hover → 닫기 버튼 클릭 또는 <code>⌘W</code>. 창 닫기·앱 종료 시 여러 파일이면 "파일 3개의 변경 사항을 저장할까요?" + 파일 목록으로 확장.</p>
+        <p><span class="pin-ref">1</span>누른 닫기 버튼. 대화상자가 떠 있는 동안 탭은 그대로 유지됩니다.</p>
+        <p><span class="pin-ref">2</span><b>저장 안 함</b> <code>⌘D</code> · 왼쪽 분리 배치(macOS 규칙). 되돌릴 수 없지만 로컬 기록(Monaco undo 스택)은 탭과 함께 사라짐을 설명문으로 알립니다.</p>
+        <p><span class="pin-ref">3</span><b>저장</b> 기본 버튼 <code>⏎</code> · <b>취소</b> <code>Esc</code>. 저장 실패 시 대화상자를 닫고 04-15의 실패 배너로 전이, 탭은 닫지 않습니다.</p>
+        <ul><li>스크림 <code>--scrim</code> · 대화상자 등장 360ms <code>--ease-spring</code>, 퇴장 240ms <code>--ease-exit</code></li><li>전이: 저장 → 탭 닫힘 / 저장 안 함 → 탭 닫힘 / 취소 → 원래 상태</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="04-15 저장 완료 / 저장 실패 · 근접" data-prd="ED-02" style="width:900px;height:760px;">
+      <div class="cmp">
+        <div>
+          <div class="p04-caption">① 저장 전 — 편집됨</div>
+          <div class="p04-mini">
+            <div class="tabs"><div class="tab active"><i data-lucide="file-code" class="ico"></i><span class="tab-name">auth.mts</span><span class="dirty-dot"></span></div></div>
+            <div class="code"><div class="line cur"><span class="ln">11</span><span class="src">    signal: <span class="ty">AbortSignal</span>.<span class="f">timeout</span>(<span class="n">10_000</span>),</span></div></div>
+          </div>
+        </div>
+        <div>
+          <div class="p04-caption">② 저장 중 — 300ms 넘을 때만 표시</div>
+          <div class="p04-mini">
+            <div class="tabs"><div class="tab active" data-spec="탭 / 저장 중" data-note="저장이 300ms를 넘기면 점 대신 10px 스피너. 그 전에는 점 유지 (깜빡임 방지)"><i data-lucide="file-code" class="ico"></i><span class="tab-name">auth.mts</span><span class="spinner p04-tab-spinner"></span></div></div>
+            <div class="code"><div class="line cur"><span class="ln">11</span><span class="src">    signal: <span class="ty">AbortSignal</span>.<span class="f">timeout</span>(<span class="n">10_000</span>),</span></div></div>
+          </div>
+        </div>
+        <div>
+          <div class="p04-caption">③ 저장 완료 — 점이 사라지고 상태 바에 2초간 "저장됨"</div>
+          <div class="p04-mini">
+            <div class="tabs"><div class="tab active" data-spec="탭 / 저장 완료"><i data-lucide="file-code" class="ico"></i><span class="tab-name">auth.mts</span><span class="close"><i data-lucide="x" class="i12"></i></span></div></div>
+            <div class="code"><div class="line cur"><span class="ln">11</span><span class="src">    signal: <span class="ty">AbortSignal</span>.<span class="f">timeout</span>(<span class="n">10_000</span>),</span></div></div>
+            <div class="statusbar"><span class="sb-spacer"></span><span class="sb-item p04-saved" data-spec="상태 바 / 저장됨" data-note="2초 표시 후 --duration-base 페이드아웃. 토스트 쓰지 않음 (일상 동작은 조용하게, P3)"><i data-lucide="circle-check" class="c-success"></i>저장됨 · 14:32</span><span class="sb-item">UTF-8 · LF · TypeScript</span></div>
+          </div>
+        </div>
+        <div>
+          <div class="p04-caption">④ 저장 실패 — 권한 없음 (EACCES)</div>
+          <div class="p04-mini">
+            <div class="tabs"><div class="tab active" data-spec="탭 / 저장 실패" data-note="저장 안 됨 점 유지 (변경 사항 보존)"><i data-lucide="file-code" class="ico"></i><span class="tab-name">auth.mts</span><span class="dirty-dot"></span></div></div>
+            <div class="banner danger" data-component="EditorBanner" data-spec="배너 / 저장 실패" data-note="32px (--bar-md) · danger-subtle · 원인 + 다음 행동. 버튼 최대 2개 Plain. 성공할 때까지 유지, 닫기 X로 숨김 가능">
+              <i data-lucide="octagon-alert"></i>
+              <span class="grow"><b>auth.mts</b>를 저장하지 못했습니다. 이 파일에 쓰기 권한이 없습니다 (EACCES).</span>
+              <button class="btn sm plain">다른 이름으로 저장…</button>
+              <button class="btn sm plain">다시 시도</button>
+              <div class="icon-btn" title="배너 닫기" aria-label="배너 닫기"><i data-lucide="x" class="i14"></i></div>
+            </div>
+            <div class="code"><div class="line cur"><span class="ln">11</span><span class="src">    signal: <span class="ty">AbortSignal</span>.<span class="f">timeout</span>(<span class="n">10_000</span>),</span></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: <code>⌘S</code> 이후의 피드백. 성공은 조용하게, 실패는 에디터 상단 배너로 크게 (P3).</p>
+        <ul>
+          <li>② 저장이 300ms를 넘을 때만 스피너 (네트워크 드라이브 등)</li>
+          <li>③ 상태 바 "저장됨 · 14:32" 2초 → 페이드. 포맷터(Prettier) 설정 시 저장 전에 실행</li>
+          <li>④ 실패 원인별 문구: 권한 없음(EACCES) · 디스크 공간 부족(ENOSPC) · 파일이 이동됨(ENOENT → [다른 이름으로 저장…]만 표시)</li>
+          <li>전이: [다시 시도] 성공 → 배너 사라짐 + ③ / [다른 이름으로 저장…] → macOS 저장 패널</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="04-B Claude 외부 수정 충돌" data-desc="ED-03 · PRD 리스크 R7. 사용자가 편집 중(저장 안 됨)인 파일을 Claude가 디스크에서 수정하면 자동으로 덮어쓰지 않고 선택을 요구합니다. 저장된 상태(깨끗한 탭)라면 충돌 없이 조용히 다시 불러옵니다.">
+
+    <div class="frame" data-name="04-04 편집 중 Claude가 외부 수정" data-prd="ED-03" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main">
+            <div class="tabs">
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">App.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab active" data-spec="탭 / 외부 수정 충돌"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><i data-lucide="triangle-alert" class="warn"></i><span class="dirty-dot"></span></div>
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">auth.mts</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tabs-actions"><div class="icon-btn" title="diff 보기" aria-label="diff 보기"><i data-lucide="git-compare" class="i14"></i></div><div class="icon-btn" title="오른쪽으로 분할 ⌘\" aria-label="오른쪽으로 분할"><i data-lucide="columns-2" class="i14"></i></div><div class="icon-btn" title="열린 탭 목록 · 더 보기" aria-label="더 보기"><i data-lucide="ellipsis" class="i14"></i></div></div>
+            </div>
+            <x-editor no-tabs>
+              <div class="banner warning" data-component="EditorBanner" data-spec="배너 / 외부 수정 (ED-03)" data-note="최소 32px (--bar-md), 검토 패널이 좁으면 문구만 2줄로 감김(버튼은 한 줄 유지) · warning-subtle · 에디터 상단 고정 (스크롤해도 유지). 버튼 3개는 예외적으로 허용: 선택지가 3개인 결정이므로">
+                <i data-lucide="triangle-alert"></i>
+                <span class="grow"><b>Claude가 이 파일을 수정했습니다.</b> <span class="c-secondary">저장하지 않은 내 변경 1곳과 충돌합니다 · 14:32</span></span>
+                <button class="btn sm plain" data-spec="다시 불러오기" data-note="내 변경을 버리고 디스크 버전으로 교체. 버린 내용은 ⌘Z로 되돌릴 수 있음">다시 불러오기</button>
+                <button class="btn sm plain" data-spec="내 변경 유지" data-note="에디터 내용을 유지. 저장하면 Claude의 수정을 덮어씀 (저장 시 한 번 더 확인하지 않음)">내 변경 유지</button>
+                <button class="btn sm secondary" data-spec="비교" data-note="04-05 diff 분할로 전환">비교</button>
+              </div>
+              <div class="breadcrumb">src <i data-lucide="chevron-right"></i> components <i data-lucide="chevron-right"></i> LoginForm.tsx <i data-lucide="chevron-right"></i> <span class="c-primary">LoginForm</span></div>
+              <div class="code">
+                <div class="line"><span class="ln">10</span><span class="src"><span class="cm">// 아이디·비밀번호 로그인 폼</span></span></div>
+                <div class="line"><span class="ln">11</span><span class="src"><span class="k">export const</span> <span class="f">LoginForm</span>: <span class="ty">React.FC</span>&lt;<span class="ty">LoginFormProps</span>&gt; = ({ onSuccess }) =&gt; {</span></div>
+                <div class="line"><span class="ln">12</span><span class="src">  <span class="k">const</span> [id, setId] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                <div class="line"><span class="ln">13</span><span class="src">  <span class="k">const</span> [password, setPassword] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                <div class="line"><span class="ln">14</span><span class="src">  <span class="k">const</span> { login, isLoading, error } = <span class="f">useAuth</span>();</span></div>
+                <div class="line"><span class="ln">15</span><span class="src"></span></div>
+                <div class="line"><span class="ln">16</span><span class="src">  <span class="cm">// 제출 시 로그인 후 콜백 호출</span></span></div>
+                <div class="line"><span class="ln">17</span><span class="src">  <span class="k">const</span> <span class="f">handleSubmit</span> = <span class="k">async</span> (e: <span class="ty">React.FormEvent</span>) =&gt; {</span></div>
+                <div class="line"><span class="ln">18</span><span class="src">    e.<span class="f">preventDefault</span>();</span></div>
+                <div class="line"><span class="ln">19</span><span class="src">    <span class="k">const</span> user = <span class="k">await</span> <span class="f">login</span>({ id, password });</span></div>
+                <div class="line"><span class="ln">20</span><span class="src">    user &amp;&amp; <span class="f">onSuccess</span>(user.id);</span></div>
+                <div class="line"><span class="ln">21</span><span class="src">  };</span></div>
+                <div class="line"><span class="ln">22</span><span class="src"></span></div>
+                <div class="line"><span class="ln">23</span><span class="src">  <span class="k">return</span> (</span></div>
+                <div class="line"><span class="ln">24</span><span class="src">    &lt;<span class="tg">form</span> className=<span class="s">"login-form"</span> onSubmit={handleSubmit}&gt;</span></div>
+                <div class="line cur"><span class="ln">25</span><span class="src">      &lt;<span class="tg">input</span> value={id} placeholder=<span class="s">"아이디"</span><span class="caret"></span> onChange={(e) =&gt; <span class="f">setId</span>(e.target.value)} /&gt;</span></div>
+                <div class="line"><span class="ln">26</span><span class="src">      &lt;<span class="tg">input</span> type=<span class="s">"password"</span> value={password} /&gt;</span></div>
+                <div class="line"><span class="ln">27</span><span class="src">      {error &amp;&amp; &lt;<span class="tg">p</span> role=<span class="s">"alert"</span>&gt;{error.message}&lt;/<span class="tg">p</span>&gt;}</span></div>
+                <div class="line"><span class="ln">28</span><span class="src">      &lt;<span class="ty">Button</span> type=<span class="s">"submit"</span> loading={isLoading}&gt;로그인&lt;/<span class="ty">Button</span>&gt;</span></div>
+                <div class="line"><span class="ln">29</span><span class="src">    &lt;/<span class="tg">form</span>&gt;</span></div>
+                <div class="line"><span class="ln">30</span><span class="src">  );</span></div>
+                <div class="line"><span class="ln">31</span><span class="src">};</span></div>
+              </div>
+              <div class="minimap" style="top:68px;"></div>
+            </x-editor>
+            <x-terminal></x-terminal>
+          </div>
+          <x-chat title="로그인 폼 입력 검증 추가">
+            <template class="messages">
+              <div class="msg-user">로그인 폼에 비밀번호 8자 이상 검증 넣어줘.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="md"><p>입력 검증을 추가하겠습니다.</p></div>
+                <div class="tool r1" data-component="ToolCard" data-spec="도구 카드 / R1 Edit (완료)">
+                  <div class="tool-head"><i data-lucide="file-pen-line" class="i14"></i><span class="tname">Edit</span><span class="target">src/components/LoginForm.tsx</span><span class="stat"><span class="c-success">+4</span> <span class="c-danger">−2</span></span><i data-lucide="chevron-down" class="chev"></i></div>
+                  <div class="tool-body"><div class="code">
+                    <div class="line add"><span class="ln">15</span><span class="sign">+</span><span class="src">  <span class="k">const</span> isValid = password.length &gt;= <span class="n">8</span>;</span></div>
+                    <div class="line del"><span class="ln">19</span><span class="sign">−</span><span class="src">    <span class="k">const</span> user = <span class="k">await</span> <span class="f">login</span>(…);</span></div>
+                    <div class="line add"><span class="ln">20</span><span class="sign">+</span><span class="src">    <span class="k">const</span> user = isValid ? …</span></div>
+                  </div></div>
+                </div>
+                <div class="notice warning" data-spec="채팅 안내 / 편집 충돌" data-note="에디터 배너와 같은 사실을 채팅 흐름에도 1줄로 남김 (CH-09)">
+                  <i data-lucide="triangle-alert" class="i14"></i>
+                  <span>에디터에 저장하지 않은 <code class="mono">LoginForm.tsx</code> 변경이 있어 자동으로 다시 불러오지 않았습니다.</span>
+                </div>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:1120px;top:32px;">1</span>
+      <span class="pin" style="left:910px;top:92px;">2</span>
+      <span class="pin" style="left:1300px;top:64px;">3</span>
+      <span class="pin" style="left:910px;top:437px;">4</span>
+      <span class="pin" style="left:900px;top:326px;">5</span>
+      <div class="notes">
+        <p><b>상황</b>: 사용자가 25행에 <code>placeholder</code>를 입력하고 저장하지 않은 상태에서, Claude의 Edit 도구가 같은 파일을 디스크에 썼습니다 (파일 감시 → mtime·해시 불일치).</p>
+        <p><span class="pin-ref">1</span>탭: warning 삼각형 + 저장 안 됨 점. 비활성 탭이어도 같은 표시.</p>
+        <p><span class="pin-ref">2</span>배너: <b>원인 한 줄</b> + 충돌 수·시각. 아이콘 16px <code>--warning</code>.</p>
+        <p><span class="pin-ref">3</span>[다시 불러오기] [내 변경 유지] Plain + [비교] Secondary. 배너 포커스 시 <code>⌘⏎</code> = 비교.</p>
+        <p><span class="pin-ref">4</span>편집은 막지 않습니다. 계속 입력할 수 있고, 배너는 선택할 때까지 유지.</p>
+        <p><span class="pin-ref">5</span>가운데 대화 패널에도 같은 사실을 안내 1줄로 기록 → Claude가 다음 턴에 이 상황을 알 수 있도록 컨텍스트에도 포함.</p>
+        <ul>
+          <li>탭이 깨끗하면(저장됨): 배너 없이 자동 다시 불러오기 + 커서·스크롤 위치 유지 + 변경 줄 1.2s flash</li>
+          <li>전이: 다시 불러오기 → 기본 탭 / 내 변경 유지 → 경고 삼각형 제거, 점 유지 / 비교 → 04-05</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="04-05 비교 · 내 변경 vs 디스크 버전" data-prd="ED-03, GT-03" style="width:1440px;height:900px;">
+      <div class="app" style="--review-w:712px;" data-note="레이아웃 프리셋 '검토 집중' (LY-05): 대화 420px(최소) · 검토 712px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main no-term">
+            <div class="tabs">
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">App.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab active"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><i data-lucide="triangle-alert" class="warn"></i><span class="dirty-dot"></span></div>
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">auth.mts</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tabs-actions"><div class="icon-btn is-active" title="diff 보기" aria-label="diff 보기"><i data-lucide="git-compare" class="i14"></i></div><div class="icon-btn" title="오른쪽으로 분할 ⌘\" aria-label="오른쪽으로 분할"><i data-lucide="columns-2" class="i14"></i></div><div class="icon-btn" title="열린 탭 목록 · 더 보기" aria-label="더 보기"><i data-lucide="ellipsis" class="i14"></i></div></div>
+            </div>
+            <x-editor no-tabs>
+              <div class="diff-toolbar" data-component="ConflictCompareToolbar" data-note="32px · 비교 모드 전용 툴바. 결정 버튼을 오른쪽 끝에 둠">
+                <i data-lucide="git-compare" class="i14 c-warning"></i>
+                <span class="t-headline">충돌 비교</span>
+                <span class="p04-path">LoginForm.tsx</span>
+                <div class="tb-group" data-spec="충돌 탐색 캡슐"><div class="icon-btn" title="이전 충돌 ⇧F7" aria-label="이전 충돌"><i data-lucide="chevron-up" class="i14"></i></div><span class="p04-count">변경 1 / 3</span><div class="icon-btn" title="다음 충돌 F7" aria-label="다음 충돌"><i data-lucide="chevron-down" class="i14"></i></div></div>
+                <span class="spacer"></span>
+                <button class="btn sm plain">디스크 버전 사용</button>
+                <button class="btn sm primary">내 변경 유지</button>
+                <div class="icon-btn" title="비교 닫기 Esc" aria-label="비교 닫기"><i data-lucide="x" class="i14"></i></div>
+              </div>
+              <div class="p04-diffhead-split">
+                <div class="p04-diffhead"><i data-lucide="pencil" class="i12"></i>내 변경 · 저장 안 됨 <span class="spacer"></span><span class="c-tertiary">편집 가능</span></div>
+                <div class="p04-diffhead"><i data-lucide="hard-drive" class="i12"></i>디스크 · Claude가 14:32에 수정 <span class="spacer"></span><span class="c-tertiary">읽기 전용</span></div>
+              </div>
+              <div class="diff-split" data-component="MonacoDiffEditor" data-note="왼쪽 = 에디터 버퍼(편집 가능), 오른쪽 = 디스크(읽기 전용). 색은 --diff-* 토큰, 기호 +/−를 함께 표시 (색 의존 금지)">
+                <div class="code">
+                  <div class="line"><span class="ln">12</span><span class="sign"></span><span class="src">  <span class="k">const</span> [id, setId] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                  <div class="line"><span class="ln">13</span><span class="sign"></span><span class="src">  <span class="k">const</span> [password, setPassword] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                  <div class="line"><span class="ln">14</span><span class="sign"></span><span class="src">  <span class="k">const</span> { login, isLoading, error } = <span class="f">useAuth</span>();</span></div>
+                  <div class="line"><span class="ln"></span><span class="p04-filler"></span></div>
+                  <div class="line"><span class="ln">15</span><span class="sign"></span><span class="src"></span></div>
+                  <div class="line"><span class="ln">16</span><span class="sign"></span><span class="src">  <span class="cm">// 제출 시 로그인 후 콜백 호출</span></span></div>
+                  <div class="line"><span class="ln">17</span><span class="sign"></span><span class="src">  <span class="k">const</span> <span class="f">handleSubmit</span> = <span class="k">async</span> (e: <span class="ty">React.FormEvent</span>) =&gt; {</span></div>
+                  <div class="line"><span class="ln">18</span><span class="sign"></span><span class="src">    e.<span class="f">preventDefault</span>();</span></div>
+                  <div class="line del"><span class="ln">19</span><span class="sign">−</span><span class="src">    <span class="k">const</span> user = <span class="k">await</span> <span class="f">login</span>(<span class="wd">{ id, password }</span>);</span></div>
+                  <div class="line"><span class="ln">20</span><span class="sign"></span><span class="src">    user &amp;&amp; <span class="f">onSuccess</span>(user.id);</span></div>
+                  <div class="line"><span class="ln">21</span><span class="sign"></span><span class="src">  };</span></div>
+                  <div class="line p04-fold"><span class="ln"></span><span class="sign"></span><span class="src"><i data-lucide="unfold-vertical"></i>변경 없는 2줄</span></div>
+                  <div class="line add p04-curchange"><span class="ln">25</span><span class="sign">+</span><span class="src">      &lt;<span class="tg">input</span> value={id} <span class="wa">placeholder=<span class="s">"아이디"</span></span> onChange={…} /&gt;</span></div>
+                  <div class="line"><span class="ln">26</span><span class="sign"></span><span class="src">      &lt;<span class="tg">input</span> type=<span class="s">"password"</span> value={password} /&gt;</span></div>
+                  <div class="line"><span class="ln">27</span><span class="sign"></span><span class="src">      {error &amp;&amp; &lt;<span class="tg">p</span> role=<span class="s">"alert"</span>&gt;{error.message}&lt;/<span class="tg">p</span>&gt;}</span></div>
+                  <div class="line"><span class="ln"></span><span class="p04-filler"></span></div>
+                  <div class="line del"><span class="ln">28</span><span class="sign">−</span><span class="src">      &lt;<span class="ty">Button</span> type=<span class="s">"submit"</span> loading={isLoading}&gt;로그인&lt;/<span class="ty">Button</span>&gt;</span></div>
+                  <div class="line"><span class="ln">29</span><span class="sign"></span><span class="src">    &lt;/<span class="tg">form</span>&gt;</span></div>
+                </div>
+                <div class="code">
+                  <div class="line"><span class="ln">12</span><span class="sign"></span><span class="src">  <span class="k">const</span> [id, setId] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                  <div class="line"><span class="ln">13</span><span class="sign"></span><span class="src">  <span class="k">const</span> [password, setPassword] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                  <div class="line"><span class="ln">14</span><span class="sign"></span><span class="src">  <span class="k">const</span> { login, isLoading, error } = <span class="f">useAuth</span>();</span></div>
+                  <div class="line add"><span class="ln">15</span><span class="sign">+</span><span class="src">  <span class="k">const</span> isValid = password.length &gt;= <span class="n">8</span>;</span></div>
+                  <div class="line"><span class="ln">16</span><span class="sign"></span><span class="src"></span></div>
+                  <div class="line"><span class="ln">17</span><span class="sign"></span><span class="src">  <span class="cm">// 제출 시 로그인 후 콜백 호출</span></span></div>
+                  <div class="line"><span class="ln">18</span><span class="sign"></span><span class="src">  <span class="k">const</span> <span class="f">handleSubmit</span> = <span class="k">async</span> (e: <span class="ty">React.FormEvent</span>) =&gt; {</span></div>
+                  <div class="line"><span class="ln">19</span><span class="sign"></span><span class="src">    e.<span class="f">preventDefault</span>();</span></div>
+                  <div class="line add"><span class="ln">20</span><span class="sign">+</span><span class="src">    <span class="k">const</span> user = <span class="wa">isValid ? </span><span class="k">await</span> <span class="f">login</span>(<span class="wa">{ id: id.trim(), password }) : null</span>;</span></div>
+                  <div class="line"><span class="ln">21</span><span class="sign"></span><span class="src">    user &amp;&amp; <span class="f">onSuccess</span>(user.id);</span></div>
+                  <div class="line"><span class="ln">22</span><span class="sign"></span><span class="src">  };</span></div>
+                  <div class="line p04-fold"><span class="ln"></span><span class="sign"></span><span class="src"><i data-lucide="unfold-vertical"></i>변경 없는 2줄</span></div>
+                  <div class="line del p04-curchange"><span class="ln">26</span><span class="sign">−</span><span class="src">      &lt;<span class="tg">input</span> value={id} onChange={…} /&gt;</span></div>
+                  <div class="line"><span class="ln">27</span><span class="sign"></span><span class="src">      &lt;<span class="tg">input</span> type=<span class="s">"password"</span> value={password} /&gt;</span></div>
+                  <div class="line"><span class="ln">28</span><span class="sign"></span><span class="src">      {error &amp;&amp; &lt;<span class="tg">p</span> role=<span class="s">"alert"</span>&gt;{error.message}&lt;/<span class="tg">p</span>&gt;}</span></div>
+                  <div class="line add"><span class="ln">29</span><span class="sign">+</span><span class="src">      &lt;<span class="ty">Button</span> type=<span class="s">"submit"</span> <span class="wa">disabled={!isValid}</span> loading={isLoading}&gt;로그인&lt;/<span class="ty">Button</span>&gt;</span></div>
+                  <div class="line"><span class="ln">30</span><span class="sign"></span><span class="src">    &lt;/<span class="tg">form</span>&gt;</span></div>
+                </div>
+              </div>
+            </x-editor>
+          </div>
+          <x-chat title="로그인 폼 입력 검증 추가"></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:1200px;top:62px;">1</span>
+      <span class="pin" style="left:700px;top:116px;">2</span>
+      <span class="pin" style="left:1056px;top:116px;">3</span>
+      <span class="pin" style="left:700px;top:368px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 04-04 배너에서 [비교]. 같은 탭 안에서 에디터가 Monaco diff 에디터로 바뀝니다 (새 탭을 만들지 않음). 검토 패널이 640px 미만이면 인라인 비교로 열리고, 이 프레임은 검토 집중 프리셋(712px)의 분할 비교입니다.</p>
+        <p><span class="pin-ref">1</span>결정 버튼: [디스크 버전 사용] Plain · [내 변경 유지] Primary(<code>⌘⏎</code>). 결정 전까지 배너 대신 이 툴바가 떠 있습니다.</p>
+        <p><span class="pin-ref">2</span>왼쪽 = <b>내 버퍼</b>. 편집 가능 → 오른쪽에서 필요한 줄만 골라 옮겨 적는 수동 병합을 허용.</p>
+        <p><span class="pin-ref">3</span>오른쪽 = <b>디스크(Claude 수정)</b>. 읽기 전용.</p>
+        <p><span class="pin-ref">4</span>현재 변경 강조: 왼쪽 3px <code>--accent</code> 막대. <code>F7</code> / <code>⇧F7</code>로 이동.</p>
+        <ul><li>단어 단위 강조 <code>--diff-add-word</code> / <code>--diff-del-word</code>, 줄 배경 <code>--diff-*-bg</code></li><li>반대편에 없는 줄은 사선 빗금(filler)으로 높이를 맞춤</li><li>전이: 어느 쪽이든 선택 → 일반 에디터 + 경고 삼각형 제거. [내 변경 유지]는 저장 안 됨 점 유지 / [디스크 버전 사용]은 깨끗한 탭</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="04-C 미리보기 · 특수 파일" data-desc="ED-04 · ED-05. 이미지는 미리보기, 마크다운은 소스와 렌더링 분할, 바이너리·대용량(기본 5MB 초과)은 열지 않고 안내로 대체합니다.">
+
+    <div class="frame" data-name="04-06 이미지 미리보기" data-prd="ED-04" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main no-term">
+            <div class="tabs">
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab active preview"><i data-lucide="file-image" class="ico"></i><span class="tab-name">login-design.png</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tabs-actions"><div class="icon-btn" title="열린 탭 목록 · 더 보기" aria-label="더 보기"><i data-lucide="ellipsis" class="i14"></i></div></div>
+            </div>
+            <x-editor no-tabs>
+              <div class="p04-imgbar" data-component="ImagePreviewToolbar" data-note="32px · 왼쪽 파일 정보 (tabular-nums), 오른쪽 확대 컨트롤">
+                <i data-lucide="image" class="i14"></i>
+                <span class="num">1280 × 960</span><span>PNG</span><span class="num">184KB</span><span class="c-tertiary ellipsis grow">· 알파 채널 있음</span>
+                <div class="icon-btn" title="채팅에 첨부 ⇧⌘L" aria-label="채팅에 첨부"><i data-lucide="paperclip" class="i14"></i></div>
+                <div class="tb-group" data-spec="확대 캡슐"><div class="icon-btn" title="축소 ⌘−" aria-label="축소"><i data-lucide="zoom-out" class="i14"></i></div><span class="p04-zoom" data-spec="확대 비율" data-note="클릭 시 25 / 50 / 100 / 200 / 400% 메뉴. tabular-nums">31%</span><div class="icon-btn" title="확대 ⌘+" aria-label="확대"><i data-lucide="zoom-in" class="i14"></i></div></div>
+                <div class="segmented" data-spec="맞춤 모드">
+                  <span class="on">맞춤</span><span>실제 크기</span>
+                </div>
+              </div>
+              <div class="p04-checker" data-spec="투명 배경 체커보드" data-note="16px 체커 · --bg-surface / --bg-surface-sunken · 다크에서도 토큰으로 자동 대비">
+                <div class="p04-image" data-spec="이미지 (맞춤 31%)">
+                  <div class="p04-image-card"><div class="t"></div><div class="f"></div><div class="f"></div><div class="e"></div><div class="b"></div></div>
+                  <span class="p04-dim" style="left:0;top:-16px;">1280</span>
+                  <span class="p04-dim" style="right:-30px;bottom:0;">960</span>
+                </div>
+              </div>
+            </x-editor>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:910px;top:86px;">1</span>
+      <span class="pin" style="left:1266px;top:62px;">2</span>
+      <span class="pin" style="left:962px;top:330px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 탐색기에서 png·jpg·svg·gif·webp 클릭, 또는 채팅의 첨부 이미지 썸네일 클릭.</p>
+        <p><span class="pin-ref">1</span><b>정보 바</b>: 해상도 · 형식 · 파일 크기. svg는 viewBox 크기와 [소스 보기] 토글을 추가.</p>
+        <p><span class="pin-ref">2</span><b>확대</b>: <code>⌘+</code> / <code>⌘−</code> / <code>⌘0</code>(맞춤) / <code>⌘1</code>(실제 크기), 핀치·<code>⌥</code>+스크롤. 범위 10~800%.</p>
+        <p><span class="pin-ref">3</span><b>체커보드</b>로 투명 영역 표시. 이미지 경계 1px <code>--separator</code> + <code>--shadow-md</code>.</p>
+        <ul><li>gif는 자동 재생, 클릭으로 일시 정지. 동작 줄이기 설정 시 첫 프레임 정지</li><li>디스크에서 바뀌면 조용히 다시 불러옴 (편집 불가 파일이므로 충돌 없음)</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="04-07 마크다운 미리보기 · 분할" data-prd="ED-04" style="width:1440px;height:900px;">
+      <div class="app" style="--review-w:712px;" data-note="레이아웃 프리셋 '검토 집중' (LY-05): 대화 420px(최소) · 검토 712px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main no-term">
+            <div class="tabs">
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab active"><i data-lucide="file-text" class="ico"></i><span class="tab-name">README.md</span><span class="dirty-dot"></span></div>
+              <div class="tabs-actions">
+                <div class="segmented" data-spec="마크다운 보기 모드" data-note="⌘⇧V 로 소스 ↔ 분할 순환. 마지막 선택을 파일 형식별로 기억">
+                  <span><i data-lucide="code" class="i12"></i>소스</span><span class="on"><i data-lucide="columns-2" class="i12"></i>분할</span><span><i data-lucide="eye" class="i12"></i>미리보기</span>
+                </div>
+                <div class="icon-btn" title="열린 탭 목록 · 더 보기" aria-label="더 보기"><i data-lucide="ellipsis" class="i14"></i></div>
+              </div>
+            </div>
+            <x-editor no-tabs>
+              <div class="breadcrumb">my-app <i data-lucide="chevron-right"></i> README.md <i data-lucide="chevron-right"></i> <span class="c-primary">시작하기</span></div>
+              <div class="p04-mdsplit">
+                <div class="code" data-spec="마크다운 소스 (편집 가능)">
+                  <div class="line"><span class="ln">1</span><span class="src"><span class="k"># my-app</span></span></div>
+                  <div class="line"><span class="ln">2</span><span class="src"></span></div>
+                  <div class="line"><span class="ln">3</span><span class="src">로그인 폼 예제를 포함한 React + Vite 프로젝트입니다.</span></div>
+                  <div class="line"><span class="ln">4</span><span class="src"></span></div>
+                  <div class="line cur"><span class="ln">5</span><span class="src"><span class="k">## 시작하기</span><span class="caret"></span></span></div>
+                  <div class="line"><span class="ln">6</span><span class="src"></span></div>
+                  <div class="line"><span class="ln">7</span><span class="src"><span class="s">```bash</span></span></div>
+                  <div class="line"><span class="ln">8</span><span class="src"><span class="s">npm install</span></span></div>
+                  <div class="line"><span class="ln">9</span><span class="src"><span class="s">npm run dev</span></span></div>
+                  <div class="line"><span class="ln">10</span><span class="src"><span class="s">```</span></span></div>
+                  <div class="line"><span class="ln">11</span><span class="src"></span></div>
+                  <div class="line"><span class="ln">12</span><span class="src"><span class="k">## 구조</span></span></div>
+                  <div class="line"><span class="ln">13</span><span class="src"></span></div>
+                  <div class="line"><span class="ln">14</span><span class="src"><span class="tg">-</span> <span class="s">`src/components/LoginForm.tsx`</span> — 로그인 폼</span></div>
+                  <div class="line"><span class="ln">15</span><span class="src"><span class="tg">-</span> <span class="s">`src/hooks/useAuth.mts`</span> — 인증 훅</span></div>
+                  <div class="line"><span class="ln">16</span><span class="src"><span class="tg">-</span> <span class="s">`src/api/auth.mts`</span> — 인증 API</span></div>
+                  <div class="line"><span class="ln">17</span><span class="src"></span></div>
+                  <div class="line"><span class="ln">18</span><span class="src"><span class="k">## 스크립트</span></span></div>
+                  <div class="line"><span class="ln">19</span><span class="src"></span></div>
+                  <div class="line"><span class="ln">20</span><span class="src"><span class="tg">|</span> 명령 <span class="tg">|</span> 설명 <span class="tg">|</span></span></div>
+                  <div class="line"><span class="ln">21</span><span class="src"><span class="tg">| --- | --- |</span></span></div>
+                  <div class="line"><span class="ln">22</span><span class="src"><span class="tg">|</span> <span class="s">`npm test`</span> <span class="tg">|</span> vitest 실행 <span class="tg">|</span></span></div>
+                </div>
+                <div class="p04-mdprev" data-component="MarkdownPreview" data-note="채팅 .md 스타일과 같은 렌더러 (GFM · 코드 구문 강조). 스크롤 동기화. 링크는 ⌘클릭 시 브라우저">
+                  <h1>my-app</h1>
+                  <p>로그인 폼 예제를 포함한 React + Vite 프로젝트입니다.</p>
+                  <h2><span class="p04-sync" data-spec="커서 위치 동기화 강조" data-note="소스 커서가 있는 블록을 1.2s 동안 --accent-subtle로 표시">시작하기</span></h2>
+                  <pre><span class="c-tertiary">$</span> npm install
+<span class="c-tertiary">$</span> npm run dev</pre>
+                  <h2>구조</h2>
+                  <ul>
+                    <li><code>src/components/LoginForm.tsx</code> — 로그인 폼</li>
+                    <li><code>src/hooks/useAuth.mts</code> — 인증 훅</li>
+                    <li><code>src/api/auth.mts</code> — 인증 API</li>
+                  </ul>
+                  <h2>스크립트</h2>
+                  <p class="c-secondary">명령 <code>npm test</code> — vitest 실행</p>
+                </div>
+              </div>
+            </x-editor>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:1300px;top:32px;">1</span>
+      <span class="pin" style="left:700px;top:184px;">2</span>
+      <span class="pin" style="left:1166px;top:242px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: <code>.md</code> 파일을 열면 기본 <b>분할</b>. 소스는 일반 Monaco 에디터라 편집·저장·충돌(ED-03) 규칙이 그대로 적용됩니다.</p>
+        <p><span class="pin-ref">1</span>보기 모드 세그먼트: 소스 / 분할 / 미리보기 · <code>⌘⇧V</code>.</p>
+        <p><span class="pin-ref">2</span>입력 즉시(디바운스 150ms) 오른쪽 렌더링 갱신.</p>
+        <p><span class="pin-ref">3</span>스크롤 동기화: 소스 커서 블록을 미리보기에서 강조. 미리보기 블록 더블클릭 → 해당 소스 줄로 이동.</p>
+        <ul><li>분할 비율 50:50, 가운데 리사이저로 조절 (각 최소 280px)</li><li>검토 패널이 560px 미만(기본 500px 포함)이면 분할 대신 소스/미리보기 전환. 이 프레임은 검토 집중 프리셋(712px)</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="04-08 바이너리 · 대용량 파일 안내" data-prd="ED-05" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main no-term">
+            <div class="tabs">
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab active preview"><i data-lucide="file-json" class="ico"></i><span class="tab-name">index.js.map</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tabs-actions"><div class="icon-btn" title="열린 탭 목록 · 더 보기" aria-label="더 보기"><i data-lucide="ellipsis" class="i14"></i></div></div>
+            </div>
+            <x-editor no-tabs>
+              <div class="breadcrumb">dist <i data-lucide="chevron-right"></i> assets <i data-lucide="chevron-right"></i> index.js.map</div>
+              <div class="empty" data-component="FileGuard" data-spec="빈 상태 / 대용량 파일 (ED-05)" data-note="빈 상태 공통 구조: 32px 아이콘 + title2 + 설명 1줄 + 버튼 최대 1개(Secondary) + 보조 링크">
+                <i data-lucide="file-warning" class="i32"></i>
+                <div class="t-title2">파일이 커서 열지 않았습니다</div>
+                <div class="row-flex" style="gap:var(--space-3);"><span class="pill warning num" data-spec="크기 표시" data-note="실제 크기 > 한도 · tabular-nums">7.4MB &gt; 5MB</span><span class="t-callout">큰 파일은 에디터와 Claude의 응답을 느리게 만듭니다.</span></div>
+                <div class="row-flex" style="margin-top:var(--space-4);">
+                  <button class="btn secondary" data-spec="그래도 열기 (읽기 전용)" data-note="구문 강조·미니맵·폴딩을 끈 읽기 전용 모드로 열림. 탭에 lock 아이콘">그래도 열기 (읽기 전용)</button>
+                </div>
+                <div class="t-callout c-link" style="margin-top:var(--space-2);">설정에서 한도 변경…</div>
+              </div>
+            </x-editor>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        <div class="popover glass-l3" style="left:974px;top:640px;width:420px;" data-spec="변형 / 바이너리 파일" data-note="바이너리는 [그래도 열기] 없음. 크기 대신 형식 표시. 동작은 Finder에서 보기 / 기본 앱으로 열기">
+          <div class="p04-caption">변형 · 바이너리 파일 (예: dist/app.wasm)</div>
+          <div class="empty" style="padding:var(--space-5);height:auto;">
+            <i data-lucide="binary" class="i32"></i>
+            <div class="t-title2">바이너리 파일은 표시할 수 없습니다</div>
+            <div class="t-callout">WebAssembly · 1.2MB</div>
+            <div class="row-flex" style="margin-top:var(--space-3);"><button class="btn sm secondary">기본 앱으로 열기</button><button class="btn sm plain">Finder에서 보기</button></div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:1076px;top:444px;">1</span>
+      <span class="pin" style="left:985px;top:478px;">2</span>
+      <span class="pin" style="left:1086px;top:515px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 5MB(설정값)를 넘는 텍스트 파일, 또는 NUL 바이트가 포함된 바이너리 파일을 열 때. 파일을 읽기 전에 <code>stat</code>으로 판단합니다.</p>
+        <p><span class="pin-ref">1</span>제목은 결과를 말하고, 이유는 설명 한 줄로 (DS 13.1).</p>
+        <p><span class="pin-ref">2</span><b>크기 비교 캡슐</b> "7.4MB &gt; 5MB" warning. 50MB를 넘으면 [그래도 열기]도 비활성 + 툴팁 "50MB 이상은 열 수 없습니다."</p>
+        <p><span class="pin-ref">3</span>[그래도 열기 (읽기 전용)] → 구문 강조·미니맵 없이 열림, 탭 아이콘 옆 <code>lock</code> 12px, 상태 바 "읽기 전용".</p>
+        <ul><li>변형(검토 패널 아래쪽에 떠 있는 예시): 바이너리 파일은 열기 대신 [기본 앱으로 열기] [Finder에서 보기]</li><li>Claude가 이 파일을 @참조하면 채팅 칩도 같은 경고(ⓘ 크기)를 보여줌</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="04-D 채팅과 연결" data-desc="ED-06 · CH-10. 에디터 → 채팅(선택 영역 첨부), 채팅 → 에디터(경로 클릭으로 해당 줄 열기) 양방향 연결.">
+
+    <div class="frame" data-name="04-09 코드 선택 → 채팅에 추가" data-prd="ED-06" style="width:1280px;height:560px;">
+      <div class="cmp">
+        <div class="p04-flow">
+          <div class="col-flex" style="flex:1.4;align-self:stretch;min-height:0;">
+            <div class="p04-caption">① 선택 — 마우스를 놓으면 떠 있는 버튼</div>
+            <div class="p04-panel" style="flex:1;">
+              <div class="breadcrumb">src <i data-lucide="chevron-right"></i> components <i data-lucide="chevron-right"></i> LoginForm.tsx</div>
+              <div class="code">
+                <div class="line"><span class="ln">10</span><span class="src"><span class="cm">// 아이디·비밀번호 로그인 폼</span></span></div>
+                <div class="line"><span class="ln">11</span><span class="src"><span class="k">export const</span> <span class="f">LoginForm</span>: <span class="ty">React.FC</span>&lt;<span class="ty">LoginFormProps</span>&gt; = ({ onSuccess }) =&gt; {</span></div>
+                <div class="line sel"><span class="ln">12</span><span class="src">  <span class="k">const</span> [id, setId] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                <div class="line sel"><span class="ln">13</span><span class="src">  <span class="k">const</span> [password, setPassword] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                <div class="line sel"><span class="ln">14</span><span class="src">  <span class="k">const</span> { login, isLoading, error } = <span class="f">useAuth</span>();</span></div>
+                <div class="line sel"><span class="ln">15</span><span class="src"> </span></div>
+                <div class="line sel"><span class="ln">16</span><span class="src">  <span class="cm">// 제출 시 로그인 후 콜백 호출</span></span></div>
+                <div class="line sel"><span class="ln">17</span><span class="src">  <span class="k">const</span> <span class="f">handleSubmit</span> = <span class="k">async</span> (e: <span class="ty">React.FormEvent</span>) =&gt; {</span></div>
+                <div class="line sel"><span class="ln">18</span><span class="src">    e.<span class="f">preventDefault</span>();</span></div>
+                <div class="line sel"><span class="ln">19</span><span class="src">    <span class="k">const</span> user = <span class="k">await</span> <span class="f">login</span>({ id, password });</span></div>
+                <div class="line sel cur"><span class="ln">20</span><span class="src">    user &amp;&amp; <span class="f">onSuccess</span>(user.id);<span class="caret"></span></span></div>
+                <div class="line"><span class="ln">21</span><span class="src">  };</span></div>
+                <div class="line"><span class="ln">22</span><span class="src"></span></div>
+                <div class="line"><span class="ln">23</span><span class="src">  <span class="k">return</span> (</span></div>
+              </div>
+              <div class="p04-float glass-l3 is-hover" style="left:330px;top:250px;" data-component="SelectionActions" data-spec="떠 있는 버튼 / 채팅에 추가" data-note="선택 끝 줄 아래 8px, 선택 오른쪽 끝 기준. 드래그 종료 후 --duration-base로 등장. 키보드 선택에도 표시. 스크롤·Esc·선택 해제 시 사라짐">
+                <i data-lucide="paperclip"></i>채팅에 추가<span class="kbd">⌘L</span>
+              </div>
+            </div>
+          </div>
+          <div class="p04-arrow"><i data-lucide="arrow-right" class="i20"></i>클릭 · ⌘L</div>
+          <div class="col-flex" style="flex:1;align-self:stretch;justify-content:flex-end;">
+            <div class="p04-caption">② 결과 — 입력창에 참조 칩 + 포커스 이동</div>
+            <div class="composer is-focus" data-component="Composer" data-note="칩 추가 후 입력창 포커스, 커서는 칩 뒤">
+              <div class="chips">
+                <span class="chip ref" data-component="ContextChip" data-spec="참조 칩 / 코드 선택" data-note="@파일명:시작-끝 · mono · --text-link. hover 시 9줄 미리보기 팝오버, 클릭 시 에디터에서 해당 범위 선택"><i data-lucide="file-code" class="i12"></i><span class="cname">@LoginForm.tsx:12-20</span><span class="x"><i data-lucide="x" class="i12"></i></span></span>
+              </div>
+              <div class="field">이 부분 입력 검증 넣어줘<span class="caret"></span></div>
+              <div class="composer-actions">
+                <div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip"></i></div>
+                <div class="icon-btn md" title="스킬 (/)" aria-label="스킬"><i data-lucide="slash"></i></div>
+                <div class="spacer"></div>
+                <button class="send-btn"><i data-lucide="arrow-up"></i></button>
+              </div>
+            </div>
+            <div class="t-callout c-tertiary">전송 시 경로 <code class="mono">src/components/LoginForm.tsx</code> + 줄 12~20 원문이 함께 전달됩니다.</div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:476px;top:300px;">1</span>
+      <span class="pin" style="left:752px;top:400px;">2</span>
+      <div class="notes">
+        <p><b>상황</b>: 에디터에서 코드 영역을 선택(마우스 드래그 또는 <code>⇧</code>+화살표). 선택이 1줄 이상일 때만 버튼을 띄웁니다.</p>
+        <p><span class="pin-ref">1</span>떠 있는 버튼 L3 · 높이 28px · 아이콘 accent. 선택 영역을 가리지 않도록 끝 줄 아래 8px. 화면 아래 공간이 없으면 선택 위로.</p>
+        <p><span class="pin-ref">2</span>참조 칩 <code>@LoginForm.tsx:12-20</code>. 한 줄이면 <code>:12</code>. 같은 범위를 다시 추가하면 칩을 흔들어(1회) 중복을 알림.</p>
+        <ul><li>우클릭 메뉴에도 "채팅에 추가 ⌘L" 제공 (마우스 전용 금지, P4)</li><li>선택이 없을 때 <code>⌘L</code> = 입력창 포커스만 (DS 14장)</li><li>전이: 칩 추가 → 떠 있는 버튼 사라짐, 선택은 유지</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="04-12 채팅 경로 클릭 → 해당 줄로 열기" data-prd="CH-10" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer>
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">api</span></div>
+            <div class="tree-row a" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">auth.mts</span><span class="gbadge a">A</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div>
+            <div class="tree-row m" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="gbadge m">M</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">hooks</span></div>
+            <div class="tree-row u selected" style="--d:2;" data-spec="트리 행 / 자동 표시 (reveal)" data-note="열린 파일을 트리에서 자동으로 펼치고 선택. 비포커스 선택색 (포커스는 에디터에 있음)"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">useAuth.mts</span><span class="gbadge u">U</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">types</span></div>
+            <div class="tree-row m" style="--d:1;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">App.tsx</span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-json" class="ico"></i><span class="name">package.json</span></div>
+          </x-explorer>
+          <div class="main">
+            <div class="tabs">
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab active preview" data-spec="탭 / 경로 클릭으로 연 탭" data-note="미리보기 탭으로 열림 (이탤릭). 편집하면 고정"><i data-lucide="file-code" class="ico"></i><span class="tab-name">useAuth.mts</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tabs-actions"><div class="icon-btn" title="diff 보기" aria-label="diff 보기"><i data-lucide="git-compare" class="i14"></i></div><div class="icon-btn" title="오른쪽으로 분할 ⌘\" aria-label="오른쪽으로 분할"><i data-lucide="columns-2" class="i14"></i></div><div class="icon-btn" title="열린 탭 목록 · 더 보기" aria-label="더 보기"><i data-lucide="ellipsis" class="i14"></i></div></div>
+            </div>
+            <x-editor no-tabs>
+              <div class="breadcrumb">src <i data-lucide="chevron-right"></i> hooks <i data-lucide="chevron-right"></i> useAuth.mts <i data-lucide="chevron-right"></i> useAuth <i data-lucide="chevron-right"></i> <span class="c-primary">login</span></div>
+              <div class="code">
+                <div class="line"><span class="ln">9</span><span class="src"><span class="cm">// 인증 상태 타입</span></span></div>
+                <div class="line"><span class="ln">10</span><span class="src"><span class="k">type</span> <span class="ty">AuthState</span> = {</span></div>
+                <div class="line"><span class="ln">11</span><span class="src">  isLoading: <span class="ty">boolean</span>;</span></div>
+                <div class="line"><span class="ln">12</span><span class="src">  error: <span class="ty">Error</span> | <span class="k">null</span>;</span></div>
+                <div class="line"><span class="ln">13</span><span class="src">};</span></div>
+                <div class="line"><span class="ln">14</span><span class="src"></span></div>
+                <div class="line"><span class="ln">15</span><span class="src"><span class="cm">// 로그인·로그아웃 훅</span></span></div>
+                <div class="line"><span class="ln">16</span><span class="src"><span class="k">export const</span> <span class="f">useAuth</span> = () =&gt; {</span></div>
+                <div class="line"><span class="ln">17</span><span class="src">  <span class="k">const</span> [state, setState] = <span class="f">useState</span>&lt;<span class="ty">AuthState</span>&gt;({ isLoading: <span class="k">false</span>, error: <span class="k">null</span> });</span></div>
+                <div class="line p04-flash" data-spec="줄 하이라이트 flash (CH-10)" data-note="--accent-subtle 배경 + 왼쪽 2px accent. 1.2s 유지 후 --duration-base 페이드. 커서는 줄 첫 글자"><span class="ln">18</span><span class="src">  <span class="k">const</span> <span class="f">login</span> = <span class="f">useCallback</span>(<span class="k">async</span> (credentials: <span class="ty">Credentials</span>) =&gt; {</span></div>
+                <div class="line"><span class="ln">19</span><span class="src">    <span class="f">setState</span>({ isLoading: <span class="k">true</span>, error: <span class="k">null</span> });</span></div>
+                <div class="line"><span class="ln">20</span><span class="src">    <span class="k">const</span> result = <span class="k">await</span> <span class="f">postLogin</span>(credentials);</span></div>
+                <div class="line"><span class="ln">21</span><span class="src">    <span class="f">setState</span>({ isLoading: <span class="k">false</span>, error: result.error ?? <span class="k">null</span> });</span></div>
+                <div class="line"><span class="ln">22</span><span class="src">    <span class="k">return</span> result.user;</span></div>
+                <div class="line"><span class="ln">23</span><span class="src">  }, []);</span></div>
+                <div class="line"><span class="ln">24</span><span class="src"></span></div>
+                <div class="line"><span class="ln">25</span><span class="src">  <span class="k">const</span> <span class="f">logout</span> = <span class="f">useCallback</span>(() =&gt; <span class="f">postLogout</span>(), []);</span></div>
+                <div class="line"><span class="ln">26</span><span class="src"></span></div>
+                <div class="line"><span class="ln">27</span><span class="src">  <span class="k">return</span> { ...state, login, logout };</span></div>
+                <div class="line"><span class="ln">28</span><span class="src">};</span></div>
+                <div class="line"><span class="ln">29</span><span class="src"></span></div>
+                <div class="line"><span class="ln">30</span><span class="src"><span class="cm">// 오류 코드를 사용자 문구로 변환</span></span></div>
+                <div class="line"><span class="ln">31</span><span class="src"><span class="k">export const</span> <span class="f">toAuthMessage</span> = (code: <span class="ty">string</span>): <span class="ty">string</span> =&gt;</span></div>
+                <div class="line"><span class="ln">32</span><span class="src">  code === <span class="s">"INVALID_CREDENTIALS"</span></span></div>
+                <div class="line"><span class="ln">33</span><span class="src">    ? <span class="s">"아이디 또는 비밀번호가 올바르지 않습니다."</span></span></div>
+                <div class="line"><span class="ln">34</span><span class="src">    : <span class="s">"로그인하지 못했습니다. 잠시 후 다시 시도하세요."</span>;</span></div>
+              </div>
+              <div class="minimap"></div>
+              <span class="p04-scrollmark" style="top:210px;" data-spec="스크롤 막대 위치 표시" data-note="하이라이트한 줄의 위치를 스크롤 막대에 3px accent 표시 (flash와 함께 사라짐)"></span>
+            </x-editor>
+            <x-terminal></x-terminal>
+          </div>
+          <x-chat title="로그인 로딩 상태 버그">
+            <template class="messages">
+              <div class="msg-user">로그인 실패하면 버튼 로딩이 안 풀리는 것 같아.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="tool-line"><i data-lucide="file-search"></i>파일 3개 읽음 · <span class="mono">useAuth.mts, auth.mts, …</span><i data-lucide="chevron-right" class="i12"></i></div>
+                <div class="md">
+                  <p>원인을 찾았습니다. <code class="path p04-hover" data-spec="파일 경로 링크 / hover" data-note="경로:줄 형식 자동 인식. hover 시 밑줄 + 툴팁. 클릭 = 검토 패널에서 열고 줄 이동, ⌘클릭 = 에디터 분할에 열기">src/hooks/useAuth.mts:18</code>의 <code>login</code>에서 <code>postLogin</code>이 예외를 던지면 <code>isLoading</code>이 <code>true</code>로 남습니다.</p>
+                  <p><code>try/finally</code> 대신 결과 객체로 오류를 받도록 <code class="path">src/api/auth.mts</code>를 바꾸는 방법을 제안합니다.</p>
+                </div>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        <div class="tooltip" style="left:420px;top:256px;">클릭하여 열기<span class="kbd">⌘클릭 = 분할</span></div>
+      </div>
+      <span class="pin" style="left:604px;top:228px;">1</span>
+      <span class="pin" style="left:1140px;top:32px;">2</span>
+      <span class="pin" style="left:910px;top:279px;">3</span>
+      <span class="pin" style="left:286px;top:254px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 가운데 대화 패널의 본문·도구 카드·턴 변경 요약의 파일 경로(<code>path</code>, <code>path:line</code>, <code>path:line:col</code>)를 클릭. 결과는 오른쪽 검토 패널에 열립니다.</p>
+        <p><span class="pin-ref">1</span>경로 링크 hover: 밑줄 + 툴팁. 존재하지 않는 경로는 링크로 만들지 않습니다.</p>
+        <p><span class="pin-ref">2</span>이미 열린 파일이면 그 탭을 활성화, 아니면 <b>미리보기 탭</b>으로 엶.</p>
+        <p><span class="pin-ref">3</span>대상 줄을 뷰포트 <b>위에서 1/3 지점</b>에 두도록 스크롤 (이미 보이면 스크롤하지 않음). 줄 flash 1.2s → 페이드 <code>--duration-base</code>.</p>
+        <p><span class="pin-ref">4</span>탐색기에서 파일을 자동 표시(reveal)하고 선택. 포커스는 에디터로 이동.</p>
+        <ul><li>검토 패널이 접혀 있으면(대화 집중) 펼쳐서 에디터를 표시 (10.1)</li><li>동작 줄이기: flash 대신 하이라이트를 즉시 표시 후 1.2s 뒤 제거</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="04-E diff 뷰" data-desc="GT-03. Git 패널에서 변경 파일을 선택하면 오른쪽 검토 패널의 Monaco diff 에디터로 HEAD ↔ 작업 트리를 비교합니다. 기본 검토 패널(500px)에서는 <b>인라인</b>, 검토 패널이 640px 이상이면 <b>분할</b>이 기본이며, 사용자가 고른 모드는 파일과 무관하게 기억합니다. 단어 단위 강조와 +/− 기호를 함께 씁니다 (색 의존 금지).">
+
+    <div class="frame" data-name="04-10 diff 뷰 · 분할" data-prd="GT-03" style="width:1440px;height:900px;">
+      <div class="app" style="--review-w:712px;" data-note="레이아웃 프리셋 '검토 집중' (LY-05): 대화 420px(최소) · 검토 712px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="git"></x-activitybar>
+          <aside class="sidepanel" data-component="GitPanel" data-note="11.13 Git 패널 (요약). 파일 행 클릭 = diff 열기">
+            <div class="sp-header"><span class="t-section">소스 제어</span><div class="icon-btn" title="새로고침" aria-label="새로고침"><i data-lucide="refresh-cw" class="i14"></i></div><div class="icon-btn" title="Git 동작 더 보기" aria-label="Git 동작 더 보기"><i data-lucide="ellipsis" class="i14"></i></div></div>
+            <div class="git-commit">
+              <div class="commit-box"><span class="c-tertiary">커밋 메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="커밋 메시지 생성" aria-label="커밋 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+              <button class="btn primary sm">커밋</button>
+            </div>
+            <div class="sp-section-head"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">Staged (1)</span></div>
+            <div class="list-row"><i data-lucide="file-code" class="i14"></i><span>auth.mts</span><span class="path">src/api</span><span class="gbadge a">A</span></div>
+            <div class="sp-section-head"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">Changes (2)</span></div>
+            <div class="list-row selected" data-spec="Git 행 / 선택 (diff 열림)"><i data-lucide="file-code" class="i14"></i><span>LoginForm.tsx</span><span class="path">src/components</span><span class="gbadge m">M</span></div>
+            <div class="list-row"><i data-lucide="file-code" class="i14"></i><span>App.tsx</span><span class="path">src</span><span class="gbadge m">M</span></div>
+          </aside>
+          <div class="main no-term">
+            <div class="tabs">
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab active diff-tab preview" data-spec="탭 / diff" data-note="이름 뒤 (diff) --text-tertiary. Git 패널에서 연 diff는 미리보기 탭"><i data-lucide="git-compare" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tabs-actions"><div class="icon-btn" title="열린 탭 목록 · 더 보기" aria-label="더 보기"><i data-lucide="ellipsis" class="i14"></i></div></div>
+            </div>
+            <x-editor no-tabs>
+              <div class="diff-toolbar" data-component="DiffToolbar" data-note="32px · 왼쪽 경로·비교 대상, 가운데 보기 전환, 오른쪽 탐색·stage">
+                <span class="p04-path">src/components/LoginForm.tsx</span>
+                <span class="pill">HEAD ↔ 작업 트리</span>
+                <span class="c-success mono">+5</span><span class="c-danger mono">−3</span>
+                <span class="spacer"></span>
+                <div class="segmented" data-spec="보기 전환" data-note="⌥⌘D 로 분할 ↔ 인라인"><span class="on"><i data-lucide="columns-2" class="i12"></i>분할</span><span><i data-lucide="rows-2" class="i12"></i>인라인</span></div>
+                <div class="tb-group" data-spec="변경 탐색 캡슐" data-note="이전·다음 버튼과 위치를 하나의 캡슐로 (7.5)"><div class="icon-btn" title="이전 변경 ⇧F7" aria-label="이전 변경"><i data-lucide="chevron-up" class="i14"></i></div><span class="p04-count">2 / 4</span><div class="icon-btn" title="다음 변경 F7" aria-label="다음 변경"><i data-lucide="chevron-down" class="i14"></i></div></div>
+                <button class="btn sm destructive-plain" data-spec="변경 취소 (R3)" data-note="R3 · 반드시 확인 대화상자. 아이콘+글자"><i data-lucide="undo-2" class="i14"></i>되돌리기</button>
+                <button class="btn sm secondary" data-spec="Stage 버튼" data-note="파일 전체 stage. 변경 블록 hover 시 거터에 블록 단위 stage(+) 버튼"><i data-lucide="plus" class="i14"></i>Stage</button>
+              </div>
+              <div class="p04-diffhead-split">
+                <div class="p04-diffhead">HEAD · a3f9c21</div>
+                <div class="p04-diffhead">작업 트리 <span class="spacer"></span><span class="c-tertiary">편집 가능</span></div>
+              </div>
+              <div class="diff-split" data-component="MonacoDiffEditor" data-note="renderSideBySide: true · ignoreTrimWhitespace 기본 끔 · 줄 배경 --diff-*-bg · 단어 --diff-*-word · 거터 2px --diff-gutter-*">
+                <div class="code">
+                  <div class="line hunk"><span class="ln"></span><span class="sign"></span><span class="src">@@ -10,12 +10,13 @@ export const LoginForm</span></div>
+                  <div class="line"><span class="ln">12</span><span class="sign"></span><span class="src">  <span class="k">const</span> [id, setId] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                  <div class="line"><span class="ln">13</span><span class="sign"></span><span class="src">  <span class="k">const</span> [password, setPassword] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                  <div class="line"><span class="ln">14</span><span class="sign"></span><span class="src">  <span class="k">const</span> { login, isLoading, error } = <span class="f">useAuth</span>();</span></div>
+                  <div class="line"><span class="ln"></span><span class="p04-filler"></span></div>
+                  <div class="line"><span class="ln">15</span><span class="sign"></span><span class="src"></span></div>
+                  <div class="line del p04-curchange"><span class="ln">16</span><span class="sign">−</span><span class="src">  <span class="cm">// 제출 시 <span class="wd">로그인 후 콜백 호출</span></span></span></div>
+                  <div class="line"><span class="ln">17</span><span class="sign"></span><span class="src">  <span class="k">const</span> <span class="f">handleSubmit</span> = <span class="k">async</span> (e: <span class="ty">React.FormEvent</span>) =&gt; {</span></div>
+                  <div class="line"><span class="ln">18</span><span class="sign"></span><span class="src">    e.<span class="f">preventDefault</span>();</span></div>
+                  <div class="line del"><span class="ln">19</span><span class="sign">−</span><span class="src">    <span class="k">const</span> user = <span class="k">await</span> <span class="f">login</span>(<span class="wd">{ id, password }</span>);</span></div>
+                  <div class="line"><span class="ln">20</span><span class="sign"></span><span class="src">    user &amp;&amp; <span class="f">onSuccess</span>(user.id);</span></div>
+                  <div class="line"><span class="ln">21</span><span class="sign"></span><span class="src">  };</span></div>
+                  <div class="line p04-fold"><span class="ln"></span><span class="sign"></span><span class="src"><i data-lucide="unfold-vertical"></i>변경 없는 2줄 펼치기</span></div>
+                  <div class="line hunk"><span class="ln"></span><span class="sign"></span><span class="src">@@ -24,8 +25,9 @@</span></div>
+                  <div class="line"><span class="ln">24</span><span class="sign"></span><span class="src">    &lt;<span class="tg">form</span> className=<span class="s">"login-form"</span> onSubmit={handleSubmit}&gt;</span></div>
+                  <div class="line del"><span class="ln">25</span><span class="sign">−</span><span class="src">      &lt;<span class="tg">input</span> value={id} onChange={(e) =&gt; <span class="f">setId</span>(e.target.value)} /&gt;</span></div>
+                  <div class="line"><span class="ln">26</span><span class="sign"></span><span class="src">      &lt;<span class="tg">input</span> type=<span class="s">"password"</span> value={password} /&gt;</span></div>
+                  <div class="line"><span class="ln"></span><span class="p04-filler"></span></div>
+                  <div class="line"><span class="ln">27</span><span class="sign"></span><span class="src">      {error &amp;&amp; &lt;<span class="tg">p</span> role=<span class="s">"alert"</span>&gt;{error.message}&lt;/<span class="tg">p</span>&gt;}</span></div>
+                  <div class="line"><span class="ln">28</span><span class="sign"></span><span class="src">      &lt;<span class="ty">Button</span> type=<span class="s">"submit"</span> loading={isLoading}&gt;로그인&lt;/<span class="ty">Button</span>&gt;</span></div>
+                  <div class="line"><span class="ln">29</span><span class="sign"></span><span class="src">    &lt;/<span class="tg">form</span>&gt;</span></div>
+                </div>
+                <div class="code">
+                  <div class="line hunk"><span class="ln"></span><span class="sign"></span><span class="src">@@ -10,12 +10,13 @@ export const LoginForm</span></div>
+                  <div class="line"><span class="ln">12</span><span class="sign"></span><span class="src">  <span class="k">const</span> [id, setId] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                  <div class="line"><span class="ln">13</span><span class="sign"></span><span class="src">  <span class="k">const</span> [password, setPassword] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                  <div class="line"><span class="ln">14</span><span class="sign"></span><span class="src">  <span class="k">const</span> { login, isLoading, error } = <span class="f">useAuth</span>();</span></div>
+                  <div class="line add"><span class="ln">15</span><span class="sign">+</span><span class="src">  <span class="k">const</span> isValid = id.length &gt; <span class="n">0</span> &amp;&amp; password.length &gt;= <span class="n">8</span>;</span></div>
+                  <div class="line"><span class="ln">16</span><span class="sign"></span><span class="src"></span></div>
+                  <div class="line add p04-curchange"><span class="ln">17</span><span class="sign">+</span><span class="src">  <span class="cm">// 제출 시 <span class="wa">입력 검증 후 로그인</span></span></span></div>
+                  <div class="line"><span class="ln">18</span><span class="sign"></span><span class="src">  <span class="k">const</span> <span class="f">handleSubmit</span> = <span class="k">async</span> (e: <span class="ty">React.FormEvent</span>) =&gt; {</span></div>
+                  <div class="line"><span class="ln">19</span><span class="sign"></span><span class="src">    e.<span class="f">preventDefault</span>();</span></div>
+                  <div class="line add"><span class="ln">20</span><span class="sign">+</span><span class="src">    <span class="k">const</span> user = <span class="wa">isValid ? </span><span class="k">await</span> <span class="f">login</span>(<span class="wa">{ id: id.trim(), password }) : null</span>;</span></div>
+                  <div class="line"><span class="ln">21</span><span class="sign"></span><span class="src">    user &amp;&amp; <span class="f">onSuccess</span>(user.id);</span></div>
+                  <div class="line"><span class="ln">22</span><span class="sign"></span><span class="src">  };</span></div>
+                  <div class="line p04-fold"><span class="ln"></span><span class="sign"></span><span class="src"><i data-lucide="unfold-vertical"></i>변경 없는 2줄 펼치기</span></div>
+                  <div class="line hunk"><span class="ln"></span><span class="sign"></span><span class="src">@@ -24,8 +25,9 @@</span></div>
+                  <div class="line"><span class="ln">25</span><span class="sign"></span><span class="src">    &lt;<span class="tg">form</span> className=<span class="s">"login-form"</span> onSubmit={handleSubmit}&gt;</span></div>
+                  <div class="line add"><span class="ln">26</span><span class="sign">+</span><span class="src">      &lt;<span class="tg">input</span> value={id} <span class="wa">aria-label=<span class="s">"아이디"</span></span> onChange={(e) =&gt; <span class="f">setId</span>(e.target.value)} /&gt;</span></div>
+                  <div class="line"><span class="ln">27</span><span class="sign"></span><span class="src">      &lt;<span class="tg">input</span> type=<span class="s">"password"</span> value={password} /&gt;</span></div>
+                  <div class="line add"><span class="ln">28</span><span class="sign">+</span><span class="src">      {!isValid &amp;&amp; &lt;<span class="tg">p</span> className=<span class="s">"hint"</span>&gt;비밀번호는 8자 이상&lt;/<span class="tg">p</span>&gt;}</span></div>
+                  <div class="line"><span class="ln">29</span><span class="sign"></span><span class="src">      {error &amp;&amp; &lt;<span class="tg">p</span> role=<span class="s">"alert"</span>&gt;{error.message}&lt;/<span class="tg">p</span>&gt;}</span></div>
+                  <div class="line"><span class="ln">30</span><span class="sign"></span><span class="src">      &lt;<span class="ty">Button</span> type=<span class="s">"submit"</span> loading={isLoading}&gt;로그인&lt;/<span class="ty">Button</span>&gt;</span></div>
+                  <div class="line"><span class="ln">31</span><span class="sign"></span><span class="src">    &lt;/<span class="tg">form</span>&gt;</span></div>
+                </div>
+              </div>
+            </x-editor>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:1130px;top:62px;">1</span>
+      <span class="pin" style="left:1222px;top:62px;">2</span>
+      <span class="pin" style="left:1320px;top:62px;">3</span>
+      <span class="pin" style="left:700px;top:311px;">4</span>
+      <span class="pin" style="left:1056px;top:254px;">5</span>
+      <span class="pin" style="left:700px;top:368px;">6</span>
+      <div class="notes">
+        <p><b>상황</b>: Git 패널(<code>⌘⇧G</code>)에서 변경 파일 클릭. diff 탭은 미리보기 탭으로 열리고, 다른 파일을 누르면 대체됩니다.</p>
+        <p><span class="pin-ref">1</span><b>보기 전환</b> 분할 / 인라인 · <code>⌥⌘D</code>. 검토 패널이 640px 미만이면 자동으로 인라인. 이 프레임은 레이아웃 프리셋 <b>검토 집중</b>(대화 420 · 검토 712, LY-05) 상태입니다.</p>
+        <p><span class="pin-ref">2</span><b>변경 탐색</b> <code>F7</code> / <code>⇧F7</code>, "2 / 4" tabular-nums.</p>
+        <p><span class="pin-ref">3</span><b>되돌리기</b>(R3, 확인 대화상자) · <b>Stage</b>(R1, 즉시) — staged 파일이면 "Unstage"로 바뀜.</p>
+        <p><span class="pin-ref">4</span>줄 배경 + <b>단어 단위 강조</b> + 거터 2px + <code>−</code>/<code>+</code> 기호.</p>
+        <p><span class="pin-ref">5</span>현재 변경: 왼쪽 3px accent 막대.</p>
+        <p><span class="pin-ref">6</span>변경 없는 구간은 접고 "N줄 펼치기". 반대편 없는 줄은 빗금 filler.</p>
+        <ul><li>오른쪽(작업 트리)은 편집 가능 · 저장 시 diff 즉시 갱신</li><li>전이: Stage → Git 패널에서 Staged로 이동, 탭 제목 옆 "(staged)" 표시</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="04-11 diff 뷰 · 인라인" data-prd="GT-03" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="git"></x-activitybar>
+          <aside class="sidepanel" data-component="GitPanel">
+            <div class="sp-header"><span class="t-section">소스 제어</span><div class="icon-btn" title="새로고침" aria-label="새로고침"><i data-lucide="refresh-cw" class="i14"></i></div><div class="icon-btn" title="Git 동작 더 보기" aria-label="Git 동작 더 보기"><i data-lucide="ellipsis" class="i14"></i></div></div>
+            <div class="git-commit">
+              <div class="commit-box"><span class="c-tertiary">커밋 메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="커밋 메시지 생성" aria-label="커밋 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+              <button class="btn primary sm">커밋</button>
+            </div>
+            <div class="sp-section-head"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">Staged (1)</span></div>
+            <div class="list-row"><i data-lucide="file-code" class="i14"></i><span>auth.mts</span><span class="path">src/api</span><span class="gbadge a">A</span></div>
+            <div class="sp-section-head"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">Changes (2)</span></div>
+            <div class="list-row selected"><i data-lucide="file-code" class="i14"></i><span>LoginForm.tsx</span><span class="path">src/components</span><span class="gbadge m">M</span></div>
+            <div class="list-row"><i data-lucide="file-code" class="i14"></i><span>App.tsx</span><span class="path">src</span><span class="gbadge m">M</span></div>
+          </aside>
+          <div class="main no-term">
+            <div class="tabs">
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab active diff-tab preview"><i data-lucide="git-compare" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tabs-actions"><div class="icon-btn" title="열린 탭 목록 · 더 보기" aria-label="더 보기"><i data-lucide="ellipsis" class="i14"></i></div></div>
+            </div>
+            <x-editor no-tabs>
+              <div class="diff-toolbar" data-component="DiffToolbar">
+                <span class="p04-path" title="HEAD ↔ 작업 트리" data-note="좁은 검토 패널(500px): 경로는 끝 말줄임, 비교 대상 캡슐은 툴팁으로">src/components/LoginForm.tsx</span>
+                <span class="c-success mono">+5</span><span class="c-danger mono">−3</span>
+                <span class="spacer"></span>
+                <div class="segmented"><span><i data-lucide="columns-2" class="i12"></i>분할</span><span class="on"><i data-lucide="rows-2" class="i12"></i>인라인</span></div>
+                <div class="tb-group"><div class="icon-btn" title="이전 변경 ⇧F7" aria-label="이전 변경"><i data-lucide="chevron-up" class="i14"></i></div><span class="p04-count">2 / 4</span><div class="icon-btn" title="다음 변경 F7" aria-label="다음 변경"><i data-lucide="chevron-down" class="i14"></i></div></div>
+                <button class="btn sm destructive-plain"><i data-lucide="undo-2" class="i14"></i>되돌리기</button>
+                <button class="btn sm secondary"><i data-lucide="plus" class="i14"></i>Stage</button>
+              </div>
+              <div class="code p04-inline" data-component="MonacoDiffEditor" data-spec="diff / 인라인" data-note="renderSideBySide: false · 줄 번호 2열 (이전 | 이후) · 삭제 줄은 읽기 전용">
+                <div class="line hunk"><span class="ln"></span><span class="ln"></span><span class="sign"></span><span class="src">@@ -10,12 +10,13 @@ export const LoginForm</span></div>
+                <div class="line"><span class="ln">12</span><span class="ln">12</span><span class="sign"></span><span class="src">  <span class="k">const</span> [id, setId] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                <div class="line"><span class="ln">13</span><span class="ln">13</span><span class="sign"></span><span class="src">  <span class="k">const</span> [password, setPassword] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                <div class="line"><span class="ln">14</span><span class="ln">14</span><span class="sign"></span><span class="src">  <span class="k">const</span> { login, isLoading, error } = <span class="f">useAuth</span>();</span></div>
+                <div class="line add"><span class="ln"></span><span class="ln">15</span><span class="sign">+</span><span class="src">  <span class="k">const</span> isValid = id.length &gt; <span class="n">0</span> &amp;&amp; password.length &gt;= <span class="n">8</span>;</span></div>
+                <div class="line"><span class="ln">15</span><span class="ln">16</span><span class="sign"></span><span class="src"></span></div>
+                <div class="line del p04-curchange"><span class="ln">16</span><span class="ln"></span><span class="sign">−</span><span class="src">  <span class="cm">// 제출 시 <span class="wd">로그인 후 콜백 호출</span></span></span></div>
+                <div class="line add p04-curchange"><span class="ln"></span><span class="ln">17</span><span class="sign">+</span><span class="src">  <span class="cm">// 제출 시 <span class="wa">입력 검증 후 로그인</span></span></span></div>
+                <div class="line"><span class="ln">17</span><span class="ln">18</span><span class="sign"></span><span class="src">  <span class="k">const</span> <span class="f">handleSubmit</span> = <span class="k">async</span> (e: <span class="ty">React.FormEvent</span>) =&gt; {</span></div>
+                <div class="line"><span class="ln">18</span><span class="ln">19</span><span class="sign"></span><span class="src">    e.<span class="f">preventDefault</span>();</span></div>
+                <div class="line del"><span class="ln">19</span><span class="ln"></span><span class="sign">−</span><span class="src">    <span class="k">const</span> user = <span class="k">await</span> <span class="f">login</span>(<span class="wd">{ id, password }</span>);</span></div>
+                <div class="line add"><span class="ln"></span><span class="ln">20</span><span class="sign">+</span><span class="src">    <span class="k">const</span> user = <span class="wa">isValid ? </span><span class="k">await</span> <span class="f">login</span>(<span class="wa">{ id: id.trim(), password }) : null</span>;</span></div>
+                <div class="line"><span class="ln">20</span><span class="ln">21</span><span class="sign"></span><span class="src">    user &amp;&amp; <span class="f">onSuccess</span>(user.id);</span></div>
+                <div class="line"><span class="ln">21</span><span class="ln">22</span><span class="sign"></span><span class="src">  };</span></div>
+                <div class="line p04-fold"><span class="ln"></span><span class="ln"></span><span class="sign"></span><span class="src"><i data-lucide="unfold-vertical"></i>변경 없는 2줄 펼치기</span></div>
+                <div class="line hunk"><span class="ln"></span><span class="ln"></span><span class="sign"></span><span class="src">@@ -24,8 +25,9 @@</span></div>
+                <div class="line"><span class="ln">24</span><span class="ln">25</span><span class="sign"></span><span class="src">    &lt;<span class="tg">form</span> className=<span class="s">"login-form"</span> onSubmit={handleSubmit}&gt;</span></div>
+                <div class="line del"><span class="ln">25</span><span class="ln"></span><span class="sign">−</span><span class="src">      &lt;<span class="tg">input</span> value={id} onChange={(e) =&gt; <span class="f">setId</span>(e.target.value)} /&gt;</span></div>
+                <div class="line add"><span class="ln"></span><span class="ln">26</span><span class="sign">+</span><span class="src">      &lt;<span class="tg">input</span> value={id} <span class="wa">aria-label=<span class="s">"아이디"</span></span> onChange={(e) =&gt; <span class="f">setId</span>(e.target.value)} /&gt;</span></div>
+                <div class="line"><span class="ln">26</span><span class="ln">27</span><span class="sign"></span><span class="src">      &lt;<span class="tg">input</span> type=<span class="s">"password"</span> value={password} /&gt;</span></div>
+                <div class="line add"><span class="ln"></span><span class="ln">28</span><span class="sign">+</span><span class="src">      {!isValid &amp;&amp; &lt;<span class="tg">p</span> className=<span class="s">"hint"</span>&gt;비밀번호는 8자 이상&lt;/<span class="tg">p</span>&gt;}</span></div>
+                <div class="line"><span class="ln">27</span><span class="ln">29</span><span class="sign"></span><span class="src">      {error &amp;&amp; &lt;<span class="tg">p</span> role=<span class="s">"alert"</span>&gt;{error.message}&lt;/<span class="tg">p</span>&gt;}</span></div>
+                <div class="line"><span class="ln">28</span><span class="ln">30</span><span class="sign"></span><span class="src">      &lt;<span class="ty">Button</span> type=<span class="s">"submit"</span> loading={isLoading}&gt;로그인&lt;/<span class="ty">Button</span>&gt;</span></div>
+                <div class="line"><span class="ln">29</span><span class="ln">31</span><span class="sign"></span><span class="src">    &lt;/<span class="tg">form</span>&gt;</span></div>
+              </div>
+            </x-editor>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:910px;top:135px;">1</span>
+      <span class="pin" style="left:910px;top:240px;">2</span>
+      <div class="notes">
+        <p><b>상황</b>: 기본 균형 레이아웃(검토 패널 500px)에서 diff를 연 상태. 검토 패널이 640px 미만이면 인라인이 기본이고, 04-10에서 [인라인]을 고른 경우도 같습니다. 선택은 전역으로 기억합니다.</p>
+        <p><span class="pin-ref">1</span>줄 번호 2열(이전 | 이후), 각 40px. 좁은 폭에서는 툴바 경로를 끝 말줄임하고 비교 대상 캡슐("HEAD ↔ 작업 트리")은 경로 툴팁으로 옮깁니다. 삭제 줄은 이후 열이 비고, 추가 줄은 이전 열이 빕니다.</p>
+        <p><span class="pin-ref">2</span>수정된 줄은 삭제 줄 바로 아래 추가 줄로 짝지어 배치, 단어 강조는 분할과 동일.</p>
+        <ul><li>삭제 줄은 선택·복사만 가능 (편집 불가)</li><li>채팅의 R1 도구 카드 diff 미리보기도 이 인라인 형식을 축약해서 사용</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="04-F 빈 상태 · 다크" data-desc="열린 파일이 없을 때의 에디터 영역과 다크 테마에서의 diff 대비 확인.">
+
+    <div class="frame" data-name="04-13 열린 파일 없음" data-prd="ED-01" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main no-tabs">
+            <x-editor no-tabs>
+              <div class="empty" data-component="EditorEmpty" data-spec="빈 상태 / 열린 파일 없음" data-note="탭 바 없음 (에디터 영역 전체가 빈 상태). 단축키 안내 3줄 (DS 11.18)">
+                <i class="claude-mark p04-bigmark"></i>
+                <div class="t-title2">열린 파일 없음</div>
+                <div class="t-callout">탐색기에서 파일을 선택하거나 아래 단축키를 사용하세요.</div>
+                <div class="p04-hints">
+                  <span>파일 빠른 열기</span><span class="kbd">⌘P</span>
+                  <span>새 대화</span><span class="kbd">⌘N</span>
+                  <span>터미널 열기</span><span class="kbd">⌃`</span>
+                </div>
+              </div>
+            </x-editor>
+            <x-terminal></x-terminal>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:1220px;top:212px;">1</span>
+      <span class="pin" style="left:1262px;top:350px;">2</span>
+      <div class="notes">
+        <p><b>상황</b>: 마지막 탭을 닫았거나, 프로젝트를 처음 열었을 때 (복원할 탭 없음). 검토 패널은 접지 않고 이 빈 상태를 보여주며, 필요 없으면 <code>⌘J</code>로 접어 대화 집중으로 돌아갑니다 (10.1).</p>
+        <p><span class="pin-ref">1</span>Claude 마크 56px, opacity 0.25 워터마크. 탭 바는 숨기고 검토 패널의 에디터 영역 전체를 빈 상태로.</p>
+        <p><span class="pin-ref">2</span>단축키 안내 3줄: 라벨 <code>--text-secondary</code> + 키캡. 클릭하면 해당 동작 실행.</p>
+        <ul><li>파일을 에디터 영역에 드롭하면 열림 (드롭 중 <code>--accent-subtle</code> 오버레이)</li><li>전이: 파일 열기 → 04-01 형태로 탭 바 등장 (<code>--duration-fast</code>)</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="04-14 에디터 · 다크 (diff)" data-prd="GT-03, ST-06" data-theme="dark" style="width:1440px;height:900px;">
+      <div class="app" style="--review-w:712px;" data-note="레이아웃 프리셋 '검토 집중' (LY-05): 대화 420px(최소) · 검토 712px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="git"></x-activitybar>
+          <aside class="sidepanel" data-component="GitPanel">
+            <div class="sp-header"><span class="t-section">소스 제어</span><div class="icon-btn" title="새로고침" aria-label="새로고침"><i data-lucide="refresh-cw" class="i14"></i></div><div class="icon-btn" title="Git 동작 더 보기" aria-label="Git 동작 더 보기"><i data-lucide="ellipsis" class="i14"></i></div></div>
+            <div class="git-commit">
+              <div class="commit-box"><span class="c-tertiary">커밋 메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="커밋 메시지 생성" aria-label="커밋 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+              <button class="btn primary sm">커밋</button>
+            </div>
+            <div class="sp-section-head"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">Staged (1)</span></div>
+            <div class="list-row"><i data-lucide="file-code" class="i14"></i><span>auth.mts</span><span class="path">src/api</span><span class="gbadge a">A</span></div>
+            <div class="sp-section-head"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">Changes (2)</span></div>
+            <div class="list-row selected"><i data-lucide="file-code" class="i14"></i><span>LoginForm.tsx</span><span class="path">src/components</span><span class="gbadge m">M</span></div>
+            <div class="list-row"><i data-lucide="file-code" class="i14"></i><span>App.tsx</span><span class="path">src</span><span class="gbadge m">M</span></div>
+          </aside>
+          <div class="main">
+            <div class="tabs">
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">auth.mts</span><span class="dirty-dot"></span></div>
+              <div class="tab active diff-tab preview"><i data-lucide="git-compare" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tabs-actions"><div class="icon-btn" title="열린 탭 목록 · 더 보기" aria-label="더 보기"><i data-lucide="ellipsis" class="i14"></i></div></div>
+            </div>
+            <x-editor no-tabs>
+              <div class="diff-toolbar">
+                <span class="p04-path">src/components/LoginForm.tsx</span>
+                <span class="pill">HEAD ↔ 작업 트리</span>
+                <span class="c-success mono">+5</span><span class="c-danger mono">−3</span>
+                <span class="spacer"></span>
+                <div class="segmented"><span class="on"><i data-lucide="columns-2" class="i12"></i>분할</span><span><i data-lucide="rows-2" class="i12"></i>인라인</span></div>
+                <div class="tb-group"><div class="icon-btn" title="이전 변경 ⇧F7" aria-label="이전 변경"><i data-lucide="chevron-up" class="i14"></i></div><span class="p04-count">1 / 4</span><div class="icon-btn" title="다음 변경 F7" aria-label="다음 변경"><i data-lucide="chevron-down" class="i14"></i></div></div>
+                <button class="btn sm destructive-plain"><i data-lucide="undo-2" class="i14"></i>되돌리기</button>
+                <button class="btn sm secondary"><i data-lucide="plus" class="i14"></i>Stage</button>
+              </div>
+              <div class="diff-split">
+                <div class="code">
+                  <div class="line hunk"><span class="ln"></span><span class="sign"></span><span class="src">@@ -10,12 +10,13 @@ export const LoginForm</span></div>
+                  <div class="line"><span class="ln">12</span><span class="sign"></span><span class="src">  <span class="k">const</span> [id, setId] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                  <div class="line"><span class="ln">13</span><span class="sign"></span><span class="src">  <span class="k">const</span> [password, setPassword] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                  <div class="line"><span class="ln">14</span><span class="sign"></span><span class="src">  <span class="k">const</span> { login, isLoading, error } = <span class="f">useAuth</span>();</span></div>
+                  <div class="line p04-curchange"><span class="ln"></span><span class="p04-filler"></span></div>
+                  <div class="line"><span class="ln">15</span><span class="sign"></span><span class="src"></span></div>
+                  <div class="line del"><span class="ln">16</span><span class="sign">−</span><span class="src">  <span class="cm">// 제출 시 <span class="wd">로그인 후 콜백 호출</span></span></span></div>
+                  <div class="line"><span class="ln">17</span><span class="sign"></span><span class="src">  <span class="k">const</span> <span class="f">handleSubmit</span> = <span class="k">async</span> (e: <span class="ty">React.FormEvent</span>) =&gt; {</span></div>
+                  <div class="line"><span class="ln">18</span><span class="sign"></span><span class="src">    e.<span class="f">preventDefault</span>();</span></div>
+                  <div class="line del"><span class="ln">19</span><span class="sign">−</span><span class="src">    <span class="k">const</span> user = <span class="k">await</span> <span class="f">login</span>(<span class="wd">{ id, password }</span>);</span></div>
+                  <div class="line"><span class="ln">20</span><span class="sign"></span><span class="src">    user &amp;&amp; <span class="f">onSuccess</span>(user.id);</span></div>
+                  <div class="line"><span class="ln">21</span><span class="sign"></span><span class="src">  };</span></div>
+                  <div class="line p04-fold"><span class="ln"></span><span class="sign"></span><span class="src"><i data-lucide="unfold-vertical"></i>변경 없는 2줄 펼치기</span></div>
+                  <div class="line hunk"><span class="ln"></span><span class="sign"></span><span class="src">@@ -24,8 +25,9 @@</span></div>
+                  <div class="line del"><span class="ln">25</span><span class="sign">−</span><span class="src">      &lt;<span class="tg">input</span> value={id} onChange={(e) =&gt; <span class="f">setId</span>(e.target.value)} /&gt;</span></div>
+                  <div class="line"><span class="ln">26</span><span class="sign"></span><span class="src">      &lt;<span class="tg">input</span> type=<span class="s">"password"</span> value={password} /&gt;</span></div>
+                  <div class="line"><span class="ln"></span><span class="p04-filler"></span></div>
+                </div>
+                <div class="code">
+                  <div class="line hunk"><span class="ln"></span><span class="sign"></span><span class="src">@@ -10,12 +10,13 @@ export const LoginForm</span></div>
+                  <div class="line"><span class="ln">12</span><span class="sign"></span><span class="src">  <span class="k">const</span> [id, setId] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                  <div class="line"><span class="ln">13</span><span class="sign"></span><span class="src">  <span class="k">const</span> [password, setPassword] = <span class="f">useState</span>&lt;<span class="ty">string</span>&gt;(<span class="s">""</span>);</span></div>
+                  <div class="line"><span class="ln">14</span><span class="sign"></span><span class="src">  <span class="k">const</span> { login, isLoading, error } = <span class="f">useAuth</span>();</span></div>
+                  <div class="line add p04-curchange"><span class="ln">15</span><span class="sign">+</span><span class="src">  <span class="k">const</span> isValid = id.length &gt; <span class="n">0</span> &amp;&amp; password.length &gt;= <span class="n">8</span>;</span></div>
+                  <div class="line"><span class="ln">16</span><span class="sign"></span><span class="src"></span></div>
+                  <div class="line add"><span class="ln">17</span><span class="sign">+</span><span class="src">  <span class="cm">// 제출 시 <span class="wa">입력 검증 후 로그인</span></span></span></div>
+                  <div class="line"><span class="ln">18</span><span class="sign"></span><span class="src">  <span class="k">const</span> <span class="f">handleSubmit</span> = <span class="k">async</span> (e: <span class="ty">React.FormEvent</span>) =&gt; {</span></div>
+                  <div class="line"><span class="ln">19</span><span class="sign"></span><span class="src">    e.<span class="f">preventDefault</span>();</span></div>
+                  <div class="line add"><span class="ln">20</span><span class="sign">+</span><span class="src">    <span class="k">const</span> user = <span class="wa">isValid ? </span><span class="k">await</span> <span class="f">login</span>(<span class="wa">{ id: id.trim(), password }) : null</span>;</span></div>
+                  <div class="line"><span class="ln">21</span><span class="sign"></span><span class="src">    user &amp;&amp; <span class="f">onSuccess</span>(user.id);</span></div>
+                  <div class="line"><span class="ln">22</span><span class="sign"></span><span class="src">  };</span></div>
+                  <div class="line p04-fold"><span class="ln"></span><span class="sign"></span><span class="src"><i data-lucide="unfold-vertical"></i>변경 없는 2줄 펼치기</span></div>
+                  <div class="line hunk"><span class="ln"></span><span class="sign"></span><span class="src">@@ -24,8 +25,9 @@</span></div>
+                  <div class="line add"><span class="ln">26</span><span class="sign">+</span><span class="src">      &lt;<span class="tg">input</span> value={id} <span class="wa">aria-label=<span class="s">"아이디"</span></span> onChange={(e) =&gt; <span class="f">setId</span>(e.target.value)} /&gt;</span></div>
+                  <div class="line"><span class="ln">27</span><span class="sign"></span><span class="src">      &lt;<span class="tg">input</span> type=<span class="s">"password"</span> value={password} /&gt;</span></div>
+                  <div class="line add"><span class="ln">28</span><span class="sign">+</span><span class="src">      {!isValid &amp;&amp; &lt;<span class="tg">p</span> className=<span class="s">"hint"</span>&gt;비밀번호는 8자 이상&lt;/<span class="tg">p</span>&gt;}</span></div>
+                </div>
+              </div>
+            </x-editor>
+            <x-terminal></x-terminal>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 다크 테마(시스템 따름 또는 설정 ST-06)에서 검토 집중 프리셋 · diff 분할 + 하단 패널 + 가운데 대화가 모두 열린 상태.</p>
+        <ul>
+          <li>diff 색: <code>--diff-add-bg</code> rgba(115,201,145,.12) / <code>--diff-add-word</code> .30 — 구문 강조 색이 묻히지 않도록 단어 강조만 채도를 올림</li>
+          <li>에디터 표면 <code>--bg-surface</code>(23) · 헝크·접힘 행 <code>--bg-surface-sunken</code>(18) · 탭 바는 L1 유리</li>
+          <li>Monaco 테마 <code>claude-ade-dark</code>는 같은 토큰에서 생성 (DS 15.3). 테마 전환 시 에디터 재생성 없이 <code>monaco.editor.setTheme</code></li>
+          <li>filler 빗금은 <code>--separator</code>라 다크에서도 자동으로 낮은 대비</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>00 개요 · Claude ADE 목업</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    .p00-page { background: var(--bg-surface); width: 100%; height: 100%; padding: var(--space-10) var(--space-10); display: flex; flex-direction: column; gap: var(--space-7); }
+    .p00-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-6); }
+    .p00-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6); border-radius: var(--radius-lg); background: var(--bg-window); box-shadow: inset 0 0 0 1px var(--separator); text-decoration: none; color: var(--text-primary); min-height: 168px; }
+    .p00-card:hover { box-shadow: inset 0 0 0 1px var(--accent), var(--shadow-md); }
+    .p00-card .no { font: 600 11px/14px var(--font-mono); color: var(--accent); }
+    .p00-card .ttl { font: 600 16px/22px var(--font-ui); }
+    .p00-card .ds { font: 400 12.5px/19px var(--font-ui); color: var(--text-secondary); flex: 1; }
+    .p00-card .ids { font: 500 11px/14px var(--font-mono); color: var(--text-tertiary); }
+    .p00-new { box-shadow: inset 0 0 0 1px var(--accent); }
+    .p00-card .ico { width: 36px; height: 36px; border-radius: var(--radius-md); background: var(--accent-subtle); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+
+    .p00-flow { display: flex; align-items: stretch; gap: 0; }
+    .p00-step { flex: 1; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-lg); background: var(--bg-window); box-shadow: inset 0 0 0 1px var(--separator); text-decoration: none; color: inherit; min-width: 0; }
+    .p00-step .n { width: 24px; height: 24px; border-radius: var(--radius-full); background: var(--accent); color: var(--on-accent); font: 700 12px/24px var(--font-ui); text-align: center; }
+    .p00-step .t { font: 600 14px/20px var(--font-ui); }
+    .p00-step .d { font: 400 12px/18px var(--font-ui); color: var(--text-secondary); }
+    .p00-step .l { font: 500 11px/14px var(--font-mono); color: var(--text-link); margin-top: auto; }
+    .p00-arrow { width: 40px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); }
+    .p00-flow-title { display: flex; align-items: baseline; gap: var(--space-4); }
+
+    .p00-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .p00-table th { text-align: left; font: 600 11px/14px var(--font-ui); color: var(--text-secondary); letter-spacing: 0.04em; padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--separator-strong); }
+    .p00-table td { padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--separator); vertical-align: top; }
+    .p00-table code { font: 12px var(--font-mono); background: var(--bg-surface-sunken); padding: 1px var(--space-2); border-radius: var(--radius-xs); }
+  </style>
+</head>
+<body>
+<main class="board">
+
+  <section class="group" data-title="Claude ADE UI/UX 목업" data-desc="DESIGN_SYSTEM.md v0.2 기반 (대화 중심 레이아웃). 각 카드를 클릭하면 해당 목업 페이지로 이동합니다. 모든 페이지는 상단 바의 드롭다운으로도 이동할 수 있습니다.">
+
+    <div class="frame" data-name="00-01 화면 지도" style="width:1440px;height:1240px">
+      <div class="cmp p00-page" style="padding:var(--space-10)">
+        <div class="col-flex" style="gap:var(--space-3)">
+          <div class="row-flex"><i class="claude-mark i32 c-accent" ></i><span class="t-large-title">Claude ADE 화면 지도</span></div>
+          <p class="t-body c-secondary"><b>v0.2</b> · UX 우선순위: ① Claude Code 친화 ② Git 친화 ③ TS 진단 신뢰성 ④ 아이콘 일관성 ⑤ 27다운 미래적 UI ⑥ 여백·간격 질서. 페이지는 <b>React 컴포넌트 경계</b>에 맞춰 나눴습니다. 한 페이지 = 한 기능 영역이며, 페이지 안에서 “상황별” 프레임(전체 창)과 “상태별” 프레임(근접)을 함께 봅니다.</p>
+        </div>
+        <div class="p00-grid">
+          <a class="p00-card" href="01-start.html"><span class="ico"><i data-lucide="door-open"></i></span><span class="no">01</span><span class="ttl">시작 · 프로젝트 열기</span><span class="ds">시작 화면, 최근 프로젝트, 폴더 선택, 신뢰 확인, CLI·로그인 확인</span><span class="ids">WS-01~03 · ST-01~02</span></a>
+          <a class="p00-card" href="02-workspace.html"><span class="ico"><i data-lucide="layout-panel-left"></i></span><span class="no">02</span><span class="ttl">워크스페이스 레이아웃</span><span class="ds">대화 중심 레이아웃, 떠 있는 패널, 마우스로 크기 조절·스냅·프리셋, 창 비활성, 반응형, ⌘K</span><span class="ids">LY-01~05 · 10.1~10.5</span></a>
+          <a class="p00-card" href="03-explorer.html"><span class="ico"><i data-lucide="files"></i></span><span class="no">03</span><span class="ttl">파일 탐색기</span><span class="ds">트리, Git 배지, Claude 수정 반영, ⌘P, 컨텍스트 메뉴, 드래그 첨부</span><span class="ids">FM-01~08</span></a>
+          <a class="p00-card" href="04-editor.html"><span class="ico"><i data-lucide="file-code"></i></span><span class="no">04</span><span class="ttl">에디터 · 뷰어 · diff</span><span class="ds">탭, 저장, 외부 수정 충돌, 이미지·마크다운, 대용량, 채팅에 추가</span><span class="ids">ED-01~06 · GT-03</span></a>
+          <a class="p00-card" href="05-chat.html"><span class="ico"><i data-lucide="message-square-text"></i></span><span class="no">05</span><span class="ttl">채팅 대화</span><span class="ds">스트리밍, thinking, 도구 카드, 서브에이전트, 질문, 재시도·오류</span><span class="ids">CH-01~10</span></a>
+          <a class="p00-card" href="06-approval.html"><span class="ico"><i data-lucide="shield-check"></i></span><span class="no">06</span><span class="ttl">권한 승인</span><span class="ds">위험도별 승인 카드, 거부 사유, 도킹, 알림, Plan 승인, 전체 허용 경고</span><span class="ids">PM-01~04 · CF-05</span></a>
+          <a class="p00-card" href="07-composer.html"><span class="ico"><i data-lucide="text-cursor-input"></i></span><span class="no">07</span><span class="ttl">입력창 · 설정 바</span><span class="ds">첨부, 스킬 팔레트, @멘션, 모델·effort·thinking·권한 모드 전환</span><span class="ids">UP · SK · CF-01~07</span></a>
+          <a class="p00-card" href="08-git.html"><span class="ico"><i data-lucide="git-branch"></i></span><span class="no">08</span><span class="ttl">Git · 커밋 · 푸시</span><span class="ds">변경 목록, diff, 거터 표시, AI 커밋 메시지, 커밋·푸시 결과, PR 진입점</span><span class="ids">GT-01~15 · CM-01~07</span></a>
+          <a class="p00-card" href="09-terminal.html"><span class="ico"><i data-lucide="square-terminal"></i></span><span class="no">09</span><span class="ttl">통합 터미널</span><span class="ds">열기/닫기, 탭, 다시 실행, 출력 첨부, 프로세스 종료·실패</span><span class="ids">TM-01~06</span></a>
+          <a class="p00-card" href="10-sessions.html"><span class="ico"><i data-lucide="messages-square"></i></span><span class="no">10</span><span class="ttl">대화 목록</span><span class="ds">목록, 검색, 이름 변경, 보관, 이어가기(resume), 전환 확인</span><span class="ids">SS-01~07</span></a>
+          <a class="p00-card" href="11-usage.html"><span class="ico"><i data-lucide="gauge"></i></span><span class="no">11</span><span class="ttl">사용량</span><span class="ds">상태 바 단계, 상세 팝오버, 경고, 한도 도달, 대시보드</span><span class="ids">US-01~06</span></a>
+          <a class="p00-card" href="12-settings.html"><span class="ico"><i data-lucide="settings"></i></span><span class="no">12</span><span class="ttl">설정</span><span class="ds">일반, Claude Code, 새 대화 기본값, 커밋 메시지, 사용량, 프로젝트</span><span class="ids">ST-01~06</span></a>
+          <a class="p00-card" href="13-components.html"><span class="ico"><i data-lucide="component"></i></span><span class="no">13</span><span class="ttl">컴포넌트 · 토큰 라이브러리</span><span class="ds">토큰, 아이콘 사전, 27 표현 요소, 기본·v0.2 컴포넌트 전체 상태</span><span class="ids">3~9장 · 11장</span></a>
+          <a class="p00-card p00-new" href="14-agent.html"><span class="ico"><i data-lucide="list-todo"></i></span><span class="no">14 · v0.2</span><span class="ttl">에이전트 흐름</span><span class="ds">작업 목록, 턴 변경 요약, 체크포인트·되감기, 백그라운드 작업, hook, ! # 모드, 보호 브랜치</span><span class="ids">CH-11~17 · GT-14</span></a>
+          <a class="p00-card p00-new" href="15-typescript.html"><span class="ico"><i data-lucide="braces"></i></span><span class="no">15 · v0.2</span><span class="ttl">TypeScript 진단</span><span class="ds">문제 패널, 낡은 진단 감지, TS 서버 재시작, 자동 재시작, Claude에게 고치게 하기</span><span class="ids">TS-01~07</span></a>
+          <a class="p00-card p00-new" href="16-pr.html"><span class="ico"><i data-lucide="git-pull-request"></i></span><span class="no">16 · v0.2</span><span class="ttl">PR 만들기 · 수정</span><span class="ds">GitHub·Gitea. Claude Code가 PR을 만들고, 이미 있으면 수정. PR 카드 상태</span><span class="ids">PR-01~07</span></a>
+          <a class="p00-card p00-new" href="17-workspaces.html"><span class="ico"><i data-lucide="folder-git-2"></i></span><span class="no">17 · 설계</span><span class="ttl">작업 공간 · 병렬 세션</span><span class="ds">git worktree 작업 공간으로 Claude 대화 동시 실행. v0.3: 두 층 구조(작업 공간 레일 → 들어가기 → 그 작업 공간만), 만들기·승인, 작업 진행 줄·대화 속 커밋·PR 표식</span><span class="ids">PARALLEL-WORKTREE-UX</span></a>
+          <a class="p00-card p00-new" href="18-ponytail.html"><span class="ico"><i data-lucide="scissors"></i></span><span class="no">18 · v0.3</span><span class="ttl">ponytail 플러그인</span><span class="ds">설정 바 레벨 캡슐(off/lite/full/ultra), 캡슐 메뉴, 작업 띠 접힘·펼침, 설정 섹션, 미설치 안내 카드, 커맨드 팔레트 항목, 토스트</span><span class="ids">PT-01~27</span></a>
+          <a class="p00-card p00-new" href="19-reverse-ssh.html"><span class="ico"><i data-lucide="network"></i></span><span class="no">19 · 설계</span><span class="ttl">리버스 SSH</span><span class="ds">~/.ssh/config 기반 그룹 목록(접기·펴기), 중계 서버 한 번으로 온라인 판정, 포트·포트 중복 표시, Host 이름으로 고정된 터미널 새 창</span><span class="ids">RS-01~07</span></a>
+          <a class="p00-card p00-new" href="20-review-gates.html"><span class="ico"><i data-lucide="git-pull-request"></i></span><span class="no">20 · v0.2</span><span class="ttl">PR 리뷰 관문</span><span class="ds">리뷰 → 확인 → 수정 흐름. 리뷰 흐름 바 8상태(회차·4회차+ 경고·중요만 수정·수정 끝), Git 패널 열린 PR 아래 "병합 전 점검" 카드 5종, PR 본문 증거(검증 출력·위험도·되돌리기), 민감 경로 변경 시 보안 리뷰 추가</span><span class="ids">CR-01~09</span></a>
+          <a class="p00-card p00-new" href="21-skill-retention.html"><span class="ico"><i data-lucide="graduation-cap"></i></span><span class="no">21 · v0.2</span><span class="ttl">퇴화 방지</span><span class="ds">요약 카드 [변경 설명]과 답 형식, 사용량 대시보드 작업 습관 구역 (학습 모드는 v0.3에서 삭제)</span><span class="ids">EX · HB</span></a>
+          <a class="p00-card p00-new" href="22-merge-readiness.html"><span class="ico"><i data-lucide="git-merge"></i></span><span class="no">22 · v0.3 · 23으로 대체</span><span class="ttl">병합 준비 패러다임 (v1)</span><span class="ds">단계 모델, 관찰 증거, 위험도 0~3, 판정 출처 ■▲◆●◌, 흐름 사다리, 병합 시트, 작업 공간 뷰 · 20-review-gates 대체</span><span class="ids">PR-01~07 · CR-01~09 · GT-15</span></a>
+          <a class="p00-card p00-new" href="23-task-process.html"><span class="ico"><i data-lucide="list-checks"></i></span><span class="no">23 · v0.3 · 24로 대체</span><span class="ttl">작업 프로세스 중심</span><span class="ds">단순화안(23-G): 첫 줄 = 어디, 둘째 줄 = 누구 차례 + 할 일 한 문장, 기호·범례 없음, 강조 버튼 하나, 전환 자동. 이전안 B′(23-F): 작업이 대화를 감싼다 — 가운데 열 = 작업 머리 → 단계 서랍 → 대화 탭 → 대화, 좌·우는 부가만. 정의(완료 기준) → 구현 → 검증(기준×증거) → 리뷰(판정) → 병합. 시안 A·B 원안은 비교 기록, 층 1 대화 그리드+단계</span><span class="ids">v2 · docs/plans/ade-task-process.md</span></a>
+          <a class="p00-card p00-new" href="24-task-plan.html"><span class="ico"><i data-lucide="clipboard-list"></i></span><span class="no">24 · v3</span><span class="ttl">작업 계획표</span><span class="ds">폴더#브랜치 단위 계획 (목표·사용자 단계·완료 단계 고정). 계획 줄(접힘/펼침), Claude 제안, 계획 밖 채팅, AutoRequestBlock 맥락 블록, 검증(ADE Host 실행), 리뷰 판정(중요/보통/사소), 병합 시트, 층 1 그리드 타일, 검사 명령 설정</span><span class="ids">v3 · docs/plans/ade-task-plan.md</span></a>
+          <a class="p00-card p00-new" href="25-ui-mode-chat.html"><span class="ico"><i data-lucide="layout-panel-right"></i></span><span class="no">25 · v1</span><span class="ttl">UI 모드 대화 v2</span><span class="ds">프리뷰 메인 + 겹친 대화(절대 위치, 오른쪽·아래 붙음). 폭 드래그(C1), 머리 한 줄(C5), 선택 투과(C3·0.12), PickInput(C4·C11), 대상 칩(C10), 세션 팝오버(C7), 대화 이어가기(C8·C9), 좁은 폭 규칙(C6·@container), 자동 접힘 없음(C16). 25-01~25-13 + 25-04b, 다크 1장. Q1~Q9 권장안 확정(2026-12-16).</span><span class="ids">v1 · docs/design/UI-MODE-CHAT-V2.md</span></a>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>목업 보는 법</b></p>
+        <ul>
+          <li>스크롤로 이동, <code>⌘</code>+스크롤(또는 핀치)로 확대, 빈 곳 드래그로 이동</li>
+          <li>요소 클릭 → 오른쪽 Inspect 패널에 크기·간격·색·<b>토큰 이름</b>·CSS 표시. 브레드크럼으로 부모 선택</li>
+          <li>보라색 <b>❖ 컴포넌트</b> 배지 = 구현할 React 컴포넌트 이름</li>
+          <li><code>T</code> 라이트/다크 전환, <code>N</code> 주석 표시, <code>⇧1</code> 전체 맞춤</li>
+          <li>프레임 제목 클릭 시 URL이 <code>#@프레임ID</code>로 바뀝니다. 그대로 공유하면 해당 프레임으로 열립니다</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" data-title="핵심 사용자 흐름" data-desc="PRD 4.2의 시나리오를 목업 프레임으로 연결했습니다. 단계 카드를 클릭하면 해당 프레임으로 이동합니다.">
+
+    <div class="frame" data-name="00-02 시나리오 A · 기능 구현부터 푸시까지" data-prd="4.2-A, G1, G2" style="width:1440px;height:330px">
+      <div class="cmp p00-page" style="padding:40px 48px;gap:var(--space-6)">
+        <div class="p00-flow-title"><span class="t-title1">시나리오 A</span><span class="c-secondary">기능 구현부터 푸시까지 · 변경 확인→푸시 3클릭 목표 (G2)</span></div>
+        <div class="p00-flow">
+          <a class="p00-step" href="01-start.html"><span class="n">1</span><span class="t">프로젝트 열기</span><span class="d">최근 프로젝트 선택, 처음이면 신뢰 확인</span><span class="l">01-02 · 01-04</span></a>
+          <span class="p00-arrow"><i data-lucide="arrow-right"></i></span>
+          <a class="p00-step" href="07-composer.html"><span class="n">2</span><span class="t">모델·effort 설정</span><span class="d">설정 바에서 Opus 5.5 · high</span><span class="l">07-09 · 07-10</span></a>
+          <span class="p00-arrow"><i data-lucide="arrow-right"></i></span>
+          <a class="p00-step" href="07-composer.html"><span class="n">3</span><span class="t">시안 첨부 후 요청</span><span class="d">이미지 드롭·붙여넣기 → 전송</span><span class="l">07-03 · 05-02</span></a>
+          <span class="p00-arrow"><i data-lucide="arrow-right"></i></span>
+          <a class="p00-step" href="06-approval.html"><span class="n">4</span><span class="t">수정 승인</span><span class="d">승인 카드에서 diff 확인 → ⏎</span><span class="l">06-01</span></a>
+          <span class="p00-arrow"><i data-lucide="arrow-right"></i></span>
+          <a class="p00-step" href="14-agent.html"><span class="n">5</span><span class="t">턴 변경 요약 → 검토</span><span class="d">요약 카드에서 파일 diff 확인, 에디터로 직접 수정</span><span class="l">14-03 · 14-04 · 04-10</span></a>
+          <span class="p00-arrow"><i data-lucide="arrow-right"></i></span>
+          <a class="p00-step" href="08-git.html"><span class="n">6</span><span class="t">AI 메시지 → 커밋 & 푸시</span><span class="d">생성 → 확인 → 커밋 & 푸시</span><span class="l">08-03 · 08-04 · 08-07</span></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="frame" data-name="00-03 시나리오 B · C" data-prd="4.2-B, 4.2-C, G3, G4" style="width:1440px;height:330px">
+      <div class="cmp p00-page" style="padding:40px 48px;gap:var(--space-6);flex-direction:row">
+        <div class="col-flex grow" style="gap:var(--space-5)">
+          <div class="p00-flow-title"><span class="t-title1">시나리오 B</span><span class="c-secondary">이전 대화 이어가기</span></div>
+          <div class="p00-flow">
+            <a class="p00-step" href="10-sessions.html"><span class="n">1</span><span class="t">대화 검색</span><span class="d">⌘⇧H → 검색어 입력</span><span class="l">10-03</span></a>
+            <span class="p00-arrow"><i data-lucide="arrow-right"></i></span>
+            <a class="p00-step" href="10-sessions.html"><span class="n">2</span><span class="t">복원 · resume</span><span class="d">이전 메시지·도구 기록 확인 후 이어서 요청</span><span class="l">10-07</span></a>
+          </div>
+        </div>
+        <div style="width:1px;background:var(--separator)"></div>
+        <div class="col-flex grow" style="gap:var(--space-5)">
+          <div class="p00-flow-title"><span class="t-title1">시나리오 C</span><span class="c-secondary">한도 관리</span></div>
+          <div class="p00-flow">
+            <a class="p00-step" href="11-usage.html"><span class="n">1</span><span class="t">80% 경고 확인</span><span class="d">상태 바 색 변화 + 토스트</span><span class="l">11-01 · 11-05</span></a>
+            <span class="p00-arrow"><i data-lucide="arrow-right"></i></span>
+            <a class="p00-step" href="11-usage.html"><span class="n">2</span><span class="t">모델·effort 낮추기</span><span class="d">제안 카드에서 한 번에 전환</span><span class="l">11-06 · 07-09</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="frame" data-name="00-05 시나리오 D · E (v0.2)" data-prd="4.2-D, 4.2-E" style="width:1440px;height:330px">
+      <div class="cmp p00-page" style="padding:var(--space-9) var(--space-10);gap:var(--space-6);flex-direction:row">
+        <div class="col-flex grow" style="gap:var(--space-5)">
+          <div class="p00-flow-title"><span class="t-title1">시나리오 D</span><span class="c-secondary">낡은 타입 오류 정리</span></div>
+          <div class="p00-flow">
+            <a class="p00-step" href="15-typescript.html"><span class="n">1</span><span class="t">낡은 진단 감지</span><span class="d">tsc는 0개, 에디터는 3개 → 배너</span><span class="l">15-02</span></a>
+            <span class="p00-arrow"><i data-lucide="arrow-right"></i></span>
+            <a class="p00-step" href="15-typescript.html"><span class="n">2</span><span class="t">TS 서버 재시작</span><span class="d">배너·상태 바·⌘K 어디서든 한 번</span><span class="l">15-04 · 15-05</span></a>
+          </div>
+        </div>
+        <div style="width:1px;background:var(--separator)"></div>
+        <div class="col-flex grow" style="gap:var(--space-5)">
+          <div class="p00-flow-title"><span class="t-title1">시나리오 E</span><span class="c-secondary">PR 만들기와 고치기</span></div>
+          <div class="p00-flow">
+            <a class="p00-step" href="16-pr.html"><span class="n">1</span><span class="t">PR 만들기 요청</span><span class="d">확인 시트 → Claude가 gh/tea로 생성</span><span class="l">16-02 · 16-04</span></a>
+            <span class="p00-arrow"><i data-lucide="arrow-right"></i></span>
+            <a class="p00-step" href="16-pr.html"><span class="n">2</span><span class="t">PR 수정</span><span class="d">새 커밋 후 기존 PR 본문 갱신</span><span class="l">16-07</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="group" data-title="파일 구조 · 구현 매핑" data-desc="목업 파일과 공통 자산이 실제 코드의 어디에 대응하는지 정리했습니다.">
+    <div class="frame" data-name="00-04 목업 파일 ↔ 코드 매핑" style="width:1440px;height:760px">
+      <div class="cmp p00-page" style="padding:40px 48px">
+        <table class="p00-table">
+          <thead><tr><th>파일</th><th>역할</th><th>구현 대응</th></tr></thead>
+          <tbody>
+            <tr><td><code>shared/tokens.css</code></td><td>색·타이포·간격·반경·재질·모션 토큰 (라이트/다크/비활성/Tinted/고대비)</td><td><code>src/renderer/styles/tokens.css</code> 로 그대로 이식</td></tr>
+            <tr><td><code>shared/components.css</code></td><td>공통 컴포넌트 스타일 (버튼, 트리, 탭, 채팅, 승인 카드, 상태 바 …)</td><td><code>src/renderer/components/ui/*</code> 의 CSS 모듈로 분할</td></tr>
+            <tr><td><code>shared/partials.js</code></td><td><code>&lt;x-titlebar&gt;</code> 등 공통 영역 삽입</td><td>TitleBar · ActivityBar · ExplorerPanel · EditorArea · TerminalPanel · ChatPanel · Composer · ConfigBar · StatusBar</td></tr>
+            <tr><td><code>shared/viewer.js / viewer.css</code></td><td>피그마형 뷰어 (구현 대상 아님)</td><td>—</td></tr>
+            <tr><td><code>01~12, 14~16-*.html</code></td><td>기능 영역별 상황·상태 목업 (14~16은 v0.2 신규)</td><td>기능 폴더 단위 (예: <code>features/git</code>, <code>features/chat</code>)</td></tr>
+            <tr><td><code>13-components.html</code></td><td>토큰·기본 컴포넌트 전체 상태</td><td>Storybook(또는 Ladle) 스토리 기준</td></tr>
+            <tr><td><code>AUTHORING.md</code></td><td>목업 작성 규칙</td><td>—</td></tr>
+            <tr><td><code>tools/check.py</code></td><td>정적 검사 (아이콘 이름, 하드코딩 색, 스크립트 순서)</td><td>—</td></tr>
+          </tbody>
+        </table>
+        <div class="banner info rounded"><i data-lucide="info"></i><span>목업의 수치는 Inspect 패널의 <b>토큰 이름</b>을 기준으로 구현하세요. 픽셀 값만 옮기면 다크 모드·고대비·창 비활성 상태가 깨집니다.</span></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

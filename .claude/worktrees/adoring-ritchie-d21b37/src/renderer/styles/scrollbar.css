@@ -1,0 +1,63 @@
+/* 오버레이 스크롤바 (UX 6): macOS "자동" 스크롤 막대 재현
+   - 평소 숨김, 컨테이너 hover·스크롤 중(data-scrolling)에만 막대 표시
+   - 표준 scrollbar-color를 쓰면 Chromium이 ::-webkit-scrollbar를 무시하므로 지정하지 않음
+   - Monaco·xterm은 자체 스크롤바라 같은 토큰을 테마 색으로 사용 */
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* 투명 테두리 + padding-box: 표면 가장자리에서 떠 보이는 6px 막대 */
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- 색이 아닌 배경 영역 키워드 */
+  background-clip: padding-box;
+}
+
+:hover::-webkit-scrollbar-thumb,
+[data-scrolling]::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb);
+}
+
+/* 막대 위: 8px로 넓어지고 진해짐 */
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  border-width: 1px;
+  background-color: var(--scroll-thumb-hover);
+}
+
+/* 대비 증가: 항상 표시 */
+[data-contrast="more"] ::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb);
+}
+
+/* Monaco diff 개요 눈금자: 보이는 범위 표시를 평소 숨김 (기본은 늘 칠해져 짧은 diff에서 회색 띠로 보임)
+   변경 위치 표시(추가·삭제 색)는 그대로, 눈금자 hover·드래그 중에만 범위 표시 */
+/* stylelint-disable selector-class-pattern -- Monaco 내부 클래스 이름 */
+.monaco-diff-editor .diffOverview .diffViewport {
+  background: transparent;
+}
+
+.monaco-diff-editor .diffOverview:hover .diffViewport {
+  background: var(--scroll-thumb);
+}
+
+.monaco-diff-editor .diffOverview .diffViewport:hover,
+.monaco-diff-editor .diffOverview .diffViewport:active {
+  background: var(--scroll-thumb-hover);
+}
+
+/* 대비 증가: 항상 표시 */
+[data-contrast="more"] .monaco-diff-editor .diffOverview .diffViewport {
+  background: var(--scroll-thumb);
+}
+/* stylelint-enable selector-class-pattern */

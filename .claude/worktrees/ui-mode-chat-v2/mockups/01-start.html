@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>01 시작 · 프로젝트 열기 · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    /* ---------- 시작 창 셸 ---------- */
+    .p01-win { grid-template-rows: var(--titlebar-h) minmax(0, 1fr); }
+    .p01-win.has-banner { grid-template-rows: var(--titlebar-h) auto minmax(0, 1fr); }
+    .p01-tb { background: var(--bg-surface); }
+    .welcome { position: relative; }
+    .p01-mark { width: 48px; height: 48px; color: var(--accent); flex: none; }
+    .p01-hero { display: flex; align-items: center; gap: var(--space-6); }
+    .p01-sub { color: var(--text-secondary); margin-top: var(--space-1); }
+    .p01-cta { display: flex; align-items: center; gap: var(--space-5); }
+    .p01-first { align-items: center; text-align: center; }
+    .p01-first .p01-mark { width: 64px; height: 64px; }
+    .p01-keys { display: flex; flex-direction: column; gap: var(--space-3); color: var(--text-secondary); font-size: 12px; }
+    .p01-keys > div { display: flex; align-items: center; gap: var(--space-4); }
+    .p01-keys .kbd { min-width: 36px; justify-content: center; }
+    .p01-keys svg.lucide { width: 14px; height: 14px; color: var(--text-tertiary); }
+    .p01-foot { position: absolute; left: 0; right: 0; bottom: var(--space-6); display: flex; justify-content: center; gap: var(--space-6); font: 500 11px/14px var(--font-ui); color: var(--text-tertiary); }
+    .p01-foot > span { display: inline-flex; align-items: center; gap: var(--space-3); }
+
+    /* ---------- 최근 프로젝트 ---------- */
+    .p01-sechead { display: flex; align-items: center; gap: var(--space-4); padding: 0 0 var(--space-3); }
+    .p01-recent { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 calc(-1 * var(--space-5)); position: relative; }
+    .p01-rtext { gap: var(--space-1); }
+    .p01-rtime { font: 400 12px/16px var(--font-ui); color: var(--text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .p01-none { font: 400 11.5px/16px var(--font-ui); color: var(--text-tertiary); }
+    .recent-row .p01-hover-only { display: none; }
+    .recent-row.is-hover .p01-hover-only { display: flex; align-items: center; gap: var(--space-3); }
+    .recent-row.is-hover .p01-rtime { display: none; }
+    .recent-row.p01-ctx { box-shadow: inset 0 0 0 2px var(--accent); }
+    .recent-row.p01-focus { background: var(--accent-subtle); }
+    .recent-row.p01-missing .ricon { background: var(--bg-hover); color: var(--text-tertiary); }
+    .recent-row.p01-missing .t-headline { color: var(--text-secondary); }
+    .recent-row.p01-missing .p01-path { text-decoration: line-through; color: var(--text-tertiary); }
+    .p01-path { font: 400 11.5px/16px var(--font-mono); color: var(--text-secondary); }
+
+    /* ---------- 폴더 선택 패널 (시스템 NSOpenPanel 표현) ---------- */
+    .p01-panel { position: absolute; top: var(--titlebar-h); left: 50%; transform: translateX(-50%); width: 780px; height: 480px; z-index: 40; background: var(--bg-surface-raised); border-radius: 0 0 var(--radius-xl) var(--radius-xl); box-shadow: var(--glass-edge), var(--shadow-xl); display: grid; grid-template-columns: 180px minmax(0, 1fr); grid-template-rows: 44px minmax(0, 1fr) 56px; overflow: hidden; }
+    .p01-pside { grid-row: 1 / 3; background: var(--vibrancy-sidebar); padding: var(--space-5) var(--space-3); display: flex; flex-direction: column; gap: 1px; }
+    .p01-plabel { font: 600 11px/14px var(--font-ui); color: var(--text-tertiary); padding: var(--space-4) var(--space-4) var(--space-2); }
+    .p01-plabel:first-child { padding-top: 0; }
+    .p01-pitem { height: 24px; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-4); border-radius: var(--radius-sm); font-size: 13px; white-space: nowrap; }
+    .p01-pitem svg.lucide { color: var(--accent); width: 14px; height: 14px; }
+    .p01-pitem.on { background: var(--bg-selected-inactive); }
+    .p01-ptool { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--inset-panel); }
+    .p01-ptool .select { font-size: 13px; }
+    .p01-plist { overflow: hidden; padding-top: var(--space-2); }
+    .p01-phead, .p01-prow { display: grid; grid-template-columns: minmax(0, 1fr) 150px 70px; align-items: center; gap: var(--space-4); margin: 0 var(--space-3); padding: 0 var(--space-4); }
+    .p01-phead { height: 24px; font: 500 11px/14px var(--font-ui); color: var(--text-secondary); border-bottom: 1px solid var(--separator); margin-bottom: var(--space-2); }
+    .p01-prow { height: 24px; font-size: 13px; border-radius: var(--radius-sm); }
+    .p01-prow.alt { background: var(--bg-surface-sunken); }
+    .p01-prow > span:first-child { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+    .p01-prow svg.lucide { width: 14px; height: 14px; color: var(--info); }
+    .p01-prow.on { background: var(--accent); color: var(--on-accent); }
+    .p01-prow.on svg.lucide, .p01-prow.on .c-secondary { color: inherit; }
+    .p01-prow.off { color: var(--text-tertiary); }
+    .p01-prow.off svg.lucide { color: var(--text-tertiary); }
+    .p01-pfoot { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--inset-content); background: var(--bg-surface-sunken); }
+
+    /* ---------- 신뢰 확인 시트 ---------- */
+    .p01-shead { display: flex; gap: var(--space-5); align-items: flex-start; }
+    .p01-sico { width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--warning-subtle); color: var(--warning); display: flex; align-items: center; justify-content: center; flex: none; }
+    .p01-tlist { display: flex; flex-direction: column; border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px var(--separator-strong); overflow: hidden; background: var(--bg-surface); }
+    .p01-titem { position: relative; }
+    .p01-titem + .p01-titem { border-top: 1px solid var(--separator); }
+    .p01-thead { display: flex; align-items: center; gap: var(--space-3); height: var(--bar-md); padding: 0 var(--inset-card); }
+    /* 요약·본문 시작 = 제목 글자 시작선 (inset 12 + chevron 12 + gap 6 + 아이콘 14 + gap 6 = 50) */
+    .p01-tlist { --p01-title-x: calc(var(--inset-card) + var(--space-5) + var(--space-3) * 3 + var(--space-1)); }
+    .p01-thead > svg.chev { width: 12px; height: 12px; color: var(--text-tertiary); }
+    .p01-thead > svg.i14 { color: var(--text-secondary); }
+    .p01-thead .t-headline { white-space: nowrap; }
+    .p01-thead .p01-file { font: 400 11.5px/16px var(--font-mono); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .p01-tsum { padding: 0 var(--inset-card) var(--space-4) var(--p01-title-x); margin-top: calc(-1 * var(--space-2)); font: 400 12px/18px var(--font-ui); color: var(--text-secondary); }
+    .p01-tbody { padding: 0 var(--inset-card) var(--inset-card) var(--p01-title-x); display: flex; flex-direction: column; gap: var(--space-4); }
+    .p01-hooks { display: grid; grid-template-columns: 164px minmax(0, 1fr); gap: var(--space-2) var(--space-4); font-size: 12px; line-height: 18px; }
+    .p01-hooks .mono { font-size: 11.5px; }
+    .p01-titem.is-hover .p01-thead { background: var(--bg-hover); }
+    .p01-titem.is-focus { box-shadow: inset 0 0 0 2px var(--accent); border-radius: var(--radius-lg); }
+    .codeblock .code .line.p01-hl .src { background: var(--warning-subtle); }
+    .p01-actions { display: flex; gap: var(--space-4); justify-content: flex-end; }
+    .p01-remember { display: flex; align-items: flex-start; gap: var(--space-4); font-size: 13px; }
+    .p01-remember .check { margin-top: 3px; }
+    .p01-remember .hint { font: 400 11.5px/16px var(--font-ui); color: var(--text-secondary); }
+
+    /* ---------- 오류·안내 상태 ---------- */
+    .p01-state { gap: var(--space-6); }
+    .p01-state-ico { width: 56px; height: 56px; border-radius: var(--radius-lg); display: flex; align-items: center; justify-content: center; background: var(--bg-hover); color: var(--text-secondary); }
+    .p01-state-ico.danger { background: var(--danger-subtle); color: var(--danger); }
+    .p01-state-ico.info { background: var(--info-subtle); color: var(--info); }
+    .p01-desc { color: var(--text-secondary); max-width: 520px; }
+    .p01-desc code, .p01-steps code { font: 400 12px/1 var(--font-mono); background: var(--bg-surface-sunken); padding: var(--space-1) var(--space-2); border-radius: var(--radius-xs); color: var(--text-primary); }
+    .p01-searched { display: flex; flex-direction: column; gap: var(--space-2); font: 400 12px/18px var(--font-ui); color: var(--text-secondary); }
+    .p01-searched > div { display: flex; align-items: center; gap: var(--space-3); }
+    .p01-searched svg.lucide { width: 12px; height: 12px; color: var(--danger); }
+    .p01-searched .mono { font-size: 11.5px; }
+    .p01-steps { display: flex; flex-direction: column; gap: var(--space-4); }
+    .p01-steps > div { display: flex; align-items: center; gap: var(--space-4); font-size: 13px; }
+    .p01-num { width: 20px; height: 20px; border-radius: var(--radius-full); background: var(--bg-pressed); font: 600 11px/20px var(--font-ui); text-align: center; flex: none; color: var(--text-secondary); }
+    .p01-detect { display: flex; align-items: center; gap: var(--space-3); font-size: 12px; color: var(--text-secondary); padding: var(--space-3) var(--space-5); border-radius: var(--radius-md); background: var(--bg-surface-sunken); }
+    .p01-detect svg.lucide { width: 14px; height: 14px; }
+
+    /* ---------- 로딩 (공통 .skeleton 사용) ---------- */
+    .tree-row .skeleton { flex: none; }
+    .tree-row .skeleton.p01-ico { width: 14px; height: 14px; }
+    .p01-init { margin: auto; width: 300px; display: flex; flex-direction: column; gap: var(--space-5); }
+    .p01-init-head { display: flex; align-items: center; gap: var(--space-4); font: 600 13px/18px var(--font-ui); }
+    .p01-init-steps { display: flex; flex-direction: column; gap: var(--space-3); font-size: 12px; line-height: 18px; color: var(--text-secondary); }
+    .p01-init-steps > div { display: flex; align-items: center; gap: var(--space-3); }
+    .p01-init-steps svg.lucide { width: 14px; height: 14px; }
+    .p01-init-steps .todo { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--separator-strong); margin: 0 1px; flex: none; }
+    .p01-editor-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: var(--space-4); color: var(--text-tertiary); font-size: 12px; }
+    .p01-editor-empty > div { display: flex; align-items: center; gap: var(--space-4); width: 220px; }
+    .p01-editor-empty .kbd { margin-left: auto; }
+
+    /* ---------- 근접 프레임 공통 ---------- */
+    .p01-states { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--space-5) var(--space-6); align-items: center; }
+    .p01-states > .lbl { font: 600 12px/16px var(--font-ui); color: var(--text-secondary); }
+    .p01-states > .lbl small { display: block; font: 400 11px/14px var(--font-ui); color: var(--text-tertiary); margin-top: 2px; }
+    .p01-banners { display: flex; flex-direction: column; gap: var(--space-5); }
+    .p01-cap { font: 600 12px/16px var(--font-ui); color: var(--text-secondary); margin-bottom: calc(-1 * var(--space-3)); }
+  </style>
+</head>
+<body>
+<main class="board">
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="01-A 시작 화면" data-desc="앱을 실행했는데 열린 프로젝트가 없을 때의 창입니다 (WS-01, WS-02). 액티비티 바·패널 없이 <b>타이틀 바 + 중앙 콘텐츠</b>만 둡니다. 기본 창 1440×900, 콘텐츠 최대 너비 560px, 중앙 정렬 (DESIGN_SYSTEM 11.18).">
+
+    <div class="frame" data-name="01-01 첫 실행 · 최근 프로젝트 없음" data-prd="WS-01" style="width:1440px;height:900px;">
+      <div class="app p01-win">
+        <div class="titlebar p01-tb" data-component="TitleBar" data-spec="타이틀 바 / 시작 화면" data-note="프로젝트가 없으면 프로젝트·브랜치·검색·패널 토글을 숨기고 신호등만 둡니다. 배경은 콘텐츠와 같은 --bg-surface (구분선 없음)">
+          <div class="traffic"><i></i><i></i><i></i></div>
+        </div>
+        <div class="welcome" data-component="WelcomeScreen">
+          <div class="welcome-inner p01-first">
+            <i class="claude-mark p01-mark" data-spec="Claude 마크 64px"></i>
+            <div>
+              <div class="t-large-title" data-spec="제목 / Large Title 26/32">Claude ADE</div>
+              <div class="p01-sub">채팅으로 코딩하고, 변경을 확인하고, 커밋까지 한 화면에서.</div>
+            </div>
+            <button class="btn primary lg" data-spec="폴더 열기 / Primary Large" data-note="36px · 화면당 유일한 Primary · 클릭 또는 ⌘O → 시스템 폴더 선택 패널(01-03)"><i data-lucide="folder-open"></i>폴더 열기<span class="kbd">⌘O</span></button>
+            <div class="p01-keys" data-spec="단축키 안내" data-note="온보딩 카드 대신 단축키 3줄 (11.18). --font-callout, --text-secondary">
+              <div><span class="kbd">⌘O</span>폴더를 열어 프로젝트 시작</div>
+              <div><span class="kbd"><i data-lucide="mouse-pointer-2"></i></span>Finder에서 폴더를 이 창으로 끌어다 놓기</div>
+              <div><span class="kbd">⌘,</span>설정 (Claude Code 경로, 테마)</div>
+            </div>
+          </div>
+          <div class="p01-foot" data-spec="CLI 상태 줄" data-note="시작 시 자동 탐지 결과. 클릭하면 설정 > Claude Code로 이동">
+            <span><span class="dot success"></span>Claude Code 2.1.278</span>
+            <span>로그인됨 · Max</span>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:760px;top:330px;">1</span>
+      <span class="pin" style="left:798px;top:496px;">2</span>
+      <span class="pin" style="left:848px;top:552px;">3</span>
+      <span class="pin" style="left:832px;top:866px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 앱을 처음 실행했거나 최근 프로젝트 목록이 비어 있음. 시작 전 점검(CLI 탐지 → 로그인 → 버전)이 모두 통과한 상태입니다. 점검 실패 시 01-05 ~ 01-07로 대체됩니다.</p>
+        <p><span class="pin-ref">1</span><b>Claude 마크 + Large Title</b>. 첫 실행에서만 마크를 64px로 키우고, 목록이 생기면 48px 가로 배치(01-02)로 바뀝니다.</p>
+        <p><span class="pin-ref">2</span><b>[폴더 열기 ⌘O]</b> Primary Large 36px. 화면에 채워진 accent 버튼은 이것 하나뿐입니다.</p>
+        <p><span class="pin-ref">3</span><b>단축키 안내 3줄</b>. 폴더를 창 어디에 끌어다 놓아도 열립니다 (드롭 시 창 전체 <code>--accent-subtle</code> + 2px accent 테두리).</p>
+        <p><span class="pin-ref">4</span><b>CLI 상태</b>: 탐지된 버전과 로그인 상태만 짧게. 계정 이메일 등 인증 정보는 표시하지 않습니다.</p>
+        <ul><li>전이: 폴더 선택 → (신뢰 확인 필요 시 01-04) → 01-08 여는 중 → 워크스페이스</li><li>첫 화면 표시 목표 3초 이내 (PRD 8). CLI 점검은 화면을 띄운 뒤 비동기로 하고, 결과가 오기 전엔 상태 줄에 스피너만 둡니다.</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="01-02 최근 프로젝트 목록" data-prd="WS-02" style="width:1440px;height:900px;">
+      <div class="app p01-win">
+        <div class="titlebar p01-tb"><div class="traffic"><i></i><i></i><i></i></div></div>
+        <div class="welcome" data-component="WelcomeScreen">
+          <div class="welcome-inner">
+            <div class="p01-hero">
+              <i class="claude-mark p01-mark"></i>
+              <div><div class="t-large-title">Claude ADE</div><div class="p01-sub">채팅으로 코딩하고, 변경을 확인하고, 커밋까지 한 화면에서.</div></div>
+            </div>
+            <div class="p01-cta">
+              <button class="btn primary lg" data-spec="폴더 열기 / Primary Large"><i data-lucide="folder-open"></i>폴더 열기<span class="kbd">⌘O</span></button>
+              <span class="t-callout c-tertiary">또는 폴더를 이 창으로 끌어다 놓기</span>
+            </div>
+            <div>
+              <div class="p01-sechead"><span class="t-section">최근 프로젝트</span><span class="spacer"></span><span class="t-callout c-tertiary">↑↓ 이동 · ⏎ 열기</span></div>
+              <div class="p01-recent" data-component="RecentProjectList" data-note="최대 10개 · 마지막 사용 순 · config.json의 recentProjects">
+                <div class="recent-row" data-component="RecentProjectRow" data-spec="최근 행 / 기본" data-note="패딩 6×12 · ricon 32px --radius-md · 이름 --font-headline · 경로 mono 11.5 · 시각 오른쪽 tabular-nums">
+                  <div class="ricon"><i data-lucide="folder"></i></div>
+                  <div class="grow col-flex p01-rtext">
+                    <div class="row-flex"><span class="t-headline">my-app</span><span class="branch-pill" data-spec="마지막 브랜치"><i data-lucide="git-branch"></i>feat/login-form</span></div>
+                    <span class="p01-path ellipsis">~/project/my-app</span>
+                  </div>
+                  <span class="p01-rtime">방금</span>
+                </div>
+                <div class="recent-row is-hover" data-spec="최근 행 / hover" data-note="hover 시 시각 대신 [목록에서 제거 ×]와 단축키 ⌘2 표시. --duration-instant">
+                  <div class="ricon"><i data-lucide="folder"></i></div>
+                  <div class="grow col-flex p01-rtext">
+                    <div class="row-flex"><span class="t-headline">vos</span><span class="branch-pill"><i data-lucide="git-branch"></i>main</span></div>
+                    <span class="p01-path ellipsis">~/Desktop/project/vos</span>
+                  </div>
+                  <span class="p01-rtime">42분 전</span>
+                  <span class="p01-hover-only"><span class="kbd">⌘2</span><span class="icon-btn" title="목록에서 제거 ⌘⌫" aria-label="목록에서 제거" data-spec="제거 버튼" data-note="폴더는 지우지 않고 목록에서만 뺍니다. 되돌리기 토스트 4초"><i data-lucide="x" class="i14"></i></span></span>
+                </div>
+                <div class="recent-row">
+                  <div class="ricon"><i data-lucide="folder"></i></div>
+                  <div class="grow col-flex p01-rtext">
+                    <div class="row-flex"><span class="t-headline">cc-insight</span><span class="branch-pill"><i data-lucide="git-branch"></i>develop</span></div>
+                    <span class="p01-path ellipsis">~/Desktop/project/cc-insight</span>
+                  </div>
+                  <span class="p01-rtime">11:05</span>
+                </div>
+                <div class="recent-row p01-ctx" data-spec="최근 행 / 우클릭 대상" data-note="컨텍스트 메뉴가 열린 동안 2px accent 외곽선 (macOS 리스트 규칙)">
+                  <div class="ricon"><i data-lucide="folder"></i></div>
+                  <div class="grow col-flex p01-rtext">
+                    <div class="row-flex"><span class="t-headline">next-chat</span><span class="branch-pill"><i data-lucide="git-branch"></i>main</span></div>
+                    <span class="p01-path ellipsis">~/Desktop/project/next-chat</span>
+                  </div>
+                  <span class="p01-rtime">9월 21일</span>
+                </div>
+                <div class="recent-row">
+                  <div class="ricon"><i data-lucide="folder"></i></div>
+                  <div class="grow col-flex p01-rtext">
+                    <div class="row-flex"><span class="t-headline">design-notes</span><span class="p01-none">Git 저장소 아님</span></div>
+                    <span class="p01-path ellipsis">~/Documents/design-notes</span>
+                  </div>
+                  <span class="p01-rtime">9월 18일</span>
+                </div>
+                <div class="recent-row">
+                  <div class="ricon"><i data-lucide="folder"></i></div>
+                  <div class="grow col-flex p01-rtext">
+                    <div class="row-flex"><span class="t-headline">claude-ade</span><span class="branch-pill"><i data-lucide="git-branch"></i>main</span></div>
+                    <span class="p01-path ellipsis">~/Desktop/project/claude-ade</span>
+                  </div>
+                  <span class="p01-rtime">9월 2일</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="menu glass-l3" style="left:880px;top:530px;" data-component="ContextMenu" data-spec="최근 행 컨텍스트 메뉴" data-note="L3 · 최소 220px · 커서 위치에서 열림 · --ease-spring 240ms">
+            <div class="menu-item"><i data-lucide="folder-open" class="i14"></i>열기<span class="kbd">⏎</span></div>
+            <div class="menu-item"><i data-lucide="external-link" class="i14"></i>Finder에서 보기<span class="kbd">⌥⌘R</span></div>
+            <div class="menu-item"><i data-lucide="copy" class="i14"></i>경로 복사<span class="kbd">⌥⌘C</span></div>
+            <div class="menu-sep"></div>
+            <div class="menu-item on" data-spec="목록에서 제거" data-note="폴더를 삭제하지 않으므로 danger 색을 쓰지 않습니다 (R0). 확인 대화상자 없이 즉시 + 되돌리기 토스트"><i data-lucide="x" class="i14"></i>목록에서 제거<span class="kbd">⌘⌫</span></div>
+          </div>
+          <div class="p01-foot"><span><span class="dot success"></span>Claude Code 2.1.278</span><span>로그인됨 · Max</span></div>
+        </div>
+      </div>
+      <span class="pin" style="left:410px;top:316px;">1</span>
+      <span class="pin" style="left:400px;top:402px;">2</span>
+      <span class="pin" style="left:1015px;top:456px;">3</span>
+      <span class="pin" style="left:1110px;top:580px;">4</span>
+      <span class="pin" style="left:400px;top:618px;">5</span>
+      <div class="notes">
+        <p><b>상황</b>: 한 번 이상 프로젝트를 연 뒤 앱을 실행했거나, 프로젝트를 닫음(<code>⌘⇧W</code>). 목록은 <code>~/Library/Application Support/claude-ade/config.json</code>의 최근 10개.</p>
+        <p><span class="pin-ref">1</span><b>[폴더 열기 ⌘O]</b> + 드래그 안내를 한 줄로. 목록이 생기면 마크를 48px 가로 배치로 줄여 목록을 위로 올립니다.</p>
+        <p><span class="pin-ref">2</span><b>최근 행</b>: 이름 · 마지막 브랜치 · 경로(<code>~</code> 축약) · 마지막 사용 시각(13.3 규칙: 방금 / 42분 전 / 11:05 / 9월 21일). 키보드 <code>↑↓</code> 이동, <code>⏎</code> 열기, <code>⌘1~9</code> 바로 열기.</p>
+        <p><span class="pin-ref">3</span><b>hover</b>: 시각 자리에 단축키 키캡과 <b>×(목록에서 제거)</b>를 표시합니다.</p>
+        <p><span class="pin-ref">4</span><b>우클릭 메뉴</b>: 열기 / Finder에서 보기 / 경로 복사 / 목록에서 제거. 제거는 폴더를 건드리지 않으므로 확인 없이 실행하고 "목록에서 제거했습니다 [되돌리기]" 토스트를 4초간 띄웁니다.</p>
+        <p><span class="pin-ref">5</span>Git 저장소가 아니면 브랜치 대신 "Git 저장소 아님"(tertiary). Git 패널은 비활성화 상태로 열립니다.</p>
+        <ul><li>브랜치는 앱 시작 시 <code>.git/HEAD</code>만 읽어 갱신 (git 프로세스 실행 없이 50ms 이내). 실패 시 마지막 저장값 유지.</li><li>경로가 사라진 항목은 01-10의 "폴더 없음" 상태로 표시합니다.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="01-B 프로젝트 열기" data-desc="폴더 선택 → (처음 여는 프로젝트이고 hooks · MCP · 권한 설정이 있으면) 신뢰 확인 → 여는 중 → 워크스페이스. <code>-p</code> 모드는 CLI의 신뢰 확인 창을 띄우지 않으므로 앱이 직접 확인합니다 (PRD 2.2, R5).">
+
+    <div class="frame" data-name="01-03 폴더 선택 (시스템 패널)" data-prd="WS-01" style="width:1440px;height:900px;">
+      <div class="app p01-win">
+        <div class="titlebar p01-tb"><div class="traffic"><i></i><i></i><i></i></div></div>
+        <div class="welcome">
+          <div class="welcome-inner">
+            <div class="p01-hero"><i class="claude-mark p01-mark"></i><div><div class="t-large-title">Claude ADE</div><div class="p01-sub">채팅으로 코딩하고, 변경을 확인하고, 커밋까지 한 화면에서.</div></div></div>
+            <div class="p01-cta"><button class="btn primary lg is-pressed"><i data-lucide="folder-open"></i>폴더 열기<span class="kbd">⌘O</span></button></div>
+            <div style="height:320px;"></div>
+          </div>
+        </div>
+        <div class="p01-panel" data-component="SystemOpenPanel" data-spec="NSOpenPanel (시스템 UI 예시)" data-note="앱이 그리지 않음. dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], buttonLabel: '열기' }) 가 창에 붙은 시트로 표시. 폴더만 선택 가능, 파일은 흐리게">
+          <div class="p01-pside">
+            <div class="p01-plabel">즐겨찾기</div>
+            <div class="p01-pitem"><i data-lucide="clock"></i>최근 항목</div>
+            <div class="p01-pitem"><i data-lucide="app-window"></i>응용 프로그램</div>
+            <div class="p01-pitem"><i data-lucide="monitor"></i>데스크탑</div>
+            <div class="p01-pitem"><i data-lucide="file-text"></i>문서</div>
+            <div class="p01-pitem"><i data-lucide="download"></i>다운로드</div>
+            <div class="p01-pitem on"><i data-lucide="house"></i>jay</div>
+            <div class="p01-plabel">위치</div>
+            <div class="p01-pitem"><i data-lucide="cloud"></i>iCloud Drive</div>
+            <div class="p01-pitem"><i data-lucide="hard-drive"></i>Macintosh HD</div>
+          </div>
+          <div class="p01-ptool">
+            <span class="icon-btn md" title="뒤로 ⌘[" aria-label="뒤로"><i data-lucide="chevron-left"></i></span>
+            <span class="icon-btn md is-disabled" title="앞으로 ⌘]" aria-label="앞으로"><i data-lucide="chevron-right"></i></span>
+            <span class="select"><i data-lucide="folder" class="c-info"></i>project<i data-lucide="chevron-down"></i></span>
+            <span class="spacer"></span>
+            <div class="segmented"><span><i data-lucide="list" class="i14"></i></span><span class="on"><i data-lucide="columns-3" class="i14"></i></span></div>
+            <div class="input sm" style="width:160px;"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+          </div>
+          <div class="p01-plist">
+            <div class="p01-phead"><span>이름</span><span>수정일</span><span>종류</span></div>
+            <div class="p01-prow"><span><i data-lucide="folder" class="c-info"></i>cc-insight</span><span class="c-secondary">오늘 11:05</span><span class="c-secondary">폴더</span></div>
+            <div class="p01-prow alt"><span><i data-lucide="folder"></i>claude-ade</span><span class="c-secondary">9월 2일</span><span class="c-secondary">폴더</span></div>
+            <div class="p01-prow on" data-spec="선택된 폴더"><span><i data-lucide="folder"></i>my-app</span><span class="c-secondary">오늘 14:12</span><span class="c-secondary">폴더</span></div>
+            <div class="p01-prow alt"><span><i data-lucide="folder"></i>next-chat</span><span class="c-secondary">9월 21일</span><span class="c-secondary">폴더</span></div>
+            <div class="p01-prow"><span><i data-lucide="folder"></i>vos</span><span class="c-secondary">오늘 13:30</span><span class="c-secondary">폴더</span></div>
+            <div class="p01-prow alt off"><span><i data-lucide="file-text"></i>notes.txt</span><span>9월 12일</span><span>텍스트</span></div>
+            <div class="p01-prow off"><span><i data-lucide="file"></i>sql.csv</span><span>8월 30일</span><span>CSV</span></div>
+          </div>
+          <div class="p01-pfoot">
+            <button class="btn secondary">새로운 폴더</button>
+            <span class="spacer"></span>
+            <button class="btn secondary">취소</button>
+            <button class="btn primary" data-spec="열기 (buttonLabel)">열기</button>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:318px;top:44px;">1</span>
+      <span class="pin" style="left:1112px;top:163px;">2</span>
+      <span class="pin" style="left:1100px;top:486px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: [폴더 열기] 클릭, <code>⌘O</code>, 또는 메뉴 파일 &gt; 폴더 열기. 이 패널은 <b>macOS 시스템 UI</b>이며 목업은 배치 참고용입니다 (앱이 그리지 않음).</p>
+        <p><span class="pin-ref">1</span>창에 붙은 <b>시트</b>로 표시 (<code>showOpenDialog(win, …)</code>에 부모 창 전달). 시스템 시트이므로 앱 딤(scrim)은 쓰지 않습니다.</p>
+        <p><span class="pin-ref">2</span>옵션: <code>openDirectory</code>, <code>createDirectory</code>. 파일은 선택 불가(흐림). 기본 위치는 마지막으로 연 프로젝트의 상위 폴더.</p>
+        <p><span class="pin-ref">3</span><code>buttonLabel: "열기"</code>. 취소하면 시작 화면으로 돌아가고 아무 상태도 바꾸지 않습니다.</p>
+        <ul><li>전이: 선택 → 신뢰 필요 여부 검사(50ms 이내, 파일 3개 존재·해시 비교) → 필요하면 01-04, 아니면 01-08.</li><li>이미 열린 프로젝트를 다시 고르면 해당 창을 앞으로 가져옵니다.</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="01-04 프로젝트 신뢰 확인 시트" data-prd="WS-03, R5" style="width:1440px;height:900px;">
+      <div class="app p01-win">
+        <div class="titlebar p01-tb"><div class="traffic"><i></i><i></i><i></i></div></div>
+        <div class="welcome">
+          <div class="welcome-inner">
+            <div class="p01-hero"><i class="claude-mark p01-mark"></i><div><div class="t-large-title">Claude ADE</div><div class="p01-sub">채팅으로 코딩하고, 변경을 확인하고, 커밋까지 한 화면에서.</div></div></div>
+            <div style="height:380px;"></div>
+          </div>
+        </div>
+        <div class="scrim top">
+          <div class="sheet" data-component="TrustSheet" data-spec="신뢰 확인 시트 / L4" data-note="520px · --radius-xl(아래 모서리) · 타이틀 바 아래에서 내려옴 --duration-slow · 불투명 --bg-surface-raised (L4는 유리 금지)">
+            <div class="p01-shead">
+              <div class="p01-sico"><i data-lucide="shield-alert" class="i20"></i></div>
+              <div class="col-flex" style="gap:var(--space-2);">
+                <div class="t-title2">my-app을 신뢰하나요?</div>
+                <div class="t-callout c-secondary" style="line-height:18px;">이 프로젝트의 설정은 Claude가 실행될 때 <b>확인 없이 명령을 실행</b>합니다. 아래 항목을 확인한 뒤 여세요.</div>
+                <div class="p01-path">~/project/my-app</div>
+              </div>
+            </div>
+
+            <div class="p01-tlist" data-component="TrustItemList" data-note="발견된 항목만 표시. 순서: hooks → MCP 서버 → 권한 규칙. 각 행 클릭 또는 → 로 펼침">
+              <div class="p01-titem" data-component="TrustItem" data-spec="신뢰 항목 / 펼침">
+                <div class="p01-thead">
+                  <i data-lucide="chevron-down" class="chev"></i>
+                  <i data-lucide="webhook" class="i14"></i>
+                  <span class="t-headline">Hooks 2개</span>
+                  <span class="p01-file">.claude/settings.json</span>
+                  <span class="spacer"></span>
+                  <span class="pill warning" data-spec="위험 표시 / R2" data-note="셸 명령을 실행하는 항목은 warning 캡슐">명령 실행</span>
+                </div>
+                <div class="p01-tbody">
+                  <div class="p01-hooks" data-spec="hooks 요약" data-note="이벤트 · 조건 → 실행 명령. 스크립트 경로는 링크: 클릭 시 시트를 닫지 않고 Quick Look으로 내용 미리보기">
+                    <span class="c-secondary">PostToolUse · Edit|Write</span><span class="mono c-link">./scripts/format.sh</span>
+                    <span class="c-secondary">Stop · 턴 종료 시</span><span class="mono c-link">./scripts/notify.sh</span>
+                  </div>
+                  <div class="codeblock" data-spec="원본 JSON" data-note="읽기 전용 · 실행 명령 줄은 --warning-subtle 강조 · 최대 12줄, 넘치면 내부 스크롤">
+                    <div class="cb-head"><span>settings.json · hooks</span><span class="spacer"></span><span class="icon-btn" title="JSON 복사 ⌘C" aria-label="JSON 복사"><i data-lucide="copy" class="i12"></i></span></div>
+                    <div class="code">
+                      <div class="line"><span class="ln">4</span><span class="src"><span class="s">"hooks"</span>: {</span></div>
+                      <div class="line"><span class="ln">5</span><span class="src">  <span class="s">"PostToolUse"</span>: [{</span></div>
+                      <div class="line"><span class="ln">6</span><span class="src">    <span class="s">"matcher"</span>: <span class="s">"Edit|Write"</span>,</span></div>
+                      <div class="line"><span class="ln">7</span><span class="src">    <span class="s">"hooks"</span>: [{ <span class="s">"type"</span>: <span class="s">"command"</span>,</span></div>
+                      <div class="line p01-hl"><span class="ln">8</span><span class="src">      <span class="s">"command"</span>: <span class="s">"./scripts/format.sh"</span> }]</span></div>
+                      <div class="line"><span class="ln">9</span><span class="src">  }],</span></div>
+                      <div class="line"><span class="ln">10</span><span class="src">  <span class="s">"Stop"</span>: [{</span></div>
+                      <div class="line"><span class="ln">11</span><span class="src">    <span class="s">"hooks"</span>: [{ <span class="s">"type"</span>: <span class="s">"command"</span>,</span></div>
+                      <div class="line p01-hl"><span class="ln">12</span><span class="src">      <span class="s">"command"</span>: <span class="s">"./scripts/notify.sh"</span> }]</span></div>
+                      <div class="line"><span class="ln">13</span><span class="src">  }]</span></div>
+                      <div class="line"><span class="ln">14</span><span class="src">}</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="p01-titem" data-spec="신뢰 항목 / 접힘">
+                <div class="p01-thead">
+                  <i data-lucide="chevron-right" class="chev"></i>
+                  <i data-lucide="plug" class="i14"></i>
+                  <span class="t-headline">MCP 서버 2개</span>
+                  <span class="p01-file">.mcp.json</span>
+                  <span class="spacer"></span>
+                  <span class="pill warning">프로세스 실행</span>
+                </div>
+                <div class="p01-tsum"><span class="mono">github</span> — npx @modelcontextprotocol/server-github · <span class="mono">postgres</span> — uvx mcp-server-postgres</div>
+              </div>
+              <div class="p01-titem" data-spec="신뢰 항목 / 접힘 · 위험 규칙 포함">
+                <div class="p01-thead">
+                  <i data-lucide="chevron-right" class="chev"></i>
+                  <i data-lucide="shield" class="i14"></i>
+                  <span class="t-headline">권한 규칙</span>
+                  <span class="p01-file">.claude/settings.json</span>
+                  <span class="spacer"></span>
+                  <span class="pill danger" data-spec="위험 표시 / R3" data-note="자동 허용 규칙에 push·rm·전체 Bash 가 있으면 danger 캡슐로 규칙 이름을 직접 표시">git push 자동 허용</span>
+                </div>
+                <div class="p01-tsum">allow 4 · deny 1 · <span class="mono">Bash(git push:*)</span> 포함</div>
+              </div>
+            </div>
+
+            <label class="p01-remember" data-spec="신뢰 기억 체크박스" data-note="기본 켜짐. 켜면 폴더 경로 + 3개 파일의 해시를 저장. 파일 내용이 바뀌면 다음에 열 때 다시 묻습니다">
+              <span class="check on"><i data-lucide="check" class="i12"></i></span>
+              <span class="col-flex" style="gap:2px;">이 폴더를 신뢰된 프로젝트로 기억<span class="hint">위 설정 파일이 바뀌면 다시 확인합니다.</span></span>
+            </label>
+
+            <div class="p01-actions">
+              <button class="btn secondary lg is-focus" data-spec="열지 않기 / 기본 포커스" data-note="기본 포커스 · Esc 와 같은 동작 → 시작 화면으로 돌아감">열지 않기</button>
+              <button class="btn primary lg" data-spec="신뢰하고 열기" data-note="⌘⏎ 로 실행. ⏎ 는 포커스된 버튼을 누름">신뢰하고 열기</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:442px;top:52px;">1</span>
+      <span class="pin" style="left:442px;top:160px;">2</span>
+      <span class="pin" style="left:986px;top:160px;">3</span>
+      <span class="pin" style="left:442px;top:525px;">4</span>
+      <span class="pin" style="left:442px;top:645px;">5</span>
+      <span class="pin" style="left:986px;top:694px;">6</span>
+      <div class="notes">
+        <p><b>상황</b>: 폴더를 골랐고, 그 폴더가 신뢰 목록에 없거나 저장된 해시와 다름. 그리고 <code>.claude/settings.json</code>의 hooks·permissions, <code>.mcp.json</code> 중 하나 이상이 존재. 셋 다 없으면 시트 없이 바로 01-08로 갑니다.</p>
+        <p><span class="pin-ref">1</span><b>시트</b> 520px, 타이틀 바 아래에서 내려옴(<code>--duration-slow</code> 360ms, <code>--ease-standard</code>). 뒤는 <code>--scrim</code>.</p>
+        <p><span class="pin-ref">2</span><b>펼친 항목</b>: 요약(이벤트 · 조건 → 명령)과 원본 JSON. 실행되는 명령 줄만 <code>--warning-subtle</code>로 강조합니다. 파일 줄 번호는 실제 파일 기준.</p>
+        <p><span class="pin-ref">3</span><b>위험 캡슐</b>: 명령/프로세스 실행 = warning, push·rm·<code>Bash(*)</code> 자동 허용 = danger (10.4 위험도).</p>
+        <p><span class="pin-ref">4</span><b>접힌 항목</b>도 한 줄 요약을 보여 펼치지 않아도 판단할 수 있게 합니다.</p>
+        <p><span class="pin-ref">5</span><b>기억 체크박스</b>: 해시 기반. 파일이 바뀌면 "지난번 이후 변경" 표시와 함께 다시 묻습니다 (01-11).</p>
+        <p><span class="pin-ref">6</span><b>[열지 않기]</b>가 기본 포커스(Esc 동일), <b>[신뢰하고 열기]</b>는 Primary · <code>⌘⏎</code>. 신뢰하지 않으면 프로젝트를 열지 않습니다 (hooks만 끄고 여는 옵션은 오픈 이슈).</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="01-08 프로젝트 여는 중" data-prd="WS-01, FM-01, 8" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar git="0"></x-activitybar>
+          <x-explorer>
+            <div class="tree-row" style="--d:0;" data-spec="스켈레톤 행" data-note="22px 행 · 아이콘 14px 사각 + 막대(너비 40~70% 무작위 고정). shimmer 1.6s, 동작 줄이기 시 정지"><span class="chev-space"></span><span class="skeleton p01-ico"></span><span class="skeleton" style="width:52px;"></span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p01-ico"></span><span class="skeleton" style="width:28px;"></span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p01-ico"></span><span class="skeleton" style="width:88px;"></span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p01-ico"></span><span class="skeleton" style="width:40px;"></span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p01-ico"></span><span class="skeleton" style="width:72px;"></span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p01-ico"></span><span class="skeleton" style="width:96px;"></span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p01-ico"></span><span class="skeleton" style="width:60px;"></span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p01-ico"></span><span class="skeleton" style="width:80px;"></span></div>
+          </x-explorer>
+          <div class="main no-tabs no-term">
+            <x-editor no-tabs>
+              <div class="p01-editor-empty" data-spec="에디터 빈 상태" data-note="열린 파일이 없을 때. 단축키 3줄만">
+                <div><span>파일 빠른 열기</span><span class="kbd">⌘P</span></div>
+                <div><span>명령 팔레트</span><span class="kbd">⌘K</span></div>
+                <div><span>채팅 입력으로 이동</span><span class="kbd">⌘L</span></div>
+              </div>
+            </x-editor>
+          </div>
+          <x-chat title="새 대화" todo="none">
+            <template class="messages">
+              <div class="p01-init" data-component="SessionInit" data-spec="세션 준비 중" data-note="Agent SDK query() 시작 ~ system/init 수신까지. 단계는 실제 이벤트 순서대로 체크">
+                <div class="p01-init-head"><span class="pulse"><i></i><i></i><i></i></span>세션 준비 중</div>
+                <div class="p01-init-steps">
+                  <div><i data-lucide="circle-check" class="c-success"></i>Claude Code 2.1.278 확인</div>
+                  <div><i data-lucide="circle-check" class="c-success"></i>프로젝트 설정 불러옴 · CLAUDE.md</div>
+                  <div><span class="spinner"></span>MCP 서버 연결 중 (1/2) · <span class="mono">postgres</span></div>
+                  <div><span class="todo"></span>스킬 목록 불러오기</div>
+                </div>
+              </div>
+            </template>
+            <x-composer empty><div class="field"><span class="ph">메시지를 입력하세요. 세션이 준비되면 보낼 수 있습니다.</span></div></x-composer>
+          </x-chat>
+        </div>
+        <x-statusbar state="unknown" ctx="0" cost="0.00" cli=""></x-statusbar>
+      </div>
+      <span class="pin" style="left:260px;top:100px;">1</span>
+      <span class="pin" style="left:1060px;top:430px;">2</span>
+      <span class="pin" style="left:436px;top:344px;">3</span>
+      <span class="pin" style="left:888px;top:736px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 신뢰 확인을 통과했거나 필요 없어 워크스페이스 창으로 전환한 직후. 레이아웃(타이틀 바·패널)은 즉시 그리고, 내용만 비동기로 채웁니다. 배치는 v0.2 대화 중심: <b>가운데 대화</b>(x 296~928) · 오른쪽 검토 패널(x 934~1434).</p>
+        <p><span class="pin-ref">1</span><b>트리 스켈레톤</b>: 최상위 목록을 150ms 안에 못 받으면 표시. 1만 파일 저장소도 <b>1초 이내 첫 화면</b>(PRD 5.2) — 최상위만 먼저 읽고 하위는 펼칠 때 읽습니다. Git 배지는 트리 뒤에 따로 채움.</p>
+        <p><span class="pin-ref">2</span><b>검토 패널 빈 상태</b>: 이전에 열었던 탭은 트리 로드 후 복원합니다. 복원할 탭이 없으면 첫 실행 기본값에 따라 검토 패널을 접은 <b>대화 집중</b>(no-review)으로 전환하고, 파일을 열면 자동으로 펼칩니다 (10.1). 하단 패널은 터미널 요청 전까지 열지 않습니다.</p>
+        <p><span class="pin-ref">3</span><b>세션 준비 중</b>(대화 패널 가운데): Thinking Pulse + 단계 체크리스트. 작업 목록(11.19)은 첫 턴 전이므로 표시하지 않고, 대화 헤더의 MCP 캡슐은 연결이 끝난 서버만 셉니다. MCP 서버 연결은 서버별로 표시하고, 10초 넘게 걸리면 "건너뛰고 시작"(Plain) 버튼을 추가합니다.</p>
+        <p><span class="pin-ref">4</span><b>떠 있는 입력창</b>(대화 패널 바닥 12px): 입력은 가능, 전송 버튼은 <code>system/init</code> 수신 전까지 비활성. 상태 바 사용량은 값이 없으므로 "여유 있음"(추정 금지, P5).</p>
+        <ul><li>전이: <code>system/init</code> 수신 → 빈 채팅 상태(단축키 안내 3줄) + 입력창 포커스.</li><li>실패(CLI 비정상 종료 등) → 채팅 영역에 danger notice + [다시 시도].</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="01-C 시작 전 점검" data-desc="앱 시작 시 ① <code>claude</code> 실행 파일 탐지(ST-01) → ② 로그인 상태(ST-02) → ③ CLI 버전 호환(R3) 순서로 확인합니다. ①②는 막는 상태(시작 화면 대신 표시), ③은 경고 배너(계속 사용 가능)입니다. 앱은 인증 토큰을 읽거나 저장하지 않습니다.">
+
+    <div class="frame" data-name="01-05 Claude Code를 찾을 수 없음" data-prd="ST-01" style="width:1440px;height:900px;">
+      <div class="app p01-win">
+        <div class="titlebar p01-tb"><div class="traffic"><i></i><i></i><i></i></div></div>
+        <div class="welcome" data-component="PreflightCliMissing">
+          <div class="welcome-inner p01-state">
+            <div class="p01-state-ico danger"><i data-lucide="square-terminal" class="i32"></i></div>
+            <div class="col-flex" style="gap:var(--space-3);">
+              <div class="t-title1">Claude Code를 찾을 수 없습니다</div>
+              <p class="p01-desc">Claude ADE는 설치된 <code>claude</code> CLI로 동작합니다. 아래 위치에서 실행 파일을 찾지 못했습니다. 설치한 뒤 다시 확인하거나 경로를 직접 지정하세요.</p>
+            </div>
+            <div class="col-flex" style="gap:var(--space-3);">
+              <div class="row-flex"><span class="t-section">설치</span><span class="spacer"></span>
+                <div class="segmented" data-spec="설치 방법 선택"><span class="on">설치 스크립트</span><span>npm</span></div>
+              </div>
+              <div class="codeblock" data-spec="설치 명령 코드 블록" data-note="복사 버튼 → '복사했습니다' 툴팁 1.5초. 명령은 앱이 실행하지 않음 (사용자가 터미널에서 실행)">
+                <div class="cb-head"><span>터미널에서 실행</span><span class="spacer"></span><span class="btn sm plain"><i data-lucide="copy" class="i12"></i>복사</span></div>
+                <div class="code">
+                  <div class="line"><span class="ln">$</span><span class="src">curl -fsSL https://claude.ai/install.sh | bash</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="p01-searched" data-spec="탐색한 위치" data-note="로그인 셸(zsh -ilc 'command -v claude')로 PATH를 얻음. Finder에서 실행한 Electron 앱은 셸 PATH를 물려받지 못하기 때문">
+              <span class="t-section" style="margin-bottom:var(--space-1);">찾아본 위치</span>
+              <div><i data-lucide="x"></i>로그인 셸 PATH <span class="mono c-tertiary">(zsh)</span></div>
+              <div><i data-lucide="x"></i><span class="mono">~/.local/bin/claude</span></div>
+              <div><i data-lucide="x"></i><span class="mono">/opt/homebrew/bin/claude</span></div>
+              <div><i data-lucide="x"></i><span class="mono">/usr/local/bin/claude</span></div>
+            </div>
+            <div class="row-flex">
+              <button class="btn secondary lg" data-spec="경로 직접 지정" data-note="실행 파일 선택 패널 → claude --version 으로 검증 → 설정 ST-01에 저장"><i data-lucide="folder-search"></i>경로 직접 지정…</button>
+              <button class="btn primary lg" data-spec="다시 확인" data-note="탐지를 다시 실행. 로딩 중에는 라벨 앞 12px 스피너, 너비 고정"><i data-lucide="refresh-cw"></i>다시 확인</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:405px;top:340px;">1</span>
+      <span class="pin" style="left:405px;top:460px;">2</span>
+      <span class="pin" style="left:405px;top:540px;">3</span>
+      <span class="pin" style="left:405px;top:652px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 앱 시작 시 <code>claude</code> 실행 파일을 찾지 못함. 시작 화면·최근 목록 대신 이 화면을 보여줍니다 (프로젝트를 열 수 없으므로 막는 상태).</p>
+        <p><span class="pin-ref">1</span><b>오류 문구</b>: 원인(찾지 못함) + 다음 행동(설치 또는 경로 지정). 사과 표현 없음 (13.1).</p>
+        <p><span class="pin-ref">2</span><b>설치 명령 코드 블록</b>: 세그먼트로 설치 스크립트 / <code>npm install -g @anthropic-ai/claude-code</code> 전환. 앱은 명령을 실행하지 않습니다.</p>
+        <p><span class="pin-ref">3</span><b>찾아본 위치</b>: 개발자가 원인을 바로 알 수 있도록 탐색 경로를 모두 보여줍니다.</p>
+        <p><span class="pin-ref">4</span><b>[경로 직접 지정…]</b> Secondary, <b>[다시 확인]</b> Primary. 창이 다시 포커스를 받으면(설치 후 돌아옴) 자동으로 한 번 더 확인합니다.</p>
+        <ul><li>전이: 찾음 → 로그인 확인(01-06) → 버전 확인(01-07) → 시작 화면(01-01/01-02)</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="01-06 로그인 필요" data-prd="ST-02, R1" style="width:1440px;height:900px;">
+      <div class="app p01-win">
+        <div class="titlebar p01-tb"><div class="traffic"><i></i><i></i><i></i></div></div>
+        <div class="welcome" data-component="PreflightLogin">
+          <div class="welcome-inner p01-state">
+            <div class="p01-state-ico info"><i data-lucide="log-in" class="i32"></i></div>
+            <div class="col-flex" style="gap:var(--space-3);">
+              <div class="t-title1">Claude Code에 로그인되어 있지 않습니다</div>
+              <p class="p01-desc">Claude ADE는 로그인 정보를 직접 다루지 않고 Claude Code의 로그인을 그대로 사용합니다. 터미널에서 로그인한 뒤 다시 확인하세요.</p>
+            </div>
+            <div class="p01-detect" data-spec="탐지된 CLI"><i data-lucide="circle-check" class="c-success"></i>Claude Code 2.1.278<span class="mono c-tertiary">/opt/homebrew/bin/claude</span></div>
+            <div class="p01-steps" data-spec="로그인 절차 3단계">
+              <div><span class="p01-num">1</span>터미널을 엽니다.</div>
+              <div><span class="p01-num">2</span><code>claude</code> 를 실행합니다.</div>
+              <div><span class="p01-num">3</span><code>/login</code> 을 입력하고 브라우저에서 Pro 또는 Max 계정으로 로그인합니다.</div>
+            </div>
+            <div class="row-flex">
+              <button class="btn secondary lg" data-spec="터미널 열기" data-note="macOS 기본 터미널 앱을 열고 claude 를 미리 입력 (실행은 사용자가). 설정에서 iTerm 등 선택 가능"><i data-lucide="square-terminal"></i>터미널 열기</button>
+              <button class="btn primary lg" data-spec="다시 확인"><i data-lucide="refresh-cw"></i>다시 확인</button>
+            </div>
+            <div class="t-callout c-tertiary">로그인을 마치고 이 창으로 돌아오면 자동으로 다시 확인합니다.</div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:405px;top:370px;">1</span>
+      <span class="pin" style="left:405px;top:450px;">2</span>
+      <span class="pin" style="left:405px;top:510px;">3</span>
+      <span class="pin" style="left:405px;top:592px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: CLI는 찾았지만 인증 상태 확인에서 로그인되지 않음으로 판정. 판정 방법은 M0에서 확정 (SDK 초기화 시 인증 오류 코드 수신 기준).</p>
+        <p><span class="pin-ref">1</span><b>앱은 인증을 직접 다루지 않음</b> (PRD 8 보안, R1). 로그인 폼·토큰 입력 UI를 절대 두지 않습니다.</p>
+        <p><span class="pin-ref">2</span>탐지된 CLI 버전과 경로를 보여 "설치는 됐다"는 사실을 분명히 합니다.</p>
+        <p><span class="pin-ref">3</span><b>3단계 안내</b>: 명령은 인라인 코드로 원문 유지.</p>
+        <p><span class="pin-ref">4</span><b>[터미널 열기]</b>: 프로젝트가 없으므로 앱 내장 터미널이 아니라 macOS 터미널 앱을 엽니다. <b>[다시 확인]</b> Primary. 창 포커스 복귀 시 자동 재확인.</p>
+        <ul><li>구독 종류(Pro/Max)는 로그인 후 상태 줄에만 표시. 이메일·조직명은 표시하지 않습니다.</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="01-07 CLI 버전 호환 경고" data-prd="R3, ST-01" style="width:1440px;height:900px;">
+      <div class="app p01-win has-banner">
+        <div class="titlebar p01-tb"><div class="traffic"><i></i><i></i><i></i></div></div>
+        <div class="banner warning" data-component="InlineBanner" data-spec="버전 경고 배너 / warning" data-note="32px (--bar-md) · --warning-subtle · 오른쪽 Plain 버튼 최대 2개 + 닫기. 닫으면 같은 버전에서는 다시 표시하지 않음">
+          <i data-lucide="triangle-alert"></i>
+          <span>Claude Code <b>2.0.14</b>는 확인된 범위(2.1.0 ~ 2.1.x)보다 낮습니다. 대화 목록·사용량 표시가 동작하지 않을 수 있습니다. 업데이트하세요.</span>
+          <span class="spacer"></span>
+          <button class="btn sm plain">업데이트 방법</button>
+          <button class="btn sm plain">변경 내역</button>
+          <span class="icon-btn" title="배너 닫기" aria-label="배너 닫기"><i data-lucide="x" class="i14"></i></span>
+        </div>
+        <div class="welcome">
+          <div class="welcome-inner">
+            <div class="p01-hero"><i class="claude-mark p01-mark"></i><div><div class="t-large-title">Claude ADE</div><div class="p01-sub">채팅으로 코딩하고, 변경을 확인하고, 커밋까지 한 화면에서.</div></div></div>
+            <div class="p01-cta"><button class="btn primary lg"><i data-lucide="folder-open"></i>폴더 열기<span class="kbd">⌘O</span></button><span class="t-callout c-tertiary">또는 폴더를 이 창으로 끌어다 놓기</span></div>
+            <div>
+              <div class="p01-sechead"><span class="t-section">최근 프로젝트</span></div>
+              <div class="p01-recent">
+                <div class="recent-row"><div class="ricon"><i data-lucide="folder"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">my-app</span><span class="branch-pill"><i data-lucide="git-branch"></i>feat/login-form</span></div><span class="p01-path">~/project/my-app</span></div><span class="p01-rtime">방금</span></div>
+                <div class="recent-row"><div class="ricon"><i data-lucide="folder"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">vos</span><span class="branch-pill"><i data-lucide="git-branch"></i>main</span></div><span class="p01-path">~/Desktop/project/vos</span></div><span class="p01-rtime">42분 전</span></div>
+                <div class="recent-row"><div class="ricon"><i data-lucide="folder"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">cc-insight</span><span class="branch-pill"><i data-lucide="git-branch"></i>develop</span></div><span class="p01-path">~/Desktop/project/cc-insight</span></div><span class="p01-rtime">11:05</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="p01-foot"><span><span class="dot warning"></span>Claude Code 2.0.14 · 확인되지 않은 버전</span><span>로그인됨 · Max</span></div>
+        </div>
+      </div>
+      <span class="pin" style="left:30px;top:48px;">1</span>
+      <span class="pin" style="left:1170px;top:48px;">2</span>
+      <span class="pin" style="left:760px;top:858px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: CLI 버전이 앱이 확인한 범위를 벗어남 (R3). 막지 않고 <b>경고 배너</b>로 알리며 계속 사용할 수 있습니다. 단, 최소 지원 버전 미만이면 01-05와 같은 막는 화면(01-12의 danger 변형)으로 바뀝니다.</p>
+        <p><span class="pin-ref">1</span><b>인라인 배너</b>(11.5) 32px(<code>--bar-md</code>): 원인(버전과 범위) + 영향(어떤 기능) + 다음 행동(업데이트). 타이틀 바 바로 아래, 콘텐츠를 밀어냄(겹치지 않음).</p>
+        <p><span class="pin-ref">2</span>Plain 버튼 2개 + 닫기. 닫으면 <b>같은 버전에서는 다시 띄우지 않고</b> 상태 줄에 warning 점만 남깁니다.</p>
+        <p><span class="pin-ref">3</span>상태 줄 점: 정상 success / 확인 안 된 버전 warning / 탐지 실패 danger.</p>
+        <ul><li>프로젝트를 열면 이 배너는 워크스페이스 에디터 상단이 아닌 <b>상태 바 CLI 항목의 warning 점</b>으로만 이어집니다(작업 방해 최소화).</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="01-D 다크 · 컴포넌트 상태" data-desc="다크 모드 시작 화면과, 최근 행 · 신뢰 항목 · 버전 배너의 상태 변형입니다.">
+
+    <div class="frame" data-name="01-09 최근 프로젝트 목록 · 다크" data-prd="WS-02, ST-06" data-theme="dark" style="width:1440px;height:900px;">
+      <div class="app p01-win">
+        <div class="titlebar p01-tb"><div class="traffic"><i></i><i></i><i></i></div></div>
+        <div class="welcome" data-component="WelcomeScreen">
+          <div class="welcome-inner">
+            <div class="p01-hero"><i class="claude-mark p01-mark"></i><div><div class="t-large-title">Claude ADE</div><div class="p01-sub">채팅으로 코딩하고, 변경을 확인하고, 커밋까지 한 화면에서.</div></div></div>
+            <div class="p01-cta"><button class="btn primary lg" data-spec="Primary / 다크" data-note="다크에서 --accent #E08A6B, 글자 --on-accent #1A0F0A (어두운 글자)"><i data-lucide="folder-open"></i>폴더 열기<span class="kbd">⌘O</span></button><span class="t-callout c-tertiary">또는 폴더를 이 창으로 끌어다 놓기</span></div>
+            <div>
+              <div class="p01-sechead"><span class="t-section">최근 프로젝트</span><span class="spacer"></span><span class="t-callout c-tertiary">↑↓ 이동 · ⏎ 열기</span></div>
+              <div class="p01-recent">
+                <div class="recent-row p01-focus is-focus-ring" data-spec="최근 행 / 키보드 포커스"><div class="ricon"><i data-lucide="folder"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">my-app</span><span class="branch-pill"><i data-lucide="git-branch"></i>feat/login-form</span></div><span class="p01-path">~/project/my-app</span></div><span class="p01-rtime">방금</span></div>
+                <div class="recent-row"><div class="ricon"><i data-lucide="folder"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">vos</span><span class="branch-pill"><i data-lucide="git-branch"></i>main</span></div><span class="p01-path">~/Desktop/project/vos</span></div><span class="p01-rtime">42분 전</span></div>
+                <div class="recent-row is-hover"><div class="ricon"><i data-lucide="folder"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">cc-insight</span><span class="branch-pill"><i data-lucide="git-branch"></i>develop</span></div><span class="p01-path">~/Desktop/project/cc-insight</span></div><span class="p01-rtime">11:05</span><span class="p01-hover-only"><span class="kbd">⌘3</span><span class="icon-btn" title="목록에서 제거 ⌘⌫" aria-label="목록에서 제거"><i data-lucide="x" class="i14"></i></span></span></div>
+                <div class="recent-row"><div class="ricon"><i data-lucide="folder"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">next-chat</span><span class="branch-pill"><i data-lucide="git-branch"></i>main</span></div><span class="p01-path">~/Desktop/project/next-chat</span></div><span class="p01-rtime">9월 21일</span></div>
+                <div class="recent-row p01-missing"><div class="ricon"><i data-lucide="folder-x"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">old-dashboard</span><span class="pill warning">폴더 없음</span></div><span class="p01-path">~/work/old-dashboard</span></div><button class="btn sm plain">목록에서 제거</button></div>
+                <div class="recent-row"><div class="ricon"><i data-lucide="folder"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">claude-ade</span><span class="branch-pill"><i data-lucide="git-branch"></i>main</span></div><span class="p01-path">~/Desktop/project/claude-ade</span></div><span class="p01-rtime">9월 2일</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="p01-foot"><span><span class="dot success"></span>Claude Code 2.1.278</span><span>로그인됨 · Max</span></div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>다크</b>: 시작 화면 배경 <code>--bg-surface</code>(#232325), 타이틀 바도 같은 색으로 이어집니다. 선택·포커스 행은 <code>--accent-subtle</code> + 포커스 링(<code>--focus-ring</code>: 2px 표면색 간격 + 2px accent).</p>
+        <p>키보드 포커스 행(첫 행), hover 행(3번째), 폴더가 사라진 행(5번째)이 한 화면에 있는 예시입니다. ricon의 <code>--accent-subtle</code>은 다크에서 알파 0.16으로 조금 진해집니다.</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="01-10 최근 행 상태" data-prd="WS-02" style="width:760px;height:560px;">
+      <div class="cmp surface">
+        <div class="p01-states" data-component="RecentProjectRow">
+          <div class="lbl">기본</div>
+          <div class="recent-row" data-spec="기본"><div class="ricon"><i data-lucide="folder"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">my-app</span><span class="branch-pill"><i data-lucide="git-branch"></i>feat/login-form</span></div><span class="p01-path">~/project/my-app</span></div><span class="p01-rtime">방금</span></div>
+
+          <div class="lbl">hover<small>--bg-hover · 80ms</small></div>
+          <div class="recent-row is-hover" data-spec="hover"><div class="ricon"><i data-lucide="folder"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">my-app</span><span class="branch-pill"><i data-lucide="git-branch"></i>feat/login-form</span></div><span class="p01-path">~/project/my-app</span></div><span class="p01-rtime">방금</span><span class="p01-hover-only"><span class="kbd">⌘1</span><span class="icon-btn is-hover" title="목록에서 제거 ⌘⌫" aria-label="목록에서 제거"><i data-lucide="x" class="i14"></i></span></span></div>
+
+          <div class="lbl">키보드 포커스<small>↑↓ 이동 시</small></div>
+          <div class="recent-row p01-focus is-focus-ring" data-spec="키보드 포커스" data-note="--accent-subtle 배경 + --focus-ring. 마우스 클릭 선택에는 링 없음(:focus-visible)"><div class="ricon"><i data-lucide="folder"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">my-app</span><span class="branch-pill"><i data-lucide="git-branch"></i>feat/login-form</span></div><span class="p01-path">~/project/my-app</span></div><span class="p01-rtime">방금</span></div>
+
+          <div class="lbl">여는 중<small>클릭 직후 ~ 창 전환</small></div>
+          <div class="recent-row is-hover" data-spec="여는 중" data-note="시각 자리에 12px 스피너. 행 전체 클릭 비활성. 300ms 미만이면 표시하지 않음"><div class="ricon"><i data-lucide="folder-open"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">my-app</span><span class="branch-pill"><i data-lucide="git-branch"></i>feat/login-form</span></div><span class="p01-path">~/project/my-app</span></div><span class="spinner"></span></div>
+
+          <div class="lbl">폴더 없음<small>삭제·이동·외장 디스크 해제</small></div>
+          <div class="recent-row p01-missing" data-spec="경로 없음" data-note="시작 화면 표시 시 fs.access 로 확인. 클릭하면 '폴더를 찾을 수 없습니다. 이동했다면 폴더 열기로 다시 선택하세요.' 토스트"><div class="ricon"><i data-lucide="folder-x"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">old-dashboard</span><span class="pill warning">폴더 없음</span></div><span class="p01-path">~/work/old-dashboard</span></div><button class="btn sm plain">목록에서 제거</button></div>
+
+          <div class="lbl">신뢰 다시 필요<small>설정 파일 해시 변경</small></div>
+          <div class="recent-row" data-spec="신뢰 재확인 필요" data-note="열 때 01-04 시트가 다시 뜬다는 예고. info 캡슐"><div class="ricon"><i data-lucide="folder"></i></div><div class="grow col-flex p01-rtext"><div class="row-flex"><span class="t-headline">vos</span><span class="branch-pill"><i data-lucide="git-branch"></i>main</span><span class="pill info">설정 변경됨</span></div><span class="p01-path">~/Desktop/project/vos</span></div><span class="p01-rtime">42분 전</span></div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>최근 행</b>(<code>RecentProjectRow</code>) 6가지 상태. 행 높이 56px(패딩 6 + 2줄), 반경 <code>--radius-md</code>, 행 간격 2px.</p>
+        <ul>
+          <li><b>폴더 없음</b>: 아이콘 <code>folder-x</code>, 경로 취소선 + tertiary, 오른쪽에 [목록에서 제거] Plain. 색만이 아니라 "폴더 없음" 캡슐 텍스트로 상태를 알립니다.</li>
+          <li><b>신뢰 다시 필요</b>: 신뢰 목록에 있지만 hooks·MCP·권한 파일의 해시가 달라짐. 열면 01-04가 "지난번 이후 변경" 표시와 함께 다시 뜹니다.</li>
+          <li><b>여는 중</b>: 300ms 이상 걸릴 때만 스피너. 레이아웃이 흔들리지 않게 시각 칸 너비를 고정.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="01-11 신뢰 항목 상태" data-prd="WS-03, R5" style="width:640px;height:660px;">
+      <div class="cmp">
+        <div class="p01-cap">접힘 · 기본 / hover / 키보드 포커스</div>
+        <div class="p01-tlist" data-component="TrustItemList">
+          <div class="p01-titem" data-spec="접힘 / 기본"><div class="p01-thead"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="plug" class="i14"></i><span class="t-headline">MCP 서버 2개</span><span class="p01-file">.mcp.json</span><span class="spacer"></span><span class="pill warning">프로세스 실행</span></div><div class="p01-tsum"><span class="mono">github</span>, <span class="mono">postgres</span></div></div>
+          <div class="p01-titem is-hover" data-spec="접힘 / hover"><div class="p01-thead"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="webhook" class="i14"></i><span class="t-headline">Hooks 2개</span><span class="p01-file">.claude/settings.json</span><span class="spacer"></span><span class="pill warning">명령 실행</span></div><div class="p01-tsum">PostToolUse, Stop</div></div>
+          <div class="p01-titem is-focus" data-spec="접힘 / 키보드 포커스" data-note="Tab 으로 항목 이동, → 펼침 / ← 접힘"><div class="p01-thead"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="shield" class="i14"></i><span class="t-headline">권한 규칙</span><span class="p01-file">.claude/settings.json</span><span class="spacer"></span><span class="pill danger">git push 자동 허용</span></div><div class="p01-tsum">allow 4 · deny 1</div></div>
+        </div>
+
+        <div class="p01-cap">위험 캡슐 변형 (10.4)</div>
+        <div class="p01-tlist">
+          <div class="p01-titem" data-spec="규칙만 / 중립"><div class="p01-thead"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="shield" class="i14"></i><span class="t-headline">권한 규칙</span><span class="p01-file">.claude/settings.json</span><span class="spacer"></span><span class="pill">제한만 있음</span></div><div class="p01-tsum">deny 3 · allow 없음 — 실행 권한을 넓히지 않습니다.</div></div>
+          <div class="p01-titem" data-spec="자동 허용 / warning"><div class="p01-thead"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="shield" class="i14"></i><span class="t-headline">권한 규칙</span><span class="p01-file">.claude/settings.json</span><span class="spacer"></span><span class="pill warning">명령 자동 허용</span></div><div class="p01-tsum">allow <span class="mono">Bash(npm run *)</span>, <span class="mono">Bash(npx tsc *)</span></div></div>
+          <div class="p01-titem" data-spec="전체 허용 / danger"><div class="p01-thead"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="shield-alert" class="i14"></i><span class="t-headline">권한 규칙</span><span class="p01-file">.claude/settings.json</span><span class="spacer"></span><span class="pill danger">전체 허용 모드</span></div><div class="p01-tsum"><span class="mono">defaultMode: "bypassPermissions"</span> — 모든 도구를 확인 없이 실행</div></div>
+        </div>
+
+        <div class="p01-cap">지난번 이후 변경 (재확인)</div>
+        <div class="p01-tlist">
+          <div class="p01-titem" data-spec="변경됨 / info" data-note="해시가 달라진 항목만 info 캡슐. diff 는 펼쳤을 때 추가·삭제 줄로 표시 (+/− 기호 필수)"><div class="p01-thead"><i data-lucide="chevron-down" class="chev"></i><i data-lucide="webhook" class="i14"></i><span class="t-headline">Hooks 3개</span><span class="p01-file">.claude/settings.json</span><span class="spacer"></span><span class="pill info">지난번 이후 변경</span><span class="pill warning">명령 실행</span></div>
+            <div class="p01-tbody"><div class="codeblock"><div class="code">
+              <div class="line"><span class="ln">15</span><span class="sign"> </span><span class="src">  <span class="s">"SessionStart"</span>: [{</span></div>
+              <div class="line add"><span class="ln">16</span><span class="sign">+</span><span class="src">    <span class="s">"command"</span>: <span class="s">"./scripts/pull-secrets.sh"</span></span></div>
+              <div class="line"><span class="ln">17</span><span class="sign"> </span><span class="src">  }]</span></div>
+            </div></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>신뢰 항목</b>(<code>TrustItem</code>): 헤더 32px(<code>--bar-md</code>, 정렬선 A = 12px에서 chevron 12 · 아이콘 14 · 제목 headline · 파일 mono 11.5 · 캡슐), 요약·본문은 제목 글자 시작선(50px)에 맞춤, 12/18 secondary.</p>
+        <ul>
+          <li>hover <code>--bg-hover</code>, 키보드 포커스는 목록 안쪽 2px accent 외곽선.</li>
+          <li>캡슐 규칙: 권한을 넓히지 않으면 중립, 특정 명령 자동 허용 = warning, <code>bypassPermissions</code>·<code>Bash(*)</code>·push·rm = danger.</li>
+          <li><b>재확인</b>: 신뢰 기억 후 파일이 바뀌면 바뀐 항목만 기본 펼침 + diff. 변경 없는 항목은 접힌 채로 둡니다.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="01-12 CLI 버전 배너 변형" data-prd="R3" style="width:1100px;height:380px;">
+      <div class="cmp surface">
+        <div class="p01-banners" data-component="InlineBanner">
+          <div class="p01-cap">낮은 버전 · warning (계속 사용 가능)</div>
+          <div class="banner warning rounded" data-spec="낮은 버전"><i data-lucide="triangle-alert"></i><span>Claude Code <b>2.0.14</b>는 확인된 범위(2.1.0 ~ 2.1.x)보다 낮습니다. 대화 목록·사용량 표시가 동작하지 않을 수 있습니다. 업데이트하세요.</span><span class="spacer"></span><button class="btn sm plain">업데이트 방법</button><span class="icon-btn" title="배너 닫기" aria-label="배너 닫기"><i data-lucide="x" class="i14"></i></span></div>
+          <div class="p01-cap">새 버전 · info (확인 전)</div>
+          <div class="banner info rounded" data-spec="확인 안 된 새 버전"><i data-lucide="info"></i><span>Claude Code <b>2.2.3</b>은 아직 확인하지 않은 버전입니다. 알 수 없는 메시지는 무시하고 계속 동작합니다.</span><span class="spacer"></span><button class="btn sm plain">변경 내역</button><span class="icon-btn" title="배너 닫기" aria-label="배너 닫기"><i data-lucide="x" class="i14"></i></span></div>
+          <div class="p01-cap">최소 지원 미만 · danger (막는 상태로 전환)</div>
+          <div class="banner danger rounded" data-spec="지원하지 않는 버전"><i data-lucide="octagon-alert"></i><span>Claude Code <b>1.9.2</b>는 지원하지 않습니다. 2.1.0 이상으로 업데이트한 뒤 다시 확인하세요.</span><span class="spacer"></span><button class="btn sm plain">업데이트 방법</button><button class="btn sm plain">다시 확인</button></div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>버전 판정</b>: 시작 시 <code>claude --version</code> 1회. 범위는 앱 빌드에 고정(<code>minSupported</code>, <code>testedRange</code>).</p>
+        <ul>
+          <li>warning·info: 시작 화면 배너 + 상태 바 점. 닫기 가능, 같은 버전에서는 다시 안 띄움.</li>
+          <li>danger: 닫기 버튼 없음. 시작 화면 대신 01-05 형식의 막는 화면으로 전환하고 이 배너 문구를 제목·설명으로 씁니다.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

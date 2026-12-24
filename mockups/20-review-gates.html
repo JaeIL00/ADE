@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>20 PR 리뷰 관문 · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    /* ===== p20 전용 스타일 (기획서 code-review-gates v0.2) ===== */
+
+    /* 흐름 개요 노드 */
+    .p20-fnode {
+      background: var(--bg-surface); border-radius: var(--radius-md);
+      border: 1px solid var(--separator);
+      padding: var(--space-2) var(--space-4);
+      font: 500 12px/16px var(--font-ui);
+      display: flex; align-items: center; gap: var(--space-2);
+      color: var(--text-primary); white-space: nowrap;
+    }
+    .p20-fnode.i  { border-color: var(--info);    background: var(--info-subtle);    color: var(--info); }
+    .p20-fnode.w  { border-color: var(--warning); background: var(--warning-subtle); color: var(--warning); }
+    .p20-fnode.ok { border-color: var(--success); background: var(--success-subtle); color: var(--success); }
+    .p20-fnode.sm { font-size: 11px; padding: var(--space-1) var(--space-3); }
+    .p20-fnode.step { flex-direction: column; align-items: flex-start; gap: var(--space-1); white-space: normal; width: 168px; flex: none; padding: var(--space-3) var(--space-4); }
+    .p20-fnode.step .no { font: 600 10.5px/14px var(--font-ui); opacity: 0.8; }
+    .p20-fnode.step .nm { font: 600 12.5px/16px var(--font-ui); }
+    .p20-fnode.step .at { font: 500 10.5px/14px var(--font-ui); color: var(--text-tertiary); }
+    .p20-fnode.step .ds { font: 400 11px/14px var(--font-ui); color: var(--text-secondary); }
+    .p20-farr { color: var(--text-tertiary); display: flex; align-items: center; flex: none; }
+    .p20-frow { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+    .p20-frow.steps { align-items: stretch; flex-wrap: nowrap; }
+    .p20-ov-label { font: 500 11px/14px var(--font-ui); color: var(--text-tertiary); margin-bottom: var(--space-3); }
+    .p20-slbl { font: 500 11px/14px var(--font-ui); color: var(--text-secondary); margin-bottom: var(--space-2); }
+    .p20-chip { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-4); border-radius: var(--radius-full); background: var(--info-subtle); color: var(--text-primary); font: 500 11px/14px var(--font-ui); white-space: nowrap; }
+    .p20-grade { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-4); border-radius: var(--radius-full); font: 600 11px/14px var(--font-ui); background: var(--bg-hover); color: var(--text-secondary); }
+    .p20-grade.imp { background: var(--warning-subtle); color: var(--warning); }
+    .p20-ov { background: var(--bg-window); border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px var(--separator); padding: var(--space-7); display: flex; flex-direction: column; gap: var(--space-6); }
+    .p20-ov-sec { border-top: 1px solid var(--separator); padding-top: var(--space-6); }
+    .p20-loop { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-4); font: 400 11.5px/16px var(--font-ui); color: var(--text-secondary); }
+    .p20-loop svg.lucide { width: 14px; height: 14px; color: var(--text-tertiary); }
+    .p20-rounds { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); }
+    .p20-rounds .p20-fnode { flex-direction: column; align-items: flex-start; gap: var(--space-1); white-space: normal; }
+
+    /* 리뷰 흐름 바 (ReviewFlowBar — 코드: rounded-lg bg-surface-sunken px-4 py-2 text-callout) */
+    .p20-rfb {
+      display: flex; align-items: center; gap: var(--space-2);
+      border-radius: var(--radius-lg);
+      background: var(--bg-surface-sunken);
+      padding: var(--space-2) var(--space-4);
+      min-height: var(--bar-md);
+      font: 400 12.5px/16px var(--font-ui);
+      color: var(--text-secondary);
+    }
+    .p20-rfb > svg.lucide { width: 12px; height: 12px; flex: none; }
+    .p20-rfb.rfb-warn { background: var(--warning-subtle); }
+    .p20-rfb.rfb-warn > svg.lucide { color: var(--warning); }
+    .p20-rfb .rfb-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .p20-rfb .rfb-round { font: 600 12.5px/16px var(--font-ui); color: var(--text-primary); font-variant-numeric: tabular-nums; }
+    .p20-rfb.rfb-warn .rfb-round { color: var(--warning); }
+    .p20-rfb .rfb-sep { margin: 0 var(--space-1); color: var(--text-tertiary); }
+    .p20-rfb .rfb-summary { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+    .p20-rfb-sub { padding: var(--space-2) var(--space-4) 0; font: 400 11.5px/16px var(--font-ui); color: var(--text-tertiary); }
+    .p20-bars { display: flex; flex-direction: column; gap: var(--space-6); }
+
+    /* Git 패널 조각 (폭 320) */
+    .p20-git {
+      width: 320px; flex: none;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      box-shadow: inset 0 0 0 1px var(--separator);
+      background: var(--vibrancy-sidebar);
+      display: flex; flex-direction: column;
+    }
+    .p20-branch { height: 20px; padding: 0 var(--space-3); font-size: 11px; flex: none; }
+    .p20-branch svg.lucide { width: 12px; height: 12px; }
+    .p20-m { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+    .p20-pr-links { display: flex; align-items: center; gap: var(--space-4); font: 400 11.5px/16px var(--font-ui); }
+    .p20-git .git-commit .commit-box { min-height: 48px; color: var(--text-tertiary); }
+
+    /* PR 본문 갱신 힌트 (기존, 본문용 — 코드: PullRequestRefreshHint) */
+    .p20-body-hint {
+      display: flex; align-items: center; gap: var(--space-2);
+      margin: 0 var(--space-4) var(--space-4);
+      padding: var(--space-1) var(--space-4);
+      border-radius: var(--radius-md);
+      background: var(--accent-subtle); color: var(--accent);
+      font: 500 11.5px/16px var(--font-ui);
+    }
+    .p20-body-hint svg.lucide { width: 12px; height: 12px; flex: none; }
+
+    /* 병합 전 점검 카드 (CR-06) */
+    .p20-insp {
+      margin: 0 var(--space-4) var(--space-4);
+      padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+      border-radius: var(--radius-md);
+      box-shadow: inset 0 0 0 1px var(--separator);
+      display: flex; flex-direction: column; gap: var(--space-2);
+      font: 400 11.5px/16px var(--font-ui);
+    }
+    .p20-insp.warn { background: var(--warning-subtle); box-shadow: none; }
+    .p20-insp-hd { display: flex; align-items: center; gap: var(--space-3); font: 600 12px/16px var(--font-ui); color: var(--text-primary); }
+    .p20-insp-hd svg.lucide { width: 12px; height: 12px; flex: none; }
+    .p20-insp.ok   .p20-insp-hd svg.lucide { color: var(--success); }
+    .p20-insp.warn .p20-insp-hd svg.lucide { color: var(--warning); }
+    .p20-insp-hd .ttl { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+    .p20-insp-hd .row-link { font: 500 11.5px/16px var(--font-ui); white-space: nowrap; }
+    .p20-insp-row { display: flex; align-items: center; gap: var(--space-3); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .p20-insp-row svg.lucide { flex: none; width: 12px; height: 12px; }
+    .p20-insp-row.ok svg.lucide   { color: var(--success); }
+    .p20-insp-row.warn svg.lucide { color: var(--warning); }
+    .p20-insp-row.warn .row-txt   { color: var(--text-primary); }
+    .p20-insp-row .row-txt { flex: 1; min-width: 0; }
+
+    /* PR 본문 미리보기 (CR-07) */
+    .p20-prbody { border-radius: var(--radius-lg); background: var(--bg-window); box-shadow: inset 0 0 0 1px var(--separator); overflow: hidden; }
+    .p20-prbody-hd { display: flex; align-items: center; gap: var(--space-3); height: var(--bar-md); padding: 0 var(--inset-card); font: 600 12px/16px var(--font-ui); background: var(--bg-surface-sunken); }
+    .p20-prbody-hd svg.lucide { width: 14px; height: 14px; color: var(--success); }
+    .p20-prbody .md { padding: var(--space-5) var(--space-6); font: 400 12.5px/20px var(--font-ui); }
+    .p20-prbody .md h4 { font: 600 13px/18px var(--font-ui); margin: var(--space-5) 0 var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--separator); }
+    .p20-prbody .md h4:first-child { margin-top: 0; }
+    .p20-prbody .md pre { margin: 0 0 var(--space-3); padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--bg-surface-sunken); font: 400 11.5px/18px var(--font-mono); white-space: pre-wrap; color: var(--text-primary); }
+    .p20-prbody .md .fold { color: var(--text-tertiary); font-size: 11.5px; }
+    .p20-mark { display: inline; padding: 0 var(--space-1); border-radius: var(--radius-xs); background: var(--accent-subtle); }
+
+    /* 리뷰 대화 (CR-08) */
+    .p20-chatcol { border-radius: var(--radius-pane); background: var(--bg-window); box-shadow: inset 0 0 0 1px var(--separator); display: flex; flex-direction: column; overflow: hidden; }
+    .p20-msgs { display: flex; flex-direction: column; gap: var(--stack-lg); padding: var(--space-4) var(--inset-content) var(--inset-content); }
+    .p20-msgs .msg-user, .p20-msgs .msg-claude { font-size: 13px; line-height: 20px; }
+    .p20-msgs .msg-user { padding: var(--space-4) var(--space-5); }
+    .p20-cmd { font: 500 12.5px/20px var(--font-mono); color: var(--text-link); }
+    .p20-reason { display: flex; align-items: center; gap: var(--space-3); font: 400 12px/16px var(--font-ui); color: var(--text-secondary); }
+    .p20-reason svg.lucide { width: 14px; height: 14px; flex: none; color: var(--info); }
+    .p20-reason .mono { font-size: 11.5px; color: var(--text-primary); }
+
+    /* 설정 · 리뷰 스킬 (CR-09) */
+    .p20-gt { font: 600 11px/14px var(--font-ui); color: var(--text-secondary); padding: 0 var(--inset-card); letter-spacing: 0.03em; text-transform: uppercase; }
+    .p20-skill-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--bg-hover); }
+    .p20-skill-row code { font: 400 12px/16px var(--font-mono); color: var(--text-primary); flex: 1; }
+    .p20-skill-add { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px dashed var(--separator-strong); border-radius: var(--radius-sm); font: 400 12px/16px var(--font-ui); color: var(--text-tertiary); }
+    .p20-suggestion { display: flex; align-items: flex-start; gap: var(--space-3); font: 400 11.5px/16px var(--font-ui); color: var(--text-secondary); }
+    .p20-suggestion svg.lucide { width: 12px; height: 12px; flex: none; margin-top: var(--space-1); color: var(--info); }
+    .p20-suggestion code { font: 400 11px/1 var(--font-mono); background: var(--bg-surface-sunken); padding: var(--space-1) var(--space-2); border-radius: var(--radius-xs); color: var(--text-primary); }
+  </style>
+</head>
+<body>
+<main class="board">
+
+<!-- ===== A: 흐름 개요 ===== -->
+<section class="group" data-title="20-A 흐름 개요" data-desc="기획서 v0.2 §3. 말은 셋만: <b>리뷰 → 확인 → 수정</b>. 리뷰는 열린·초안 PR에만 있어 점검은 'PR 전'이 아니라 <b>'병합 전'</b>입니다.">
+
+  <div class="frame" data-name="20-01 PR 리뷰 관문 · 전체 흐름" data-prd="CR-01, CR-02, CR-03, CR-04, CR-05, CR-06, CR-07, CR-08" style="width:1120px;height:640px">
+    <div class="cmp">
+      <div class="t-section">PR 리뷰 관문 — 전체 흐름 (v0.2)</div>
+
+      <div class="p20-ov">
+        <!-- 흐름 -->
+        <div>
+          <div class="p20-ov-label">흐름 — 회색: Git 패널 · 파랑: 리뷰 대화(새 탭)의 리뷰 흐름 바 · 노랑: 경고 상태 · 초록: 통과</div>
+          <div class="p20-frow steps">
+            <div class="p20-fnode step" data-spec="1 PR 만들기"><span class="no">1</span><span class="nm">PR 만들기 (초안 가능)</span><span class="at">Git 패널</span><span class="ds">본문: 검증 명령 출력 · 위험도 · 되돌리는 방법 (CR-07)</span></div>
+            <span class="p20-farr"><i data-lucide="chevron-right" class="i14"></i></span>
+            <div class="p20-fnode step w" data-spec="2 병합 전 점검"><span class="no">2</span><span class="nm">병합 전 점검</span><span class="at">Git 패널 · PR 카드 아래</span><span class="ds">리뷰 안 함 → [코드 리뷰] (CR-06)</span></div>
+            <span class="p20-farr"><i data-lucide="chevron-right" class="i14"></i></span>
+            <div class="p20-fnode step i" data-spec="3 코드 리뷰"><span class="no">3</span><span class="nm">코드 리뷰 (n회차)</span><span class="at">새 대화 탭</span><span class="ds">base의 REVIEW.md · 회차별 범위 · 민감 경로면 보안 리뷰 한 턴 더 (CR-01·03·08)</span></div>
+            <span class="p20-farr"><i data-lucide="chevron-right" class="i14"></i></span>
+            <div class="p20-fnode step i" data-spec="4 리뷰 확인"><span class="no">4</span><span class="nm">리뷰 확인</span><span class="at">리뷰 흐름 바</span><span class="ds">첫 줄: 지적 N개 (중요 a · 사소 b · 기존 c) (CR-02)</span></div>
+            <span class="p20-farr"><i data-lucide="chevron-right" class="i14"></i></span>
+            <div class="p20-fnode step i" data-spec="5 중요 수정"><span class="no">5</span><span class="nm">중요 a개 수정</span><span class="at">리뷰 흐름 바</span><span class="ds">사소는 입력창에 번호로 요청 (D3)</span></div>
+          </div>
+          <div class="p20-frow steps" style="margin-top:var(--space-5);">
+            <span class="p20-farr"><i data-lucide="corner-down-right" class="i14"></i></span>
+            <div class="p20-fnode step i" data-spec="6 수정 끝"><span class="no">6</span><span class="nm">수정 끝</span><span class="at">리뷰 흐름 바</span><span class="ds">커밋·푸시하면 Git 패널에서 다시 리뷰 (CR-05)</span></div>
+            <span class="p20-farr"><i data-lucide="chevron-right" class="i14"></i></span>
+            <div class="p20-fnode step w" data-spec="7 다시 리뷰"><span class="no">7</span><span class="nm">다시 리뷰</span><span class="at">Git 패널 · 병합 전 점검</span><span class="ds">수정 뒤 다시 리뷰 필요 · 리뷰 이후 커밋 2개 (3회차부터 바뀐 diff만)</span></div>
+            <span class="p20-farr"><i data-lucide="chevron-right" class="i14"></i></span>
+            <div class="p20-fnode step ok" data-spec="8 통과"><span class="no">8</span><span class="nm">병합 전 점검 · 통과</span><span class="at">Git 패널</span><span class="ds">리뷰 n회 · 이후 커밋 0 · 남은 중요 0</span></div>
+            <span class="p20-farr"><i data-lucide="chevron-right" class="i14"></i></span>
+            <div class="p20-fnode step" data-spec="9 병합"><span class="no">9</span><span class="nm">GitHub/Gitea에서 병합</span><span class="at">ADE 밖</span><span class="ds">ADE에는 병합 버튼이 없습니다</span></div>
+          </div>
+          <div class="p20-loop"><i data-lucide="refresh-cw"></i>7 [다시 리뷰]는 3 [코드 리뷰]와 같은 길입니다. 리뷰 턴이 끝까지 실행되면 회차 +1 (멈춘 리뷰는 세지 않음, CR-04).</div>
+        </div>
+
+        <!-- 말·등급 -->
+        <div class="p20-ov-sec" style="display:flex;gap:var(--space-8);">
+          <div>
+            <div class="p20-ov-label">흐름 말 (§3)</div>
+            <div class="p20-frow">
+              <div class="p20-fnode sm"><b>리뷰</b>&nbsp;새 대화에서 지적을 찾음</div>
+              <span class="p20-farr"><i data-lucide="chevron-right" class="i12"></i></span>
+              <div class="p20-fnode sm"><b>확인</b>&nbsp;지적을 합치고 오탐을 빼고 등급을 매김</div>
+              <span class="p20-farr"><i data-lucide="chevron-right" class="i12"></i></span>
+              <div class="p20-fnode sm"><b>수정</b>&nbsp;중요 지적만 고침</div>
+            </div>
+          </div>
+          <div>
+            <div class="p20-ov-label">지적 등급 (CR-02)</div>
+            <div class="p20-frow">
+              <span class="p20-grade imp">중요</span><span class="c-secondary t-callout">병합 전에 고쳐야 함</span>
+              <span class="p20-grade">사소</span><span class="c-secondary t-callout">취향·사소함</span>
+              <span class="p20-grade">기존</span><span class="c-secondary t-callout">이 PR이 만든 게 아님</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 회차 규칙 -->
+        <div class="p20-ov-sec">
+          <div class="p20-ov-label">회차 규칙 (CR-03, D1) — 회차 = 같은 PR에서 끝난 리뷰 수. 리뷰는 매번 새 대화</div>
+          <div class="p20-rounds">
+            <div class="p20-fnode sm">
+              <span style="font-weight:600;">1~2회차</span>
+              <span class="c-secondary">PR 전체를 처음부터 리뷰 · 이전 지적이 유효한지 확인</span>
+            </div>
+            <div class="p20-fnode sm">
+              <span style="font-weight:600;">3회차 이상</span>
+              <span class="c-secondary">마지막 리뷰 커밋 이후 <b>바뀐 diff만</b> + <b>지난 중요 지적 목록</b>(최대 5개) 전달 — 안 고친 중요 지적이 0으로 사라지지 않게</span>
+            </div>
+            <div class="p20-fnode w sm">
+              <span style="font-weight:600;">4회차 이상</span>
+              <span>위 + 리뷰 흐름 바에 접근 방식 재검토 안내 (경고 배경)</span>
+            </div>
+            <div class="p20-fnode sm">
+              <span style="font-weight:600;" class="c-secondary">기록 없음</span>
+              <span class="c-secondary">1회차로 봄</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 결정 -->
+        <div class="p20-ov-sec p20-frow">
+          <span class="t-caption c-secondary">결정</span>
+          <span class="p20-chip">D1 · 3회차부터 바뀐 diff만 + 지난 중요 지적</span>
+          <span class="p20-chip">D2 · 경고만 · 모르는 상태도 경고</span>
+          <span class="p20-chip">D3 · 중요만 수정</span>
+          <span class="p20-chip">D5 · 첫 줄 숫자 + 중요 요약 5개</span>
+          <span class="p20-chip">D6 · 점검은 Git 패널 열린 PR 아래</span>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 기획서 v0.2 §3 흐름 전체. 새 화면은 없고 [코드 리뷰]·리뷰 흐름 바·Git 패널 PR 영역·PR 만들기 요청을 넓힙니다.</p>
+      <ul>
+        <li>v0.1과 다른 점: 점검이 PR 시트 → <b>Git 패널 열린·초안 PR 아래 "병합 전 점검"</b> (D6). 위험 배지·민감 경로 설정 없음. [바로 수정] 없음. "수정 끝" 상태 추가.</li>
+        <li>등급 원문 대응: 중요 = Important, 사소 = Nit, 기존 = Pre-existing (파서는 영어 등급도 받음, CR-02).</li>
+        <li>회차 표기는 두 가지뿐: 진행 중 대화 <code>리뷰 r회차</code>(바) · 누적 기록 <code>리뷰 r회</code>(점검 카드). CR-05.</li>
+        <li>병합 차단은 GitHub/Gitea 브랜치 보호 몫. ADE는 경고만 합니다 (D2).</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+<!-- ===== B: 리뷰 흐름 바 ===== -->
+<section class="group" data-title="20-B 리뷰 흐름 바 (CR-05)" data-desc="리뷰 대화 입력창 위 <code>ReviewFlowBar</code>. CR-05 표의 8개 상태. 모든 바는 <b>PR #n · 리뷰 r회차 · …</b> (리뷰는 열린 PR에만 가능해 PR 번호가 늘 있음). 다음 차례가 primary.">
+
+  <div class="frame" data-name="20-02 리뷰 끝 · 1~2회차" data-prd="CR-05, CR-03" style="width:720px;height:200px">
+    <div class="cmp surface">
+      <div class="t-section">리뷰 흐름 바 · 리뷰 끝 · 1~2회차</div>
+      <div class="p20-bars">
+        <div>
+          <div class="p20-slbl">1회차</div>
+          <div class="p20-rfb" data-component="ReviewFlowBar" data-stage="reviewed" data-spec="리뷰 끝 / 1회차" data-note="리뷰 스킬 턴이 모두 끝나고 대기·승인 대기 없음 → 표시">
+            <i data-lucide="git-pull-request"></i>
+            <span class="rfb-label"><span class="rfb-round">PR #42 · 리뷰 1회차</span><span class="rfb-sep">·</span>리뷰 끝 · 지적이 맞는지 확인하세요</span>
+            <button class="btn sm primary">리뷰 확인</button>
+          </div>
+        </div>
+        <div>
+          <div class="p20-slbl">2회차</div>
+          <div class="p20-rfb" data-component="ReviewFlowBar" data-stage="reviewed" data-spec="리뷰 끝 / 2회차">
+            <i data-lucide="git-pull-request"></i>
+            <span class="rfb-label"><span class="rfb-round">PR #42 · 리뷰 2회차</span><span class="rfb-sep">·</span>리뷰 끝 · 지적이 맞는지 확인하세요</span>
+            <button class="btn sm primary">리뷰 확인</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: [코드 리뷰]로 연 새 대화에서 리뷰 스킬 턴이 모두 끝남. 회차 1~2는 PR 전체를 다시 리뷰한 결과 (CR-03, D1).</p>
+      <ul>
+        <li>primary [리뷰 확인]만. secondary 없음 — [바로 수정]은 v0.2에서 뺌 (확인 없이 고치면 등급이 없어 D3를 못 지킴).</li>
+        <li>확인 전에는 수정 버튼이 없습니다 (CR-05 수용 기준).</li>
+        <li>다음 상태: [리뷰 확인] → 확인 턴이 끝나면 20-05~20-08 중 하나.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="frame" data-name="20-03 리뷰 끝 · 3회차 (바뀐 부분만)" data-prd="CR-05, CR-03" style="width:720px;height:112px">
+    <div class="cmp surface">
+      <div class="t-section">리뷰 흐름 바 · 리뷰 끝 · 3회차</div>
+      <div class="p20-rfb" data-component="ReviewFlowBar" data-stage="reviewed" data-spec="리뷰 끝 / 3회차" data-note="3회차 요청: 마지막 리뷰 커밋 이후 바뀐 diff만 + 지난 중요 지적 목록 (CR-03)">
+        <i data-lucide="git-pull-request"></i>
+        <span class="rfb-label"><span class="rfb-round">PR #42 · 리뷰 3회차</span><span class="rfb-sep">·</span>지난 리뷰 뒤 바뀐 부분만 리뷰했습니다</span>
+        <button class="btn sm primary">리뷰 확인</button>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 같은 PR의 세 번째 리뷰가 끝남. 요청은 마지막 리뷰 커밋(<code>reviewedSha</code>) 이후 바뀐 diff만 보고, 끝에 "지난 중요 지적" 목록(최대 5개·항목당 80자, 한 줄)을 붙였습니다 (CR-03).</p>
+      <ul>
+        <li>경고 배경 없음. 범위가 줄었음을 문구로만 알립니다.</li>
+        <li>버튼은 1~2회차와 같음: primary [리뷰 확인].</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="frame" data-name="20-04 리뷰 끝 · 4회차 이상 (경고)" data-prd="CR-05, CR-03" style="width:720px;height:112px">
+    <div class="cmp surface">
+      <div class="t-section">리뷰 흐름 바 · 리뷰 끝 · 4회차 이상</div>
+      <div class="p20-rfb rfb-warn" data-component="ReviewFlowBar" data-stage="reviewed" data-spec="리뷰 끝 / 4회차 이상" data-note="배경 --warning-subtle · 아이콘 triangle-alert --warning (색만으로 구분하지 않음)">
+        <i data-lucide="triangle-alert"></i>
+        <span class="rfb-label"><span class="rfb-round">PR #42 · 리뷰 4회차</span><span class="rfb-sep">·</span>지적이 계속 나오면 접근 방식을 다시 보세요</span>
+        <button class="btn sm primary">리뷰 확인</button>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 4회차 이상 리뷰가 끝남. 경고 배경 + <code>triangle-alert</code> (CR-05, CR-03).</p>
+      <ul>
+        <li>막지 않습니다 (D2). [리뷰 확인]은 그대로.</li>
+        <li>요청 범위는 3회차와 같음 (바뀐 diff만 + 지난 중요 지적).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="frame" data-name="20-05 확인 끝 · 중요 있음" data-prd="CR-05, CR-02" style="width:720px;height:272px">
+    <div class="cmp surface">
+      <div class="t-section">리뷰 흐름 바 · 확인 끝 · 중요 있음</div>
+      <div>
+        <div class="p20-rfb" data-component="ReviewFlowBar" data-stage="verified" data-spec="확인 끝 / 중요 있음" data-note="확인 응답 첫 줄 '지적 N개 (중요 a · 사소 b · 기존 c)'를 그대로 표시 (CR-02)">
+          <i data-lucide="git-pull-request"></i>
+          <span class="rfb-label"><span class="rfb-round">PR #42 · 리뷰 1회차</span><span class="rfb-sep">·</span><span class="rfb-summary">지적 6개 (중요 3 · 사소 2 · 기존 1)</span></span>
+          <button class="btn sm plain">다시 확인</button>
+          <button class="btn sm primary">중요 3개 수정</button>
+        </div>
+        <div class="p20-rfb-sub" data-spec="바 보조 줄" data-note="사소·기존 지적이 있을 때만">사소 지적은 입력창에 번호를 적어 요청하세요</div>
+      </div>
+      <x-composer static></x-composer>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: [리뷰 확인] 턴이 끝났고 첫 줄이 형식대로 읽힘, 중요 ≥ 1 (CR-02, CR-04 <code>counted</code>).</p>
+      <ul>
+        <li>primary [중요 a개 수정] — 중요 지적만 고칩니다 (D3). secondary [다시 확인].</li>
+        <li>보조 줄은 바 바로 아래, 입력창 위. 사소 지적은 "사소 2, 4도 고쳐 주세요"처럼 번호로 직접 요청.</li>
+        <li>다음 상태: [중요 3개 수정] → 수정 턴이 끝나면 20-09 수정 끝. 점검 카드는 그 사이 "수정 뒤 다시 리뷰 필요" (<code>fixing</code>).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="frame" data-name="20-06 확인 끝 · 중요 0" data-prd="CR-05, CR-02" style="width:720px;height:136px">
+    <div class="cmp surface">
+      <div class="t-section">리뷰 흐름 바 · 확인 끝 · 중요 0 (사소·기존 있음)</div>
+      <div>
+        <div class="p20-rfb" data-component="ReviewFlowBar" data-stage="verified" data-spec="확인 끝 / 중요 0">
+          <i data-lucide="git-pull-request"></i>
+          <span class="rfb-label"><span class="rfb-round">PR #42 · 리뷰 2회차</span><span class="rfb-sep">·</span><span class="rfb-summary">지적 2개 (중요 0 · 사소 2 · 기존 0)</span><span class="rfb-sep">·</span>고칠 중요 지적 없음</span>
+          <button class="btn sm plain">다시 확인</button>
+        </div>
+        <div class="p20-rfb-sub" data-spec="바 보조 줄">사소 지적은 입력창에 번호를 적어 요청하세요</div>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 확인 결과 중요 0, 사소·기존만 있음 (CR-05).</p>
+      <ul>
+        <li>primary 없음 — 다음 차례(수정)가 없기 때문. secondary [다시 확인]만.</li>
+        <li>보조 줄 표시 (사소·기존이 있는 상태). 점검 카드 지적 줄은 "남은 중요 지적 0개"(통과).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="frame" data-name="20-07 확인 끝 · 지적 없음" data-prd="CR-05, CR-02" style="width:720px;height:112px">
+    <div class="cmp surface">
+      <div class="t-section">리뷰 흐름 바 · 확인 끝 · 지적 없음</div>
+      <div class="p20-rfb" data-component="ReviewFlowBar" data-stage="verified" data-spec="확인 끝 / 지적 없음" data-note="첫 줄 '지적 없음' 파싱 성공">
+        <i data-lucide="git-pull-request"></i>
+        <span class="rfb-label"><span class="rfb-round">PR #42 · 리뷰 2회차</span><span class="rfb-sep">·</span>지적 없음 · 병합 전 점검은 Git 패널에서 보세요</span>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 확인 응답 첫 줄이 <code>지적 없음</code> (CR-02).</p>
+      <ul>
+        <li>버튼 없음. 보조 줄 없음 (사소·기존 0).</li>
+        <li>병합 판단은 Git 패널 병합 전 점검 카드로 안내 (20-14 통과).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="frame" data-name="20-08 확인 끝 · 알 수 없음" data-prd="CR-05, CR-04" style="width:720px;height:112px">
+    <div class="cmp surface">
+      <div class="t-section">리뷰 흐름 바 · 확인 끝 · 지적 수 알 수 없음</div>
+      <div class="p20-rfb" data-component="ReviewFlowBar" data-stage="verified" data-spec="확인 끝 / 알 수 없음" data-note="첫 줄 파싱 실패 → 오류 없이 unknown (CR-04)">
+        <i data-lucide="git-pull-request"></i>
+        <span class="rfb-label"><span class="rfb-round">PR #42 · 리뷰 1회차</span><span class="rfb-sep">·</span>확인 끝 · 지적 수를 읽지 못했습니다</span>
+        <button class="btn sm plain">다시 확인</button>
+        <button class="btn sm primary">중요 지적 수정</button>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 확인 응답 첫 줄이 형식에 맞지 않음 → 리뷰 기록 <code>unknown</code> (CR-04). 오류를 내지 않습니다.</p>
+      <ul>
+        <li>primary [중요 지적 수정] (개수 없이), secondary [다시 확인] — 형식대로 다시 받으려면 다시 확인.</li>
+        <li>점검 카드 지적 줄은 "지적 수 알 수 없음" <b>경고</b> (모르는 상태는 통과로 보이지 않음, G4·D2). 20-13.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="frame" data-name="20-09 수정 끝" data-prd="CR-05, CR-04" style="width:720px;height:112px">
+    <div class="cmp surface">
+      <div class="t-section">리뷰 흐름 바 · 수정 끝 (신규)</div>
+      <div class="p20-rfb" data-component="ReviewFlowBar" data-stage="fixed" data-spec="수정 끝" data-note="reviewStageOf의 fixed에 바 상태 추가 (전엔 바가 사라졌음)">
+        <i data-lucide="git-pull-request"></i>
+        <span class="rfb-label"><span class="rfb-round">PR #42 · 리뷰 1회차</span><span class="rfb-sep">·</span>수정 끝 · 커밋·푸시하면 Git 패널에서 다시 리뷰할 수 있습니다</span>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: [중요 a개 수정](또는 [중요 지적 수정]) 턴이 끝남. stage = <code>fixed</code>. 지금은 바가 사라지는데 v0.2부터 이 문구를 보입니다 (CR-05 수용 기준).</p>
+      <ul>
+        <li>버튼 없음. 다시 리뷰는 이 대화가 아니라 Git 패널 병합 전 점검 카드 [다시 리뷰]에서 (새 대화, 회차 +1).</li>
+        <li>리뷰 기록은 <code>fixing</code> → 점검 카드 "수정 뒤 다시 리뷰 필요" 경고 (20-12).</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+<!-- ===== C: 병합 전 점검 카드 ===== -->
+<section class="group" data-title="20-C 병합 전 점검 카드 (CR-06)" data-desc="Git 패널 PR 영역, <b>열린·초안 PR 카드 아래</b> 읽기 전용 카드. 막지 않음 (D2). <b>경고 개수 = 경고 줄 수</b>, 경고 줄이 없으면 링크 없음. 병합·닫힌 PR에는 카드가 없습니다.">
+
+  <div class="frame" data-name="20-10 리뷰 안 함 (PR 막 만듦 · 초안)" data-prd="CR-06, CR-04" style="width:368px;height:344px">
+    <div class="cmp surface">
+      <div class="t-section">병합 전 점검 · 리뷰 안 함</div>
+      <aside class="p20-git" data-component="GitPanel" data-note="Git 패널 폭 320 (180~480) · PR 영역은 커밋 입력 위">
+        <div class="sp-header"><span class="t-section">Source Control</span><span class="tb-branch p20-branch"><i data-lucide="git-branch"></i>feat/login-form<span class="num">↑0 ↓0</span></span></div>
+        <div class="pr-card" data-component="PullRequestCard" data-spec="PR 카드 / 초안">
+          <div class="pr-top"><i data-lucide="git-pull-request-draft" class="i14 c-secondary"></i><span class="num">#42</span><span class="pill">초안</span><span class="spacer"></span><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p20-m c-success"><i data-lucide="circle-check"></i>체크 3/3</span></div>
+          <div class="p20-pr-links"><span class="c-link">PR 수정</span><span class="c-link">코드 리뷰</span><span class="spacer"></span><span class="c-link">브라우저에서 열기</span></div>
+        </div>
+        <div class="p20-insp warn" data-component="MergeCheckCard" data-spec="병합 전 점검 / 리뷰 안 함" data-note="경고 줄 1개 → '경고 1개'. 지적 줄은 리뷰 기록이 없어 숨김">
+          <div class="p20-insp-hd"><i data-lucide="triangle-alert"></i><span class="ttl">병합 전 점검 · 경고 1개</span><span class="row-link c-link" data-spec="점검 링크" data-note="리뷰 안 함 → [코드 리뷰]">코드 리뷰</span></div>
+          <div class="p20-insp-row warn"><i data-lucide="triangle-alert"></i><span class="row-txt">리뷰 안 함</span></div>
+        </div>
+        <div class="git-commit"><div class="commit-box"><span class="ph">메시지 (⌘⏎ 커밋)</span></div></div>
+      </aside>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: PR(초안)을 막 만들었고 이 PR의 리뷰 기록이 없음 (CR-06 수용 기준 1).</p>
+      <ul>
+        <li>리뷰 줄 "리뷰 안 함" = 경고. 지적 줄은 리뷰가 없어 숨김 → <b>경고 1개</b>.</li>
+        <li>링크: 리뷰 안 함이면 [코드 리뷰] (그 밖은 [다시 리뷰]). PR 카드의 "코드 리뷰" 링크와 같은 동작(⌥⌘R).</li>
+        <li>초안 PR도 카드가 있습니다 — PR 없이 리뷰하는 대신 초안 PR로 같은 효과 (§2.2).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="frame" data-name="20-11 남은 중요 지적" data-prd="CR-06, CR-04" data-theme="dark" style="width:368px;height:364px">
+    <div class="cmp surface">
+      <div class="t-section">병합 전 점검 · 남은 중요 지적 (다크)</div>
+      <aside class="p20-git" data-component="GitPanel">
+        <div class="sp-header"><span class="t-section">Source Control</span><span class="tb-branch p20-branch"><i data-lucide="git-branch"></i>feat/login-form<span class="num">↑0 ↓0</span></span></div>
+        <div class="pr-card" data-component="PullRequestCard" data-spec="PR 카드 / 열림">
+          <div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#42</span><span class="pill success">열림</span><span class="spacer"></span><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p20-m c-success"><i data-lucide="circle-check"></i>체크 3/3</span><span>리뷰 대기</span></div>
+          <div class="p20-pr-links"><span class="c-link">PR 수정</span><span class="c-link">코드 리뷰</span><span class="spacer"></span><span class="c-link">브라우저에서 열기</span></div>
+        </div>
+        <div class="p20-insp warn" data-component="MergeCheckCard" data-spec="병합 전 점검 / 남은 중요 지적" data-note="경고 줄 1개 → '경고 1개'">
+          <div class="p20-insp-hd"><i data-lucide="triangle-alert"></i><span class="ttl">병합 전 점검 · 경고 1개</span><span class="row-link c-link">다시 리뷰</span></div>
+          <div class="p20-insp-row ok"><i data-lucide="circle-check"></i><span class="row-txt">리뷰 1회 · 리뷰 이후 커밋 0개</span></div>
+          <div class="p20-insp-row warn"><i data-lucide="triangle-alert"></i><span class="row-txt">남은 중요 지적 3개</span></div>
+        </div>
+        <div class="git-commit"><div class="commit-box"><span class="ph">메시지 (⌘⏎ 커밋)</span></div></div>
+      </aside>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 1회차 리뷰·확인 끝, 첫 줄 "지적 6개 (중요 3 · …)", 아직 수정 요청 안 함 (기록 <code>counted</code>, important 3).</p>
+      <ul>
+        <li>리뷰 줄 통과(<code>circle-check</code>) · 지적 줄 경고(<code>triangle-alert</code>) → <b>경고 1개</b>, 링크 [다시 리뷰].</li>
+        <li>확인 전(<code>unchecked</code>)이면 지적 줄은 "확인 안 함" 경고로 같은 자리에 섭니다.</li>
+        <li>다크 모드 확인용 프레임.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="frame" data-name="20-12 수정 뒤 (본문 힌트와 구분)" data-prd="CR-06, CR-04" style="width:620px;height:392px">
+    <div class="cmp surface">
+      <div class="t-section">병합 전 점검 · 수정 뒤 + 본문 갱신 힌트</div>
+      <aside class="p20-git" data-component="GitPanel">
+        <div class="sp-header"><span class="t-section">Source Control</span><span class="tb-branch p20-branch"><i data-lucide="git-branch"></i>feat/login-form<span class="num">↑0 ↓0</span></span></div>
+        <div class="pr-card" data-component="PullRequestCard" data-spec="PR 카드 / 열림">
+          <div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#42</span><span class="pill success">열림</span><span class="spacer"></span><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="p20-body-hint" data-component="PullRequestRefreshHint" data-spec="본문 갱신 힌트 (기존)" data-note="본문을 맞춘 커밋 이후 푸시 수 (pr-baseline). [PR 수정]으로 해소"><i data-lucide="git-commit-horizontal"></i><span>새 커밋 2개 · 본문 갱신 필요</span></div>
+          <div class="pr-meta"><span class="p20-m c-success"><i data-lucide="circle-check"></i>체크 3/3</span><span>리뷰 대기</span></div>
+          <div class="p20-pr-links"><span class="c-link">PR 수정</span><span class="c-link">코드 리뷰</span><span class="spacer"></span><span class="c-link">브라우저에서 열기</span></div>
+        </div>
+        <div class="p20-insp warn" data-component="MergeCheckCard" data-spec="병합 전 점검 / 수정 뒤" data-note="경고 줄 2개 → '경고 2개'">
+          <div class="p20-insp-hd"><i data-lucide="triangle-alert"></i><span class="ttl">병합 전 점검 · 경고 2개</span><span class="row-link c-link">다시 리뷰</span></div>
+          <div class="p20-insp-row warn"><i data-lucide="triangle-alert"></i><span class="row-txt">리뷰 1회 · 리뷰 이후 커밋 2개</span></div>
+          <div class="p20-insp-row warn"><i data-lucide="triangle-alert"></i><span class="row-txt">수정 뒤 다시 리뷰 필요</span></div>
+        </div>
+        <div class="git-commit"><div class="commit-box"><span class="ph">메시지 (⌘⏎ 커밋)</span></div></div>
+      </aside>
+      <span class="pin" style="left:352px;top:135px">1</span>
+      <span class="pin" style="left:352px;top:255px">2</span>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 중요 3개 수정 → 커밋 2개를 푸시함. 리뷰 기록 <code>fixing</code>, 리뷰 이후 푸시된 커밋 2개 (CR-06 수용 기준 3·4).</p>
+      <p><span class="pin-ref">1</span><b>본문 갱신 힌트 (기존, 본문용)</b> — PR 카드 안, 제목 아래 (지금 코드 위치 그대로), accent 색. 기준은 "본문을 맞춘 커밋". [PR 수정]으로 해소. 점검 카드에 합치지 않습니다.</p>
+      <p><span class="pin-ref">2</span><b>병합 전 점검 리뷰 줄</b> — 기준은 "마지막 리뷰 커밋(<code>reviewedSha</code>)". [다시 리뷰]로 해소. v0.1의 "리뷰 이후 새 커밋" 힌트 줄이 이 줄로 합쳐졌습니다.</p>
+      <ul>
+        <li>두 수가 같아 보여도 기준이 달라 따로 갑니다 (본문 갱신 후에도 리뷰 줄은 남고, 그 반대도 같음).</li>
+        <li>경고 2개 = 경고 줄 2개. "리뷰 이후 커밋"은 <code>pushedSince</code>처럼 <b>푸시된</b> 커밋만 셉니다. 기준 sha를 못 찾으면 숫자를 지어내지 않고 경고로.</li>
+        <li>[다시 리뷰] → 새 대화 2회차 (1~2회차라 PR 전체 리뷰).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="frame" data-name="20-13 지적 수 알 수 없음" data-prd="CR-06, CR-04" style="width:368px;height:364px">
+    <div class="cmp surface">
+      <div class="t-section">병합 전 점검 · 알 수 없음</div>
+      <aside class="p20-git" data-component="GitPanel">
+        <div class="sp-header"><span class="t-section">Source Control</span><span class="tb-branch p20-branch"><i data-lucide="git-branch"></i>feat/login-form<span class="num">↑0 ↓0</span></span></div>
+        <div class="pr-card" data-component="PullRequestCard" data-spec="PR 카드 / 열림">
+          <div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#42</span><span class="pill success">열림</span><span class="spacer"></span><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p20-m c-success"><i data-lucide="circle-check"></i>체크 3/3</span><span>리뷰 대기</span></div>
+          <div class="p20-pr-links"><span class="c-link">PR 수정</span><span class="c-link">코드 리뷰</span><span class="spacer"></span><span class="c-link">브라우저에서 열기</span></div>
+        </div>
+        <div class="p20-insp warn" data-component="MergeCheckCard" data-spec="병합 전 점검 / 알 수 없음" data-note="unknown은 경고로 셈 (D2 보완)">
+          <div class="p20-insp-hd"><i data-lucide="triangle-alert"></i><span class="ttl">병합 전 점검 · 경고 1개</span><span class="row-link c-link">다시 리뷰</span></div>
+          <div class="p20-insp-row ok"><i data-lucide="circle-check"></i><span class="row-txt">리뷰 2회 · 리뷰 이후 커밋 0개</span></div>
+          <div class="p20-insp-row warn"><i data-lucide="triangle-alert"></i><span class="row-txt">지적 수 알 수 없음</span></div>
+        </div>
+        <div class="git-commit"><div class="commit-box"><span class="ph">메시지 (⌘⏎ 커밋)</span></div></div>
+      </aside>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 2회차 확인 응답의 첫 줄을 읽지 못함 → 기록 <code>unknown</code> (CR-04). 바는 20-08.</p>
+      <ul>
+        <li>v0.1은 "알 수 없음"을 경고로 세지 않았지만, v0.2는 <b>모르는 상태를 모두 경고</b>로 셈 (G4: 모르는 상태는 통과로 보이지 않음).</li>
+        <li>경고 1개 = 지적 줄 1개. 링크 [다시 리뷰]. (대화의 [다시 확인]으로도 풀 수 있음.)</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="frame" data-name="20-14 통과" data-prd="CR-06, CR-04" style="width:368px;height:364px">
+    <div class="cmp surface">
+      <div class="t-section">병합 전 점검 · 통과</div>
+      <aside class="p20-git" data-component="GitPanel">
+        <div class="sp-header"><span class="t-section">Source Control</span><span class="tb-branch p20-branch"><i data-lucide="git-branch"></i>feat/login-form<span class="num">↑0 ↓0</span></span></div>
+        <div class="pr-card" data-component="PullRequestCard" data-spec="PR 카드 / 열림 · 승인">
+          <div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#42</span><span class="pill success">열림</span><span class="spacer"></span><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p20-m c-success"><i data-lucide="circle-check"></i>체크 3/3</span><span class="p20-m c-success"><i data-lucide="circle-check"></i>승인 1</span></div>
+          <div class="p20-pr-links"><span class="c-link">PR 수정</span><span class="c-link">코드 리뷰</span><span class="spacer"></span><span class="c-link">브라우저에서 열기</span></div>
+        </div>
+        <div class="p20-insp ok" data-component="MergeCheckCard" data-spec="병합 전 점검 / 통과" data-note="경고 줄 0개 → 제목 '통과', 링크 없음">
+          <div class="p20-insp-hd"><i data-lucide="circle-check"></i><span class="ttl">병합 전 점검 · 통과</span></div>
+          <div class="p20-insp-row ok"><i data-lucide="circle-check"></i><span class="row-txt">리뷰 2회 · 리뷰 이후 커밋 0개</span></div>
+          <div class="p20-insp-row ok"><i data-lucide="circle-check"></i><span class="row-txt">남은 중요 지적 0개</span></div>
+        </div>
+        <div class="git-commit"><div class="commit-box"><span class="ph">메시지 (⌘⏎ 커밋)</span></div></div>
+      </aside>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 2회차 리뷰·확인 끝, 중요 0, 그 뒤 푸시 없음.</p>
+      <ul>
+        <li>경고 줄 0개 → 제목 "병합 전 점검 · 통과", <b>링크 없음</b>. 배경 없이 선만 (경고 카드만 <code>--warning-subtle</code>).</li>
+        <li>병합은 GitHub/Gitea에서 ("브라우저에서 열기"). ADE에 병합 버튼 없음.</li>
+        <li>병합되면 PR 카드는 "병합됨"이 되고 이 카드는 사라집니다.</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+<!-- ===== D: PR 본문 증거 ===== -->
+<section class="group" data-title="20-D PR 본문 증거 (CR-07)" data-desc="<code>buildPrRequest</code>에 지시만 더합니다. <b>PR 만들기 시트 화면은 바꾸지 않습니다.</b> 아래는 만들어진 PR 본문 예시.">
+
+  <div class="frame" data-name="20-15 PR 본문 증거 (테스트 · 위험도 · 되돌리기)" data-prd="CR-07" style="width:1040px;height:500px">
+    <div class="cmp" style="flex-direction:row;align-items:flex-start;">
+      <div style="width:600px;flex:none;display:flex;flex-direction:column;gap:var(--space-4);">
+        <div class="p20-slbl">템플릿에 위험도·되돌리는 방법 섹션이 있을 때 (D4 — 이 저장소 템플릿에 추가)</div>
+        <div class="p20-prbody" data-component="PrBodyExample" data-spec="PR 본문 / 증거 항목">
+          <div class="p20-prbody-hd"><i data-lucide="git-pull-request"></i><span class="num">#42</span><span>[feat] 로그인 폼 컴포넌트 추가</span></div>
+          <div class="md">
+            <h4>변경 사항 요약</h4>
+            <p>로그인 폼 컴포넌트와 인증 오류 표시 추가</p>
+            <p class="fold">변경 내용 · 변경 이유 · 주요 수정 파일 (생략)</p>
+            <h4>테스트</h4>
+            <pre data-spec="실제 명령과 출력 요약" data-note="Claude가 PR을 만들기 전에 저장소 검증 명령(CLAUDE.md·package.json 기준)을 실행하고 출력 요약을 적음">$ npm run verify
+typecheck ✓ · lint ✓ · format:check ✓
+test   48 files · 312 passed (6.4s)
+build  ✓ dist 1.8 MB</pre>
+            <ul>
+              <li>☑ 단위 테스트 추가/통과 — <code>LoginForm.test.tsx</code> 6개</li>
+              <li>☑ <code>npm run verify</code> 통과</li>
+            </ul>
+            <h4>위험도</h4>
+            <p><strong>중간</strong> — 인증 요청 흐름(<code>src/api/auth.mts</code>)을 바꿔, 오류 처리가 틀리면 로그인이 막힐 수 있음</p>
+            <h4>되돌리는 방법</h4>
+            <p>병합 커밋 하나를 <code>git revert</code>. 설정·데이터 마이그레이션 없음</p>
+          </div>
+        </div>
+      </div>
+      <div style="width:352px;flex:none;display:flex;flex-direction:column;gap:var(--space-4);">
+        <div class="p20-slbl">템플릿에 해당 섹션이 없을 때 → 참고 사항에</div>
+        <div class="p20-prbody" data-spec="PR 본문 / 참고 사항 대체">
+          <div class="p20-prbody-hd"><i data-lucide="git-pull-request"></i><span class="num">#42</span><span>…</span></div>
+          <div class="md">
+            <h4>참고 사항</h4>
+            <ul>
+              <li><strong>위험도</strong>: 중간 — 인증 요청 흐름 변경</li>
+              <li><strong>되돌리는 방법</strong>: 병합 커밋 <code>git revert</code></li>
+            </ul>
+          </div>
+        </div>
+        <div class="p20-slbl" style="margin-top:var(--space-4);">검증 명령을 실행하지 못했을 때</div>
+        <div class="p20-prbody" data-spec="PR 본문 / 실행 못 함">
+          <div class="md">
+            <h4>테스트</h4>
+            <p><span class="p20-mark">검증 명령을 실행하지 못했습니다</span> — <code>npm run verify</code>가 로컬 DB 연결 없이 실패. 수동으로 로그인·오류 표시 확인</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: Git 패널 [PR 만들기]·[PR 수정] → Claude가 저장소 템플릿 형식으로 본문을 씀. 이때 요청에 증거 지시가 더해집니다 (CR-07).</p>
+      <ul>
+        <li><b>PR 시트 화면은 바꾸지 않습니다.</b> v0.1의 시트 점검 카드·"점검 경고 N개" 배지는 없앴습니다 (D6).</li>
+        <li>테스트: 실제 명령과 출력 요약. "완료했습니다" 같은 말만 있고 출력이 없으면 실패로 봄 (수동 확인). 실행 못 했으면 그렇다고 적음.</li>
+        <li>위험도: 낮음/중간/높음 + 이유 한 줄. 화면 배지는 없음 (본문 글자로만).</li>
+        <li>리뷰 회차·남은 지적 수는 본문에 쓰지 않음 — 자가 채점 값이라 증거가 아님. 병합 전 점검 카드가 보여 줌.</li>
+        <li>ADE가 검증 명령을 직접 돌리지 않습니다. Claude Code가 실행 (PRD 5.6.1).</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+<!-- ===== E: 보안 리뷰 추가 ===== -->
+<section class="group" data-title="20-E 보안 리뷰 추가 (CR-08, CR-09)" data-desc="바뀐 파일에 민감 경로(<code>.github/workflows/**</code>, <code>.gitea/workflows/**</code>, <code>CODEOWNERS</code> 파일)가 있으면 [코드 리뷰]가 리뷰 스킬 뒤에 <code>/security-review</code>를 한 턴 더. 경로 목록 고정, 설정 화면·배지 없음.">
+
+  <div class="frame" data-name="20-16 리뷰 대화 · 보안 리뷰 추가" data-prd="CR-08, CR-09" style="width:1120px;height:576px">
+    <div class="cmp" style="flex-direction:row;align-items:flex-start;">
+      <!-- 리뷰 대화 -->
+      <section class="p20-chatcol" style="width:640px;flex:none;" data-component="ChatPanel" data-note="[코드 리뷰]로 연 새 대화 탭">
+        <div class="chat-header"><span class="title">PR #42 코드 리뷰</span></div>
+        <div class="p20-msgs">
+          <div class="msg-user" data-spec="리뷰 스킬 턴 1"><span class="p20-cmd">/code-review</span> 42 base 브랜치(main)에 REVIEW.md가 있으면 그 규칙(실패 모습, 건너뛸 경로, 사소 지적 개수 제한, 근거 형식)을 따르세요. … PR 전체 변경을 처음부터 리뷰하세요. …</div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="tool-line"><i data-lucide="file-search"></i>파일 7개 읽음 · <span class="mono">LoginForm.tsx, auth.mts, deploy.yml, …</span></div>
+            <div class="md"><p>지적 3개: <code class="path">src/api/auth.mts:41</code> 토큰 만료 시 재시도 없음 외 2개.</p></div>
+          </div>
+          <div class="msg-user" data-spec="리뷰 스킬 턴 2"><span class="p20-cmd">/code-review:code-review</span> 42 base 브랜치(main)에 REVIEW.md가 있으면 … 처음부터 리뷰하세요. …</div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="md"><p>지적 2개: <code class="path">src/hooks/useAuth.mts:18</code> 오류 상태가 다음 입력에서 지워지지 않음 외 1개.</p></div>
+          </div>
+          <div class="p20-reason" data-component="SecurityReviewReason" data-spec="보안 리뷰 이유 줄" data-note="§5 문구 그대로 · 보안 리뷰 턴 바로 앞 · 바뀐 민감 경로 첫 번째를 괄호에"><i data-lucide="info"></i><span>민감 경로 변경 (<span class="mono">.github/workflows/deploy.yml</span>) — 보안 리뷰를 한 번 더 합니다</span></div>
+          <div class="msg-user" data-spec="보안 리뷰 턴" data-note="Claude Code 내장 명령 · 설치 확인 불필요"><span class="p20-cmd">/security-review</span></div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="md"><p>보안 지적 1개: <code class="path">.github/workflows/deploy.yml:22</code> <code>pull_request_target</code>에서 PR 코드를 체크아웃해 비밀 값이 노출될 수 있음.</p></div>
+          </div>
+          <div class="p20-rfb" data-component="ReviewFlowBar" data-stage="reviewed" data-spec="리뷰 끝 / 1회차" data-note="보안 리뷰 턴까지 모두 끝나야 표시">
+            <i data-lucide="git-pull-request"></i>
+            <span class="rfb-label"><span class="rfb-round">PR #42 · 리뷰 1회차</span><span class="rfb-sep">·</span>리뷰 끝 · 지적이 맞는지 확인하세요</span>
+            <button class="btn sm primary">리뷰 확인</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 설정 · 리뷰 스킬 안내 (CR-09) -->
+      <div style="width:392px;flex:none;display:flex;flex-direction:column;gap:var(--space-4);">
+        <div class="p20-slbl">곁그림 · 저장소 설정 › Git · 리뷰 (CR-09)</div>
+        <div class="p20-gt">리뷰 스킬</div>
+        <div class="form-group" data-component="RepoReviewSkills">
+          <div class="form-row"><div class="label"><span>리뷰 스킬</span><span class="hint">[코드 리뷰]가 새 대화에서 차례로 보냅니다.</span></div></div>
+          <div class="form-row" style="flex-direction:column;align-items:stretch;gap:var(--space-2);">
+            <div class="p20-skill-row"><code>code-review</code><button class="icon-btn" title="스킬 빼기" aria-label="스킬 빼기"><i data-lucide="x" class="i12"></i></button></div>
+            <div class="p20-skill-row"><code>code-review:code-review</code><button class="icon-btn" title="스킬 빼기" aria-label="스킬 빼기"><i data-lucide="x" class="i12"></i></button></div>
+            <div class="p20-skill-add"><i data-lucide="plus" class="i12"></i><span>스킬 추가</span></div>
+            <div class="p20-suggestion" data-component="SecurityReviewHint" data-spec="CR-09 안내 한 줄" data-note="기본 스킬 목록은 바꾸지 않음 (비용·시간)"><i data-lucide="info"></i><span>모든 PR에 보안 리뷰도 돌리려면 <code>security-review</code>를 추가하세요</span></div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:1px;top:333px">1</span>
+      <span class="pin" style="left:1072px;top:230px">2</span>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: PR #42의 바뀐 파일에 <code>.github/workflows/deploy.yml</code>이 있음 → [코드 리뷰]가 설정의 리뷰 스킬 두 턴 뒤에 <code>/security-review</code>를 한 턴 더 보냄 (CR-08).</p>
+      <p><span class="pin-ref">1</span>이유 한 줄 — §5 문구 그대로 <code>민감 경로 변경 ({path}) — 보안 리뷰를 한 번 더 합니다</code>. 중립 안내(<code>info</code>, 권한 계열 <code>shield</code> 쓰지 않음).</p>
+      <p><span class="pin-ref">2</span>CR-09 — 리뷰 스킬 입력 아래 안내 한 줄. 새 저장소 기본 목록은 그대로.</p>
+      <ul>
+        <li>README만 바꾼 PR에는 보안 턴과 이유 줄이 없습니다. 위험 배지·민감 경로 설정 화면은 v0.2에서 뺌.</li>
+        <li>리뷰 흐름 바는 보안 턴까지 모두 끝난 뒤에 뜸. 보안 지적도 [리뷰 확인]에서 같은 등급(중요·사소·기존)으로 합쳐짐.</li>
+        <li>사용자가 설정에 <code>security-review</code>를 이미 넣었으면 같은 턴을 두 번 보내지 않음 (구현 때 중복 제거).</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

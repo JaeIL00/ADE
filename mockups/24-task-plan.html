@@ -1,0 +1,1253 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>24 작업 계획표 · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    /* ===== 23-G 레이아웃 재사용 ===== */
+    .app,.cmp{--p23-ws-1:var(--ansi-cyan);--p23-ws-2:var(--ansi-magenta)}
+    .p23-rail{grid-area:rail;margin:calc(-1*var(--pane-gap)) 0;background:var(--bg-surface-sunken);display:flex;flex-direction:column;align-items:center;gap:var(--space-4);padding:var(--space-4) 0}
+    .p23-rail-sep{width:24px;height:1px;background:var(--separator);flex:none}
+    .p23-ri,.p23-ri-btn{position:relative;width:36px;height:36px;border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;flex:none}
+    .p23-ri{font:700 12px/1 var(--font-ui);letter-spacing:.02em;color:var(--ws);background:color-mix(in srgb,var(--ws) 16%,transparent)}
+    .p23-ri.active{box-shadow:0 0 0 2px var(--ws,var(--text-secondary))}
+    .p23-ri.active::before{content:"";position:absolute;left:-8px;top:8px;bottom:8px;width:3px;border-radius:var(--radius-full);background:var(--text-primary)}
+    .p23-ri-btn{color:var(--text-secondary)}
+    .p23-ri .dot{position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:var(--radius-full);background:var(--accent);box-shadow:0 0 0 2px var(--bg-surface-sunken)}
+    .app.p23-b .app-body{grid-template-columns:52px var(--activitybar-w) var(--side-w,240px) minmax(var(--chat-min,360px),1fr) var(--review-w,480px);grid-template-areas:"rail act side chat review"}
+    .app.p23-b.no-side .app-body{grid-template-columns:52px var(--activitybar-w) minmax(var(--chat-min,360px),1fr) minmax(0,var(--review-w,480px));grid-template-areas:"rail act chat review"}
+    .app.p23-b.no-side x-explorer,.app.p23-b.no-side .sidepanel{display:none}
+    .p23-pane{background:var(--bg-surface);border-radius:var(--radius-pane);box-shadow:0 0 0 1px var(--separator);min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+    .p23-task{grid-area:chat}
+    .p23-head2{height:var(--bar-md);flex:none;display:flex;align-items:center;gap:var(--space-3);padding:0 var(--space-3) 0 var(--inset-content);border-bottom:1px solid var(--separator)}
+    .p23-head2 .spacer{flex:1}
+    .p23-head2 .goal{font:600 13px/18px var(--font-ui);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+    /* ===== p24 작업 계획표 ===== */
+
+    /* 계획 줄 (접힘) */
+    .p24-bar{height:var(--bar-sm);display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-3);flex:none;cursor:pointer;border-bottom:1px solid var(--separator);background:var(--bg-surface-sunken);overflow:hidden}
+    .p24-bar .goal{font:600 12px/1 var(--font-ui);white-space:nowrap;flex:none}
+    .p24-bar .sep{color:var(--text-tertiary);flex:none;font-size:10px}
+    .p24-bar .prog{font:400 12px/1 var(--font-ui);color:var(--text-secondary);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .p24-bar .sp{flex:1;min-width:var(--space-2)}
+    .p24-bar .here{font:500 12px/1 var(--font-ui);color:var(--accent);flex:none;white-space:nowrap}
+    .p24-bar .here.out{color:var(--text-tertiary)}
+    .p24-bar .sc{background:var(--warning-subtle);color:var(--warning);font:600 10.5px/1 var(--font-ui);height:16px;padding:0 var(--space-2);border-radius:var(--radius-sm);display:inline-flex;align-items:center;flex:none}
+
+    /* 계획 없음 줄 */
+    .p24-no-plan{height:var(--bar-sm);display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-3);flex:none;border-bottom:1px solid var(--separator);background:var(--bg-surface-sunken)}
+    .p24-no-plan .hint{font:400 12px/1 var(--font-ui);color:var(--text-tertiary);flex:1}
+
+    /* 펼친 계획표 */
+    .p24-sheet{flex:none;max-height:45%;display:flex;flex-direction:column;border-bottom:1px solid var(--separator);overflow:hidden;background:var(--bg-surface-sunken)}
+    .p24-sh{height:var(--bar-md);flex:none;display:flex;align-items:center;gap:var(--space-3);padding:0 var(--space-3);border-bottom:1px solid var(--separator)}
+    .p24-sh .ttl{font:600 13px/18px var(--font-ui);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .p24-scroll{flex:1;min-height:0;overflow-y:auto;padding:var(--space-2) 0}
+
+    /* 단계 행 */
+    .p24-row{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;align-items:start;column-gap:var(--space-3);padding:var(--space-2) var(--space-4)}
+    .p24-row .n{font:600 11px/18px var(--font-mono);color:var(--text-tertiary)}
+    .p24-row .nm{font:400 13px/18px var(--font-ui);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .p24-row.cur .nm{font-weight:600}
+    .p24-row .sub{font:400 11.5px/16px var(--font-ui);color:var(--text-secondary)}
+
+    /* 상태 뱃지 */
+    .st{display:inline-flex;align-items:center;height:18px;padding:0 var(--space-2);border-radius:var(--radius-sm);font:600 11px/1 var(--font-ui);flex:none;white-space:nowrap}
+    .st.wait{color:var(--text-tertiary);background:var(--bg-hover)}
+    .st.prog{color:var(--accent);background:var(--accent-subtle)}
+    .st.done{color:var(--success);background:var(--success-subtle)}
+    .st.skip{color:var(--text-tertiary);background:var(--bg-hover);text-decoration:line-through}
+    .st.run{color:var(--info);background:var(--info-subtle)}
+    .st.fail{color:var(--danger);background:var(--danger-subtle)}
+    .st.pass{color:var(--success);background:var(--success-subtle)}
+    .st.stale{color:var(--text-tertiary);background:var(--bg-hover)}
+
+    /* 완료 단계 구역 */
+    .p24-fin{border-top:1px solid var(--separator)}
+    .p24-fin-lbl{font:600 10px/14px var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-tertiary);padding:var(--space-3) var(--space-4) var(--space-1)}
+    .p24-fin-row{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-4)}
+    .p24-fin-row .lbl{font:500 12px/16px var(--font-ui);color:var(--text-secondary);min-width:40px;flex:none}
+    .p24-fin-row .val{font:400 12px/16px var(--font-ui);flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .p24-fin-row .val.none{color:var(--text-tertiary)}
+
+    /* 확정 사항 */
+    .p24-const{padding:var(--space-3) var(--space-4);border-top:1px solid var(--separator);display:flex;gap:var(--space-2);align-items:baseline}
+    .p24-const .k{font:600 10px/14px var(--font-ui);letter-spacing:.05em;text-transform:uppercase;color:var(--text-tertiary);flex:none}
+    .p24-const .v{font:400 11.5px/16px var(--font-mono);color:var(--text-secondary)}
+
+    /* 맥락 블록 (AutoRequestBlock) */
+    .p24-ctx{margin:var(--space-3) var(--inset-content);border-radius:var(--radius-md);background:var(--bg-surface-sunken);overflow:hidden;border:1px solid var(--separator)}
+    .p24-ctx-h{display:flex;align-items:center;gap:var(--space-2);height:var(--bar-sm);padding:0 var(--space-3);font:500 11.5px/16px var(--font-ui);color:var(--text-secondary);cursor:pointer}
+    .p24-ctx-b{padding:var(--space-2) var(--space-3) var(--space-3);display:grid;grid-template-columns:60px 1fr;gap:2px var(--space-3);border-top:1px solid var(--separator)}
+    .p24-ctx-b .k{font:500 12px/18px var(--font-ui);color:var(--text-secondary)}
+    .p24-ctx-b .v{font:400 11.5px/18px var(--font-mono);color:var(--text-primary)}
+
+    /* 검증 행 */
+    .p24-vrow{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;align-items:center;column-gap:var(--space-3);padding:var(--space-2) var(--space-4)}
+    .p24-vrow+.p24-vrow{border-top:1px solid var(--separator)}
+    .p24-vrow .cmd{font:400 12px/16px var(--font-mono);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .p24-vrow.stale{opacity:.5}
+
+    /* 리뷰 지적 */
+    .p24-fd{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px var(--space-3);padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);background:var(--bg-surface);align-items:start}
+    .p24-fd+.p24-fd{margin-top:var(--space-2)}
+    .p24-fd.crit{border-left:3px solid var(--danger);padding-left:calc(var(--space-4) - 3px)}
+    .p24-fd.warn{border-left:3px solid var(--warning);padding-left:calc(var(--space-4) - 3px)}
+    .p24-fd.minor{border-left:3px solid var(--separator-strong);padding-left:calc(var(--space-4) - 3px)}
+    .p24-fd .gr{font:600 11px/18px var(--font-ui)}
+    .p24-fd.crit .gr{color:var(--danger)}
+    .p24-fd.warn .gr{color:var(--warning)}
+    .p24-fd.minor .gr{color:var(--text-tertiary)}
+    .p24-fd .ti{font:500 12.5px/18px var(--font-ui);min-width:0}
+    .p24-fd .lo{grid-column:2;font:400 11.5px/16px var(--font-mono);color:var(--text-secondary)}
+    .p24-fd .ac{grid-row:1;grid-column:3;display:flex;gap:var(--space-1);align-items:center}
+
+    /* 층 1 그리드 타일 */
+    .p24-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-4);padding:var(--space-6);align-content:start;overflow-y:auto}
+    .p24-tile{background:var(--bg-surface);border-radius:var(--radius-md);box-shadow:0 0 0 1px var(--separator);overflow:hidden;cursor:pointer}
+    .p24-tile.active{box-shadow:0 0 0 2px var(--accent)}
+    .p24-th{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--separator);display:flex;align-items:center;gap:var(--space-2)}
+    .p24-th .wi{width:20px;height:20px;border-radius:var(--radius-sm);font:700 10px/20px var(--font-ui);text-align:center;color:var(--ws);background:color-mix(in srgb,var(--ws) 16%,transparent);flex:none}
+    .p24-th .br{font:600 11.5px/16px var(--font-mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+    .p24-tb{padding:var(--space-3) var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)}
+    .p24-tb .gl{font:600 13px/18px var(--font-ui);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .p24-tb .sp{font:400 12px/16px var(--font-ui);color:var(--text-secondary);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .p24-tb .sp .n{font-weight:600;color:var(--text-primary)}
+    .p24-badge{display:inline-flex;align-items:center;gap:var(--space-1);height:20px;padding:0 var(--space-2);border-radius:var(--radius-sm);font:500 11px/1 var(--font-ui);background:var(--warning-subtle);color:var(--warning)}
+  </style>
+</head>
+<body>
+<main class="board">
+
+<!-- G1 계획 없음·만들기 -->
+<section class="group" data-title="24-A 계획 없음 · 만들기" data-desc="계획이 없는 초기 상태와 계획 생성 두 진입점. docs/plans/ade-task-plan.md §5.1">
+
+  <div class="frame" data-name="24-01 계획 없음" style="width:1440px;height:900px">
+    <div class="app p23-b no-side">
+      <x-titlebar branch="feat/perf-logging" ahead="0"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)" title="feat/perf-logging">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)" title="feat/login-form">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="0"></x-activitybar>
+        <x-explorer></x-explorer>
+        <section class="p23-pane p23-task">
+          <!-- 계획 없음: 채팅 헤더에 [계획 만들기] 버튼만 -->
+          <div style="height:var(--bar-sm);display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-3);flex:none;border-bottom:1px solid var(--separator);background:var(--bg-surface-sunken)">
+            <span style="font:400 12px/1 var(--font-ui);color:var(--text-tertiary);flex:1">계획 없음</span>
+            <button class="btn xs plain" style="color:var(--accent)"><i data-lucide="clipboard-list" class="i10" style="margin-right:3px"></i>계획 만들기</button>
+          </div>
+          <x-chat todo="none">
+            <template class="messages">
+              <div class="msg-user">검사 로그 성능 개선 작업 시작하려고. 먼저 현재 구조 파악해줘.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Claude · high</span></div>
+                <div class="md"><p>현재 <code>src/checker/</code> 디렉토리를 살펴볼게요. 각 task의 실행 흐름과 로그 출력 경로를 먼저 확인하겠습니다.</p></div>
+                <div class="tool-card"><div class="tool-head"><i data-lucide="folder-open" class="i12"></i><span>read_file(src/checker/index.mts)</span></div></div>
+                <div class="md"><p>현재 로그는 <code>console.log</code>로만 출력되고 있어요. 성능 측정 포인트가 없는 상태입니다.</p></div>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </section>
+        <div class="main no-term"><x-editor></x-editor></div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 작업 공간을 처음 열었거나 계획이 없는 상태. 채팅은 자유롭게 가능.</p>
+      <p><b>계획 줄 자리</b>: 채팅 열 맨 위 bar-sm 헤더. "계획 없음" 텍스트 + [계획 만들기] 버튼. 채팅을 가리지 않음.</p>
+      <p><b>다음</b>: [계획 만들기] 클릭 → 24-02.</p>
+    </div>
+  </div>
+
+  <div class="frame" data-name="24-02 계획 만들기" style="width:1440px;height:900px">
+    <div class="app p23-b no-side">
+      <x-titlebar branch="feat/perf-logging" ahead="0"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="0"></x-activitybar>
+        <x-explorer></x-explorer>
+        <section class="p23-pane p23-task">
+          <!-- 진입점 A: 버튼 클릭 → 목표 입력 시트 -->
+          <div style="flex:none;border-bottom:1px solid var(--separator);background:var(--bg-surface-sunken);padding:var(--space-4) var(--inset-content)">
+            <div style="display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3)">
+              <i data-lucide="clipboard-list" class="i14 c-accent"></i>
+              <span style="font:600 13px/18px var(--font-ui)">새 계획</span>
+              <span class="spacer" style="flex:1"></span>
+              <button class="btn sm plain"><i data-lucide="x" class="i12"></i></button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+              <div>
+                <div style="font:500 11px/14px var(--font-ui);color:var(--text-secondary);margin-bottom:var(--space-1)">목표</div>
+                <div style="font:400 13px/18px var(--font-ui);border:1px solid var(--separator-strong);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);background:var(--bg-window)">검사 성능 로깅</div>
+              </div>
+              <div>
+                <div style="display:flex;align-items:center;gap:var(--space-2);margin-bottom:var(--space-1)">
+                  <span style="font:500 11px/14px var(--font-ui);color:var(--text-secondary)">단계 (Claude 초안)</span>
+                  <span class="pill info" style="font-size:10px">수정 가능</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:2px">
+                  <div class="p24-row" style="background:var(--bg-window);border-radius:var(--radius-sm)"><span class="n">1</span><div><span class="nm">절차 조사</span></div></div>
+                  <div class="p24-row" style="background:var(--bg-window);border-radius:var(--radius-sm)"><span class="n">2</span><div><span class="nm">task별 측정 지점 문서화</span></div></div>
+                  <div class="p24-row" style="background:var(--bg-window);border-radius:var(--radius-sm)"><span class="n">3</span><div><span class="nm">perf-*.log 구현</span></div></div>
+                  <div class="p24-row" style="background:var(--bg-window);border-radius:var(--radius-sm)"><span class="n">4</span><div><span class="nm">계측 지점 삽입</span></div></div>
+                  <div class="p24-row" style="background:var(--bg-window);border-radius:var(--radius-sm)"><span class="n">5</span><div><span class="nm">테스트</span></div></div>
+                </div>
+              </div>
+              <div style="display:flex;gap:var(--space-2)">
+                <button class="btn sm primary">이대로 시작</button>
+                <button class="btn sm plain">단계 고치기</button>
+              </div>
+            </div>
+          </div>
+          <x-chat todo="none">
+            <template class="messages">
+              <div class="msg-user">검사 로그 성능 개선 작업 시작하려고.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Claude · high</span></div>
+                <div class="md"><p>알겠어요. 위에 단계 초안을 올렸습니다. 확인 후 [이대로 시작]을 누르면 계획이 활성화됩니다.</p></div>
+              </div>
+              <!-- 진입점 B: 채팅 메시지 안의 CTA -->
+              <div style="margin:var(--space-2) 0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);background:var(--bg-surface-sunken);border:1px solid var(--separator);display:flex;align-items:center;gap:var(--space-3)">
+                <i data-lucide="clipboard-list" class="i14 c-accent"></i>
+                <span style="font:400 13px/18px var(--font-ui);flex:1">이 대화를 계획으로 만들기</span>
+                <button class="btn sm plain">계획으로 만들기</button>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </section>
+        <div class="main no-term"><x-editor></x-editor></div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <div class="notes">
+      <p><b>진입점 A</b>: [계획 만들기] 버튼 → 목표 입력 + Claude 단계 초안이 채팅 열 위에 펼쳐짐.</p>
+      <p><b>진입점 B</b>: Claude가 대화 흐름을 계획으로 묶을 수 있다고 판단 → 메시지 안에 CTA 카드.</p>
+      <p><b>규칙</b>: Claude가 초안을 제시하지만 사람이 [이대로 시작]을 눌러야 계획 활성화. 자동 시작 없음.</p>
+    </div>
+  </div>
+
+</section>
+
+<!-- G2 초안 편집·계획 줄 (접힘) -->
+<section class="group" data-title="24-B 초안 편집 · 계획 줄 (접힘)" data-desc="단계 이름 편집 및 확정 사항 입력. 접힌 계획 줄 (bar-sm).">
+
+  <div class="frame" data-name="24-03 초안 편집" style="width:1440px;height:900px">
+    <div class="app p23-b no-side">
+      <x-titlebar branch="feat/perf-logging" ahead="0"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="0"></x-activitybar>
+        <x-explorer></x-explorer>
+        <section class="p23-pane p23-task">
+          <div class="p24-sheet" style="max-height:60%">
+            <div class="p24-sh">
+              <i data-lucide="clipboard-list" class="i14 c-accent"></i>
+              <span class="ttl">검사 성능 로깅 — 단계 편집</span>
+              <span class="pill info" style="font-size:10px">초안</span>
+              <span style="flex:1"></span>
+              <button class="btn sm primary">이대로 시작</button>
+              <button class="btn sm plain"><i data-lucide="x" class="i12"></i></button>
+            </div>
+            <div class="p24-scroll">
+              <!-- 편집 가능한 단계 행 (밑줄 점선 = 입력 필드 표시) -->
+              <div class="p24-row"><span class="n">1</span><div style="flex:1;min-width:0"><div style="font:400 13px/18px var(--font-ui);border-bottom:1px dashed var(--separator-strong);padding-bottom:1px">절차 조사</div></div><i data-lucide="grip-vertical" class="i12" style="color:var(--text-tertiary)"></i></div>
+              <div class="p24-row"><span class="n">2</span><div style="flex:1;min-width:0"><div style="font:400 13px/18px var(--font-ui);border-bottom:1px dashed var(--separator-strong);padding-bottom:1px">task별 md</div></div><i data-lucide="grip-vertical" class="i12" style="color:var(--text-tertiary)"></i></div>
+              <div class="p24-row" style="background:color-mix(in srgb,var(--accent) 6%,transparent)"><span class="n">3</span><div style="flex:1;min-width:0"><div style="font:400 13px/18px var(--font-ui);border-bottom:2px solid var(--accent);padding-bottom:1px;color:var(--text-primary)">perf-*.log 구현<span style="color:var(--accent)">|</span></div></div><i data-lucide="grip-vertical" class="i12" style="color:var(--text-tertiary)"></i></div>
+              <div class="p24-row"><span class="n">4</span><div style="flex:1;min-width:0"><div style="font:400 13px/18px var(--font-ui);border-bottom:1px dashed var(--separator-strong);padding-bottom:1px">계측 지점 삽입</div></div><i data-lucide="grip-vertical" class="i12" style="color:var(--text-tertiary)"></i></div>
+              <div class="p24-row"><span class="n">5</span><div style="flex:1;min-width:0"><div style="font:400 13px/18px var(--font-ui);border-bottom:1px dashed var(--separator-strong);padding-bottom:1px">테스트</div></div><i data-lucide="grip-vertical" class="i12" style="color:var(--text-tertiary)"></i></div>
+              <div style="padding:var(--space-2) var(--space-4)"><button class="btn xs plain"><i data-lucide="plus" class="i12"></i>단계 추가</button></div>
+              <!-- 확정 사항 입력 -->
+              <div class="p24-const" style="flex-direction:column;align-items:flex-start;gap:var(--space-1)">
+                <span class="k">확정 사항</span>
+                <div style="font:400 11.5px/18px var(--font-mono);color:var(--text-secondary);border-bottom:1px dashed var(--separator-strong);width:100%;padding-bottom:1px">형식=JSON 한 줄 · 파일=perf-*.log · 커밋 금지<span style="color:var(--accent)">|</span></div>
+                <span style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary)">Claude가 지켜야 하는 규칙 · 쉼표나 점으로 구분</span>
+              </div>
+            </div>
+          </div>
+          <x-chat todo="none">
+            <template class="messages">
+              <div class="msg-user">검사 성능 로깅 작업 시작할게요.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Claude · high</span></div>
+                <div class="md"><p>단계 초안을 위에 올렸습니다. 이름을 클릭해서 고치거나, 순서를 드래그로 바꿀 수 있어요. 확정 사항에 지켜야 할 규칙을 적어주세요.</p></div>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </section>
+        <div class="main no-term"><x-editor></x-editor></div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 계획 초안 편집 중. 단계 3번 이름에 커서가 있음.</p>
+      <p><b>편집 UX</b>: 밑줄 점선 = 편집 가능 필드. 드래그 핸들로 순서 변경. [이대로 시작] 클릭 시 계획 활성화.</p>
+      <p><b>확정 사항</b>: Claude가 대화 내내 지켜야 할 규칙. 편집 화면에서만 입력 가능.</p>
+    </div>
+  </div>
+
+  <div class="frame" data-name="24-04 계획 줄 (접힘)" style="width:1440px;height:900px">
+    <div class="app p23-b no-side">
+      <x-titlebar branch="feat/perf-logging" ahead="1"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)" title="feat/perf-logging · Claude 작업 중">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="4"></x-activitybar>
+        <x-explorer></x-explorer>
+        <section class="p23-pane p23-task">
+          <!-- 접힌 계획 줄: 목표 · 현재 단계 · 이 채팅 -->
+          <div class="p24-bar" role="button" aria-expanded="false" title="계획표 펼치기">
+            <span class="goal">검사 성능 로깅</span>
+            <span class="sep">·</span>
+            <span class="prog">3/5 perf-*.log 구현</span>
+            <span class="sp"></span>
+            <span class="here">이 채팅</span>
+            <i data-lucide="chevron-down" class="i12" style="color:var(--text-tertiary);flex:none;margin-left:var(--space-1)"></i>
+          </div>
+          <x-chat todo="none" state="running">
+            <template class="messages">
+              <div class="p24-ctx">
+                <div class="p24-ctx-h"><i data-lucide="info" class="i12"></i><span>ADE가 전달한 맥락</span><span style="flex:1"></span><i data-lucide="chevron-down" class="i12"></i></div>
+              </div>
+              <div class="msg-user">perf-*.log 파일 생성 로직 구현해줘.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Claude · high</span></div>
+                <div class="md"><p><code>src/checker/perf-logger.mts</code>를 새로 만들게요. JSON 한 줄 형식으로 타임스탬프와 task ID를 기록합니다.</p></div>
+                <div class="tool-card running"><div class="tool-head"><i data-lucide="file-plus" class="i12"></i><span>write_file(src/checker/perf-logger.mts)</span><span class="spinner"></span></div></div>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </section>
+        <div class="main no-term"><x-editor></x-editor></div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <span class="pin" style="left:92px;top:51px">1</span>
+    <div class="notes">
+      <p><b>계획 줄 형식</b>: 목표 · N/전체 현재단계이름 · 이 채팅 (or 계획 밖). bar-sm(24px) 높이, 채팅 열 맨 위.</p>
+      <p><b>핀 1</b>: 계획 줄. 클릭하면 계획표가 펼쳐짐 (24-05).</p>
+      <p><b>이 채팅</b>: 현재 대화가 단계 3에 연결돼 있음 — 파란색으로 표시.</p>
+    </div>
+  </div>
+
+</section>
+
+<!-- G3 펼친 계획표·Claude 제안 -->
+<section class="group" data-title="24-C 펼친 계획표 · Claude 제안" data-desc="계획표 전체 보기(단계+완료 단계+확정 사항). Claude가 단계 상태 변경을 제안하는 패턴.">
+
+  <div class="frame" data-name="24-05 펼친 계획표" style="width:1440px;height:900px">
+    <div class="app p23-b no-side">
+      <x-titlebar branch="feat/perf-logging" ahead="1"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="4"></x-activitybar>
+        <x-explorer></x-explorer>
+        <section class="p23-pane p23-task">
+          <div class="p24-sheet">
+            <div class="p24-sh">
+              <i data-lucide="clipboard-list" class="i14 c-accent"></i>
+              <span class="ttl">검사 성능 로깅</span>
+              <span style="flex:1"></span>
+              <button class="btn xs plain">단계 고치기</button>
+              <button class="btn xs plain" style="color:var(--text-tertiary)">계획 닫기</button>
+              <button class="btn xs plain" aria-label="접기"><i data-lucide="chevron-up" class="i12"></i></button>
+            </div>
+            <div class="p24-scroll">
+              <!-- 단계 목록 -->
+              <div class="p24-row"><span class="n">1</span><div class="info" style="flex:1;min-width:0"><span class="nm">절차 조사</span><div class="sub" style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary);margin-top:1px">채팅 1 · 절차 문서 3개 정리</div></div><span class="st done">끝</span></div>
+              <div class="p24-row"><span class="n">2</span><div class="info" style="flex:1;min-width:0"><span class="nm">task별 md</span><div class="sub" style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary);margin-top:1px">채팅 1 · 측정 지점 12곳 정리</div></div><span class="st done">끝</span></div>
+              <div class="p24-row cur" style="background:color-mix(in srgb,var(--accent) 5%,transparent)"><span class="n">3</span><div class="info" style="flex:1;min-width:0"><span class="nm">perf-*.log 구현</span><div class="sub" style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary);margin-top:1px">채팅 2 · 이 채팅</div></div><span class="st prog">진행</span></div>
+              <div class="p24-row"><span class="n">4</span><div class="info" style="flex:1;min-width:0"><span class="nm">계측 지점 삽입</span></div><span class="st wait">대기</span><button class="btn xs plain" style="margin-left:var(--space-2);flex:none">이 단계로 새 채팅</button></div>
+              <div class="p24-row"><span class="n">5</span><div class="info" style="flex:1;min-width:0"><span class="nm">테스트</span></div><span class="st wait">대기</span><button class="btn xs plain" style="margin-left:var(--space-2);flex:none">이 단계로 새 채팅</button></div>
+              <!-- 마무리 구역 -->
+              <div class="p24-fin">
+                <div class="p24-fin-lbl">마무리</div>
+                <div class="p24-fin-row"><span class="lbl">검증</span><span class="val none">아직</span><button class="btn xs plain">검증 실행</button></div>
+                <div class="p24-fin-row"><span class="lbl">리뷰</span><span class="val none">아직</span><button class="btn xs plain">코드 리뷰</button></div>
+                <div class="p24-fin-row"><span class="lbl">PR·병합</span><span class="val none">아직</span><button class="btn xs plain">PR 만들기</button></div>
+              </div>
+              <!-- 확정 사항 -->
+              <div class="p24-const">
+                <span class="k">확정 사항</span>
+                <span class="v">형식=JSON 한 줄 · 파일=perf-*.log · 커밋 금지</span>
+              </div>
+            </div>
+          </div>
+          <x-chat todo="none">
+            <template class="messages">
+              <div class="msg-user">perf-*.log 구현 완료됐어.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Claude · high</span></div>
+                <div class="md"><p>수고하셨어요. <code>perf-logger.mts</code>가 준비됐습니다. 계측 지점을 삽입하는 단계 4로 넘어갈까요?</p></div>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </section>
+        <div class="main no-term"><x-editor></x-editor></div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 계획표 펼침. 단계 1·2 완료, 3 진행 중, 4·5 대기.</p>
+      <p><b>마무리</b>: 검증·리뷰·PR·병합(3행: 검증 / 리뷰 / PR·병합)은 고정 순서. 각 버튼이 Git 패널 기능과 연결됨 (24-10).</p>
+      <p><b>확정 사항</b>: 항상 계획표 맨 아래에 표시. 편집은 [단계 고치기]에서만 가능.</p>
+    </div>
+  </div>
+
+  <div class="frame" data-name="24-06 Claude 제안" style="width:860px;height:520px">
+    <div class="cmp surface" style="flex-direction:column;gap:0;padding:0;overflow:hidden">
+      <div style="padding:var(--space-4) var(--space-6);border-bottom:1px solid var(--separator)">
+        <div class="t-section" style="margin-bottom:var(--space-3)">접힌 계획 줄 — Claude 제안 배지</div>
+        <!-- 접힌 상태: suggest chip 있음 -->
+        <div class="p24-bar" style="border-radius:var(--radius-sm);border:1px solid var(--separator)">
+          <span class="goal">검사 성능 로깅</span>
+          <span class="sep">·</span>
+          <span class="prog">3/5 perf-*.log 구현</span>
+          <span class="sp"></span>
+          <span class="sc"><i data-lucide="sparkles" class="i10" style="margin-right:2px"></i>제안 1</span>
+          <span class="here">이 채팅</span>
+          <i data-lucide="chevron-down" class="i12" style="color:var(--text-tertiary);flex:none;margin-left:var(--space-1)"></i>
+        </div>
+      </div>
+      <div style="padding:var(--space-4) var(--space-6)">
+        <div class="t-section" style="margin-bottom:var(--space-3)">펼쳐진 계획표 — Claude 제안 행 (인라인)</div>
+        <div style="border-radius:var(--radius-md);overflow:hidden;border:1px solid var(--separator)">
+          <div class="p24-row"><span class="n">3</span><div style="flex:1;min-width:0"><span class="nm" style="font-weight:600">perf-*.log 구현</span></div><span class="st prog">진행</span></div>
+          <!-- Claude 제안 행 -->
+          <div style="background:color-mix(in srgb,var(--warning) 6%,var(--bg-surface-sunken));border-top:1px solid var(--separator);padding:var(--space-3) var(--space-4);display:flex;align-items:center;gap:var(--space-3)">
+            <i data-lucide="sparkles" class="i12" style="color:var(--warning);flex:none"></i>
+            <span style="font:400 12.5px/18px var(--font-ui);flex:1;color:var(--text-secondary)">perf-*.log 구현이 완료된 것 같아요. 단계를 <b style="color:var(--text-primary)">끝</b>으로 바꿀까요?</span>
+            <button class="btn xs primary">끝으로</button>
+            <button class="btn xs plain">아니요</button>
+          </div>
+          <div class="p24-row"><span class="n">4</span><div style="flex:1;min-width:0"><span class="nm">계측 지점 삽입</span></div><span class="st wait">대기</span></div>
+        </div>
+        <p class="t-caption c-secondary" style="margin-top:var(--space-3)">Claude는 <code>ade-step</code> 코드 블록으로 제안 → ADE가 UI에 표시. 사람이 [끝으로] 또는 [아니요]를 눌러야 반영됨.</p>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>규칙</b>: Claude는 직접 단계 상태를 바꿀 수 없음. 제안만 가능. 사람이 승인해야 반영.</p>
+      <p><b>배지</b>: 접힌 상태에서도 제안이 있으면 "제안 N" 오렌지 칩으로 표시.</p>
+    </div>
+  </div>
+
+</section>
+
+<!-- G4 계획 밖 채팅·맥락 블록 -->
+<section class="group" data-title="24-D 계획 밖 채팅 · 맥락 블록" data-desc="단계에 연결되지 않은 대화 표시. ADE가 Claude에게 전달하는 맥락 블록 (AutoRequestBlock).">
+
+  <div class="frame" data-name="24-07 계획 밖 채팅" style="width:1440px;height:900px">
+    <div class="app p23-b no-side">
+      <x-titlebar branch="feat/perf-logging" ahead="1"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="4"></x-activitybar>
+        <x-explorer></x-explorer>
+        <section class="p23-pane p23-task" style="position:relative">
+          <!-- 계획 밖 표시 줄 -->
+          <div class="p24-outside-bar" style="height:var(--bar-sm);display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-3);flex:none;border-bottom:1px solid var(--separator);background:var(--bg-surface-sunken)">
+            <span style="font:600 12px/1 var(--font-ui);white-space:nowrap">검사 성능 로깅</span>
+            <span style="color:var(--text-tertiary);font-size:10px">·</span>
+            <span style="font:400 12px/1 var(--font-ui);color:var(--text-secondary)">3/5 perf-*.log 구현</span>
+            <span style="flex:1"></span>
+            <span style="font:500 12px/1 var(--font-ui);color:var(--text-tertiary);white-space:nowrap">이 채팅: 계획 밖</span>
+            <button class="btn xs plain" style="color:var(--accent)">단계에 붙이기<i data-lucide="chevron-down" class="i10" style="margin-left:2px"></i></button>
+          </div>
+          <!-- 단계 연결 메뉴 (드롭다운) -->
+          <div style="position:absolute;top:var(--bar-sm);right:var(--space-3);z-index:20;background:var(--bg-window);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);border:1px solid var(--separator);padding:var(--space-2) 0;min-width:220px">
+            <div style="font:600 10px/14px var(--font-ui);color:var(--text-tertiary);padding:var(--space-2) var(--space-4);letter-spacing:.05em;text-transform:uppercase">단계 선택</div>
+            <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-4);font:400 13px/18px var(--font-ui);color:var(--text-secondary)"><span style="font:600 11px/14px var(--font-mono);color:var(--text-tertiary);min-width:14px">1</span>절차 조사<span class="st done" style="margin-left:auto">끝</span></div>
+            <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-4);font:400 13px/18px var(--font-ui);color:var(--text-secondary)"><span style="font:600 11px/14px var(--font-mono);color:var(--text-tertiary);min-width:14px">2</span>task별 md<span class="st done" style="margin-left:auto">끝</span></div>
+            <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-4);font:400 13px/18px var(--font-ui);color:var(--accent);background:var(--accent-subtle)"><span style="font:600 11px/14px var(--font-mono);color:var(--accent);min-width:14px">3</span>perf-*.log 구현<span class="st prog" style="margin-left:auto">진행</span></div>
+            <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-4);font:400 13px/18px var(--font-ui)"><span style="font:600 11px/14px var(--font-mono);color:var(--text-tertiary);min-width:14px">4</span>계측 지점 삽입<span class="st wait" style="margin-left:auto">대기</span></div>
+            <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-4);font:400 13px/18px var(--font-ui)"><span style="font:600 11px/14px var(--font-mono);color:var(--text-tertiary);min-width:14px">5</span>테스트<span class="st wait" style="margin-left:auto">대기</span></div>
+          </div>
+          <x-chat todo="none">
+            <template class="messages">
+              <div class="msg-user">패키지 의존성 버전 체크하는 방법 알려줘.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Claude · high</span></div>
+                <div class="md"><p><code>npm outdated</code> 명령을 사용하면 현재 설치된 버전과 최신 버전을 비교할 수 있어요.</p></div>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </section>
+        <div class="main no-term"><x-editor></x-editor></div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 새 대화를 열었는데 아직 어떤 단계에도 연결되지 않음.</p>
+      <p><b>계획 줄 색</b>: "이 채팅: 계획 밖" — 중립(tertiary) 텍스트. 경고가 아닌 사실 표시. 채팅 자체는 가능.</p>
+      <p><b>단계에 붙이기</b>: [단계에 붙이기] 클릭 → 단계 목록 드롭다운. 선택하면 이 채팅이 해당 단계에 연결됨.</p>
+      <p><b>규칙</b>: 연결 안 된 채팅도 맥락 블록에 목표+확정 사항은 전달됨 (단계 정보 제외).</p>
+    </div>
+  </div>
+
+  <div class="frame" data-name="24-08 맥락 블록 (AutoRequestBlock)" style="width:1440px;height:900px">
+    <div class="app p23-b no-side">
+      <x-titlebar branch="feat/perf-logging" ahead="1"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="4"></x-activitybar>
+        <x-explorer></x-explorer>
+        <section class="p23-pane p23-task">
+          <div class="p24-bar">
+            <span class="goal">검사 성능 로깅</span><span class="sep">·</span><span class="prog">3/5 perf-*.log 구현</span><span class="sp"></span><span class="here">이 채팅</span>
+            <i data-lucide="chevron-down" class="i12" style="color:var(--text-tertiary);flex:none;margin-left:var(--space-1)"></i>
+          </div>
+          <x-chat todo="none">
+            <template class="messages">
+              <!-- 맥락 블록 (일반 채팅: 목표+확정+단계+범위) -->
+              <div class="p24-ctx">
+                <div class="p24-ctx-h">
+                  <i data-lucide="info" class="i12"></i>
+                  <span>ADE가 전달한 맥락</span>
+                  <span style="flex:1"></span>
+                  <i data-lucide="chevron-up" class="i12"></i>
+                </div>
+                <div class="p24-ctx-b">
+                  <span class="k">목표</span><span class="v">검사 성능 로깅</span>
+                  <span class="k">확정</span><span class="v">형식=JSON 한 줄 · 파일=perf-*.log · 커밋 금지</span>
+                  <span class="k">단계</span><span class="v">3/5 perf-*.log 구현 (진행)</span>
+                  <span class="k">앞 단계 요약</span><span class="v">1 절차 조사: 절차 문서 3개 정리 · 2 task별 md: 측정 지점 12곳 정리</span>
+                </div>
+              </div>
+              <div class="msg-user">perf-logger.mts에 JSON 한 줄 형식으로 타임스탬프 추가해줘.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Claude · high</span></div>
+                <div class="md"><p>알겠어요. <code>Date.now()</code>로 타임스탬프를 찍고 <code>JSON.stringify</code> 한 줄로 출력합니다.</p></div>
+                <div class="tool-card"><div class="tool-head"><i data-lucide="file-pen" class="i12"></i><span>edit_file(src/checker/perf-logger.mts)</span></div></div>
+              </div>
+              <!-- 리뷰 채팅 맥락 블록 변형 (목표+확정만) -->
+              <div style="margin-top:var(--space-6);padding:var(--space-3) var(--space-4);background:var(--bg-surface-sunken);border-radius:var(--radius-md);border:1px dashed var(--separator-strong)">
+                <div class="t-section" style="margin-bottom:var(--space-2)">리뷰 채팅 변형 — 목표+확정만 전달</div>
+                <div class="p24-ctx" style="margin:0">
+                  <div class="p24-ctx-h" style="background:var(--bg-surface)">
+                    <i data-lucide="info" class="i12"></i><span>ADE가 전달한 맥락</span><span style="flex:1"></span><i data-lucide="chevron-up" class="i12"></i>
+                  </div>
+                  <div class="p24-ctx-b" style="background:var(--bg-surface)">
+                    <span class="k">목표</span><span class="v">검사 성능 로깅</span>
+                    <span class="k">확정</span><span class="v">형식=JSON 한 줄 · 파일=perf-*.log · 커밋 금지</span>
+                  </div>
+                </div>
+                <p class="t-caption c-secondary" style="margin-top:var(--space-2)">리뷰 채팅: 단계·앞 단계 요약 없음 — 전체 변경 집합을 봄</p>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </section>
+        <div class="main no-term"><x-editor></x-editor></div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <div class="notes">
+      <p><b>맥락 블록</b>: ADE가 Claude에게 보내는 숨겨진 컨텍스트를 UI에 노출. 첫 메시지 위에 접힌 상태로 표시.</p>
+      <p><b>일반 채팅</b>: 목표 · 확정 사항 · 현재 단계 · 앞 단계 요약 (끝난 단계들의 한 줄 요약).</p>
+      <p><b>리뷰 채팅</b>: 목표 · 확정 사항만. 단계 정보 없음 (전체 diff를 봄).</p>
+    </div>
+  </div>
+
+</section>
+
+<!-- G5 검증 행·Git 패널 연동 -->
+<section class="group" data-title="24-E 검증 행 · Git 패널 연동" data-desc="검증 명령 4가지 상태. Git 패널 버튼이 계획표 완료 단계와 연결.">
+
+  <div class="frame" data-name="24-09 검증 행 (4가지 상태)" style="width:860px;height:540px">
+    <div class="cmp surface" style="flex-direction:column;gap:0;padding:0;overflow:hidden">
+      <div style="padding:var(--space-4) var(--space-6);border-bottom:1px solid var(--separator)">
+        <div class="t-section" style="margin-bottom:var(--space-3)">검증 명령 상태 — 4가지</div>
+        <div style="border-radius:var(--radius-md);overflow:hidden;border:1px solid var(--separator)">
+          <!-- 실행 중 -->
+          <div class="p24-vrow">
+            <span class="st run" style="grid-column:1"><i class="spinner" style="width:10px;height:10px"></i></span>
+            <span class="cmd">npm run typecheck</span>
+            <span style="font:400 11px/14px var(--font-ui);color:var(--info)">실행 중</span>
+          </div>
+          <!-- 통과 -->
+          <div class="p24-vrow">
+            <i data-lucide="circle-check" class="i14" style="color:var(--success)"></i>
+            <span class="cmd">npm test -- checker</span>
+            <span class="st pass">통과</span>
+          </div>
+          <!-- 실패 -->
+          <div class="p24-vrow">
+            <i data-lucide="circle-x" class="i14" style="color:var(--danger)"></i>
+            <span class="cmd">npm run lint</span>
+            <span class="st fail">실패</span>
+            <div style="display:flex;gap:var(--space-1)">
+              <button class="btn xs primary">Claude에게 고치게 하기</button>
+              <button class="btn xs plain">출력 보기</button>
+            </div>
+          </div>
+          <!-- 변경 전 결과 (stale) -->
+          <div class="p24-vrow stale">
+            <i data-lucide="clock" class="i14" style="color:var(--text-tertiary)"></i>
+            <span class="cmd">npx playwright test</span>
+            <span class="st stale">변경 전 결과</span>
+            <button class="btn xs plain">다시 실행</button>
+          </div>
+        </div>
+      </div>
+      <div style="padding:var(--space-4) var(--space-6)">
+        <div class="t-section" style="margin-bottom:var(--space-3)">PR 만들기 전 프롬프트</div>
+        <div class="notice warning" style="border-radius:var(--radius-md)">
+          <i data-lucide="shield-alert" class="i14"></i>
+          <span style="flex:1">PR 만들기 전에 검증을 먼저 돌릴까요? 아직 lint가 실패 상태입니다.</span>
+          <button class="btn sm primary">검증 먼저</button>
+          <button class="btn sm plain">PR 그냥 만들기</button>
+        </div>
+        <p class="t-caption c-secondary" style="margin-top:var(--space-2)">검증 미실행 또는 실패 상태에서 PR 버튼 클릭 시 ADE가 프롬프트 표시.</p>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>검증은 ADE Host가 실행</b>: Claude가 아님. 종료코드 + 출력 끝 + 파일 트리 지문 + HEAD 기록.</p>
+      <p><b>변경 전 결과</b>: 검증 이후 파일이 바뀌면 stale 표시. 다시 실행해야 최신 결과.</p>
+    </div>
+  </div>
+
+  <div class="frame" data-name="24-10 Git 패널 연동" style="width:1440px;height:900px">
+    <div class="app p23-b">
+      <x-titlebar branch="feat/perf-logging" ahead="3"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="4"></x-activitybar>
+        <!-- Git 사이드패널 -->
+        <div class="sidepanel" style="grid-area:side;display:flex;flex-direction:column;min-height:0;overflow:hidden">
+          <div class="sp-header" style="display:flex;align-items:center;gap:var(--space-3);height:var(--bar-md);padding:0 var(--space-3)">
+            <span style="font:600 12px/16px var(--font-ui);flex:1">소스 제어</span>
+          </div>
+          <div class="sp-scroll" style="flex:1;min-height:0;overflow-y:auto">
+            <!-- PR 버튼 (계획 마무리와 연결) -->
+            <div style="padding:var(--space-3) var(--space-3) var(--space-2)">
+              <div style="display:flex;flex-direction:column;gap:var(--space-1)">
+                <button class="btn sm secondary" style="width:100%">PR 만들기</button>
+                <button class="btn sm plain" style="width:100%;opacity:.5" disabled>병합…</button>
+              </div>
+              <div style="font:400 10px/14px var(--font-ui);color:var(--text-tertiary);margin-top:var(--space-2);text-align:center">계획 마무리 단계와 연결됨</div>
+            </div>
+            <!-- 변경 파일 -->
+            <div style="padding:var(--space-1) var(--space-3)">
+              <div style="font:600 10px/14px var(--font-ui);color:var(--text-tertiary);letter-spacing:.05em;text-transform:uppercase;margin-bottom:var(--space-2)">변경 (4)</div>
+              <div class="list-row" style="font:400 12px/16px var(--font-mono);display:flex;gap:var(--space-2)"><span style="color:var(--success)">M</span>src/checker/index.mts</div>
+              <div class="list-row" style="font:400 12px/16px var(--font-mono);display:flex;gap:var(--space-2)"><span style="color:var(--success)">A</span>src/checker/perf-logger.mts</div>
+              <div class="list-row" style="font:400 12px/16px var(--font-mono);display:flex;gap:var(--space-2)"><span style="color:var(--success)">M</span>src/checker/task-runner.mts</div>
+              <div class="list-row" style="font:400 12px/16px var(--font-mono);display:flex;gap:var(--space-2)"><span style="color:var(--success)">M</span>package.json</div>
+            </div>
+            <!-- 커밋 -->
+            <div style="padding:var(--space-3)">
+              <div style="border-radius:var(--radius-sm);border:1px solid var(--separator);padding:var(--space-2) var(--space-3);background:var(--bg-window);font:400 12px/16px var(--font-ui);color:var(--text-tertiary);margin-bottom:var(--space-2)">커밋 메시지</div>
+              <button class="btn sm secondary" style="width:100%">커밋</button>
+            </div>
+          </div>
+        </div>
+        <section class="p23-pane p23-task">
+          <div class="p24-bar"><span class="goal">검사 성능 로깅</span><span class="sep">·</span><span class="prog">3/5 perf-*.log 구현</span><span class="sp"></span><span class="here">이 채팅</span><i data-lucide="chevron-down" class="i12" style="color:var(--text-tertiary);flex:none;margin-left:var(--space-1)"></i></div>
+          <x-chat todo="none">
+            <template class="messages">
+              <div class="msg-user">구현 완료. 이제 뭐 해야 해?</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Claude · high</span></div>
+                <div class="md"><p>파일이 4개 변경됐어요. 계획 마무리 단계로 넘어가기 전에 로컬 검증을 먼저 돌리는 게 좋습니다. lint가 아직 실패 상태예요.</p></div>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </section>
+        <div class="main no-term"><x-editor></x-editor></div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <div class="notes">
+      <p><b>Git 패널</b>: 계획 단계 정보 없음. PR 만들기·병합 버튼만 표시 + 계획 마무리와 연결됨 안내 캡션. 실제 마무리 항목(검증·리뷰)은 계획표에서만 표시.</p>
+      <p><b>순서 강제 없음</b>: 검증 실패여도 PR 버튼은 프롬프트 후 진행 가능. ADE는 사실만 표시.</p>
+    </div>
+  </div>
+
+  <div class="frame" data-name="24-10b Git 패널 — PR 열림 상태" style="width:1440px;height:900px">
+    <div class="app p23-b">
+      <x-titlebar branch="feat/perf-logging" ahead="3"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="4"></x-activitybar>
+        <!-- Git 사이드패널 — PR 열림 -->
+        <div class="sidepanel" style="grid-area:side;display:flex;flex-direction:column;min-height:0;overflow:hidden">
+          <div class="sp-header" style="display:flex;align-items:center;gap:var(--space-3);height:var(--bar-md);padding:0 var(--space-3)">
+            <span style="font:600 12px/16px var(--font-ui);flex:1">소스 제어</span>
+          </div>
+          <div class="sp-scroll" style="flex:1;min-height:0;overflow-y:auto">
+            <!-- PR 열림 영역 -->
+            <div style="padding:var(--space-3)">
+              <!-- PR 링크 헤더 -->
+              <div style="display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);background:var(--accent-subtle);margin-bottom:var(--space-2)">
+                <i data-lucide="git-pull-request" class="i12" style="color:var(--accent);flex:none"></i>
+                <span style="font:500 12px/16px var(--font-ui);color:var(--accent);flex:1">PR #42 열림</span>
+                <span style="font:400 10px/14px var(--font-ui);color:var(--text-tertiary)">feat/perf-logging → main</span>
+              </div>
+              <!-- PR 액션 버튼들 -->
+              <div style="display:flex;flex-direction:column;gap:var(--space-1);margin-bottom:var(--space-3)">
+                <button class="btn sm secondary" style="width:100%">PR 수정 (다시 쓰기)</button>
+                <button class="btn sm plain" style="width:100%">코드 리뷰</button>
+              </div>
+              <!-- 로컬 검증 인라인 결과 -->
+              <div style="display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);background:var(--bg-surface-sunken);border:1px solid var(--separator)">
+                <i data-lucide="shield-check" class="i12 c-secondary"></i>
+                <span style="font:400 12px/16px var(--font-ui);flex:1">로컬 검증</span>
+                <span style="font:400 11px/14px var(--font-ui);color:var(--danger)">lint 실패 · 방금</span>
+                <button class="btn xs plain">다시 실행</button>
+              </div>
+              <!-- MergeCheckCard -->
+              <div style="margin-top:var(--space-3);border:1px solid var(--separator);border-radius:var(--radius-sm);overflow:hidden">
+                <div style="display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);background:var(--bg-surface-sunken);border-bottom:1px solid var(--separator)">
+                  <i data-lucide="git-merge" class="i12 c-secondary"></i>
+                  <span style="font:600 12px/16px var(--font-ui);flex:1">병합 전 점검</span>
+                </div>
+                <div style="padding:var(--space-2) var(--space-3);display:flex;flex-direction:column;gap:var(--space-1)">
+                  <div style="display:flex;align-items:center;gap:var(--space-2);font:400 12px/16px var(--font-ui)"><i data-lucide="circle-x" class="i12" style="color:var(--danger)"></i>로컬 검증 실패</div>
+                  <div style="display:flex;align-items:center;gap:var(--space-2);font:400 12px/16px var(--font-ui)"><i data-lucide="circle-check" class="i12" style="color:var(--success)"></i>리뷰 완료</div>
+                  <div style="display:flex;align-items:center;gap:var(--space-2);font:400 12px/16px var(--font-ui)"><i data-lucide="circle-check" class="i12" style="color:var(--success)"></i>CI 통과</div>
+                </div>
+                <div style="padding:var(--space-2) var(--space-3);border-top:1px solid var(--separator)">
+                  <button class="btn sm primary" disabled style="width:100%;opacity:.5">병합… (차단 항목 있음)</button>
+                </div>
+              </div>
+            </div>
+            <!-- 변경 파일 -->
+            <div style="padding:var(--space-1) var(--space-3)">
+              <div style="font:600 10px/14px var(--font-ui);color:var(--text-tertiary);letter-spacing:.05em;text-transform:uppercase;margin-bottom:var(--space-2)">변경 (4)</div>
+              <div class="list-row" style="font:400 12px/16px var(--font-mono);display:flex;gap:var(--space-2)"><span style="color:var(--success)">M</span>src/checker/index.mts</div>
+              <div class="list-row" style="font:400 12px/16px var(--font-mono);display:flex;gap:var(--space-2)"><span style="color:var(--success)">A</span>src/checker/perf-logger.mts</div>
+              <div class="list-row" style="font:400 12px/16px var(--font-mono);display:flex;gap:var(--space-2)"><span style="color:var(--success)">M</span>src/checker/task-runner.mts</div>
+              <div class="list-row" style="font:400 12px/16px var(--font-mono);display:flex;gap:var(--space-2)"><span style="color:var(--success)">M</span>package.json</div>
+            </div>
+          </div>
+        </div>
+        <section class="p23-pane p23-task">
+          <div class="p24-bar"><span class="goal">검사 성능 로깅</span><span class="sep">·</span><span class="prog">마무리 · PR·병합</span><span class="sp"></span><i data-lucide="chevron-down" class="i12" style="color:var(--text-tertiary);flex:none;margin-left:var(--space-1)"></i></div>
+          <x-chat todo="none">
+            <template class="messages">
+              <div class="msg-user">PR 열었는데 다음에 뭐 해?</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Claude · high</span></div>
+                <div class="md"><p>로컬 검증에서 lint가 실패한 상태예요. 먼저 lint 오류를 고치고 다시 검증한 뒤 병합하는 게 좋습니다.</p></div>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </section>
+        <div class="main no-term"><x-editor></x-editor></div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <div class="notes">
+      <p><b>PR 열림 상태</b>: Git 패널에 PR 링크·[PR 수정]·[코드 리뷰]·로컬 검증 인라인 결과·MergeCheckCard 표시.</p>
+      <p><b>로컬 검증</b>: ADE Host가 직접 실행 — 채팅 없음. 인라인 결과줄: "lint 실패 · 방금".</p>
+      <p><b>MergeCheckCard</b>: 차단 항목 있으면 [병합…] 비활성. 모두 통과해야 활성.</p>
+    </div>
+  </div>
+
+  <div class="frame" data-name="24-10c PR 시트 (계획에서 본문 채우기)" style="width:1440px;height:900px">
+    <div class="app p23-b" style="position:relative">
+      <x-titlebar branch="feat/perf-logging" ahead="3"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="4"></x-activitybar>
+        <div class="sidepanel" style="grid-area:side;display:flex;flex-direction:column;min-height:0;overflow:hidden">
+          <div class="sp-header" style="display:flex;align-items:center;gap:var(--space-3);height:var(--bar-md);padding:0 var(--space-3)">
+            <span style="font:600 12px/16px var(--font-ui);flex:1">소스 제어</span>
+          </div>
+          <div class="sp-scroll" style="flex:1;min-height:0;overflow-y:auto;padding:var(--space-3)">
+            <button class="btn sm secondary" style="width:100%">PR 만들기</button>
+            <div style="font:400 10px/14px var(--font-ui);color:var(--text-tertiary);margin-top:var(--space-2);text-align:center">계획 마무리 단계와 연결됨</div>
+          </div>
+        </div>
+        <section class="p23-pane p23-task">
+          <div class="p24-bar"><span class="goal">검사 성능 로깅</span><span class="sep">·</span><span class="prog">마무리 · PR·병합</span><span class="sp"></span><i data-lucide="chevron-down" class="i12" style="color:var(--text-tertiary);flex:none;margin-left:var(--space-1)"></i></div>
+          <x-chat todo="none">
+            <template class="messages">
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </section>
+        <!-- PR 시트 오버레이 -->
+        <div style="position:absolute;inset:0;background:color-mix(in srgb,var(--bg-window) 60%,transparent);z-index:50;display:flex;align-items:center;justify-content:center;padding:var(--space-6)">
+          <div style="width:580px;max-height:820px;background:var(--bg-window);border-radius:var(--radius-lg);box-shadow:var(--shadow-xl);border:1px solid var(--separator);display:flex;flex-direction:column;overflow:hidden">
+            <!-- 헤더 -->
+            <div style="display:flex;align-items:center;gap:var(--space-3);height:var(--bar-lg);padding:0 var(--space-5);border-bottom:1px solid var(--separator);flex:none">
+              <i data-lucide="git-pull-request" class="i14 c-accent"></i>
+              <span style="font:600 14px/20px var(--font-ui);flex:1">PR 만들기</span>
+              <button class="btn xs plain"><i data-lucide="x" class="i12"></i></button>
+            </div>
+            <div style="flex:1;overflow-y:auto;padding:var(--space-5)">
+              <!-- 브랜치 -->
+              <div style="display:flex;align-items:center;gap:var(--space-2);margin-bottom:var(--space-4);font:400 12px/16px var(--font-mono)">
+                <span style="background:var(--accent-subtle);color:var(--accent);padding:2px 6px;border-radius:var(--radius-sm)">feat/perf-logging</span>
+                <i data-lucide="arrow-right" class="i12 c-secondary"></i>
+                <span style="background:var(--bg-surface-sunken);color:var(--text-primary);padding:2px 6px;border-radius:var(--radius-sm)">main</span>
+              </div>
+              <!-- 제목 -->
+              <div style="margin-bottom:var(--space-4)">
+                <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary);margin-bottom:var(--space-1);letter-spacing:.03em;text-transform:uppercase">제목</div>
+                <div style="border:1px solid var(--separator-strong);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);font:400 13px/18px var(--font-ui);background:var(--bg-window)">[feat] 검사 성능 로깅 추가</div>
+              </div>
+              <!-- 계획에서 PR 본문에 넣을 것 (읽기 전용 미리보기) -->
+              <div style="margin-bottom:var(--space-4);border:1px solid var(--separator);border-radius:var(--radius-md);overflow:hidden">
+                <div style="display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);background:var(--bg-surface-sunken);border-bottom:1px solid var(--separator)">
+                  <i data-lucide="clipboard-list" class="i12 c-accent"></i>
+                  <span style="font:600 12px/16px var(--font-ui)">계획에서 PR 본문에 넣을 것</span>
+                  <span class="pill info" style="font-size:10px;margin-left:auto">읽기 전용</span>
+                </div>
+                <div style="padding:var(--space-3) var(--space-4);display:flex;flex-direction:column;gap:var(--space-2);font:400 12px/18px var(--font-ui)">
+                  <div style="display:grid;grid-template-columns:80px 1fr;gap:var(--space-1)">
+                    <span style="color:var(--text-tertiary);font-weight:500">목표</span>
+                    <span>검사 성능 로깅</span>
+                  </div>
+                  <div style="display:grid;grid-template-columns:80px 1fr;gap:var(--space-1)">
+                    <span style="color:var(--text-tertiary);font-weight:500">단계 요약</span>
+                    <div style="display:flex;flex-direction:column;gap:2px">
+                      <span>1 절차 조사: 절차 문서 3개 정리</span>
+                      <span>2 task별 md: 측정 지점 12곳 정리</span>
+                      <span>3 perf-*.log 구현: JSON 한 줄 형식</span>
+                      <span>4 계측 지점 삽입: checker 4곳 적용</span>
+                      <span>5 테스트: 단위 테스트 통과</span>
+                    </div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:80px 1fr;gap:var(--space-1)">
+                    <span style="color:var(--text-tertiary);font-weight:500">확정 사항</span>
+                    <span>형식=JSON 한 줄 · 파일=perf-*.log · 커밋 금지</span>
+                  </div>
+                  <div style="display:grid;grid-template-columns:80px 1fr;gap:var(--space-1)">
+                    <span style="color:var(--text-tertiary);font-weight:500">검사 결과</span>
+                    <div style="display:flex;flex-direction:column;gap:2px">
+                      <span><code style="font-size:11px">npm run typecheck</code> — 통과 (현재 트리 기준)</span>
+                      <span><code style="font-size:11px">npm test</code> — 통과 (현재 트리 기준)</span>
+                      <span style="color:var(--danger)"><code style="font-size:11px">npm run lint</code> — 실패</span>
+                    </div>
+                  </div>
+                  <div style="font:400 10px/14px var(--font-ui);color:var(--text-tertiary);border-top:1px solid var(--separator);padding-top:var(--space-2)">→ PR 본문 Testing · Risk · How to revert 섹션에 자동 삽입됨</div>
+                </div>
+              </div>
+              <!-- 초안 텍스트 -->
+              <div style="margin-bottom:var(--space-4)">
+                <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary);margin-bottom:var(--space-1);letter-spacing:.03em;text-transform:uppercase">본문 초안</div>
+                <textarea style="width:100%;resize:none;border:1px solid var(--separator);border-radius:var(--radius-sm);padding:var(--space-3);font:400 12px/18px var(--font-ui);background:var(--bg-window);color:var(--text-primary);box-sizing:border-box;height:80px">## 변경 사항
+검사 성능 로깅 기능 추가 (perf-*.log, JSON 한 줄 형식)</textarea>
+              </div>
+              <!-- 담당자 -->
+              <div>
+                <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary);margin-bottom:var(--space-1);letter-spacing:.03em;text-transform:uppercase">담당자</div>
+                <div style="display:flex;align-items:center;gap:var(--space-2);border:1px solid var(--separator);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);background:var(--bg-window)">
+                  <div style="width:20px;height:20px;border-radius:50%;background:var(--accent-subtle);display:flex;align-items:center;justify-content:center;font:600 10px/1 var(--font-ui);color:var(--accent)">J</div>
+                  <span style="font:400 13px/18px var(--font-ui)">jay (나)</span>
+                </div>
+              </div>
+            </div>
+            <!-- 하단 버튼 + 채팅 연결 안내 -->
+            <div style="padding:var(--space-4) var(--space-5);border-top:1px solid var(--separator);flex:none">
+              <div style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary);margin-bottom:var(--space-3)">PR 요청은 새 채팅 → 계획 "마무리 · PR·병합" 단계에 붙음</div>
+              <div style="display:flex;gap:var(--space-2)">
+                <button class="btn md primary" style="flex:1">PR 만들기</button>
+                <button class="btn md plain"><i data-lucide="x" class="i12"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="main no-term"><x-editor></x-editor></div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <div class="notes">
+      <p><b>PR 시트</b>: [PR 만들기] 클릭 시 오버레이. 브랜치·제목·담당자는 편집 가능.</p>
+      <p><b>계획에서 넣을 것</b>: 읽기 전용 미리보기 — 목표·단계 요약·확정 사항·검사 결과. PR 본문 Testing/Risk/Revert 섹션에 자동 삽입됨.</p>
+      <p><b>채팅 연결</b>: PR 만들기 요청은 새 채팅에서 처리 → 계획 "마무리 · PR·병합" 단계에 자동으로 붙음.</p>
+    </div>
+  </div>
+
+</section>
+
+<!-- G6 리뷰 판정·병합 시트 -->
+<section class="group" data-title="24-F 리뷰 판정 · 병합 시트" data-desc="코드 리뷰 판정 UI (중요/보통/사소 + 고치기/나중/기각). 병합 전 검사 시트.">
+
+  <div class="frame" data-name="24-11 리뷰 판정" style="width:1440px;height:900px">
+    <div class="app p23-b no-side">
+      <x-titlebar branch="feat/perf-logging" ahead="3"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="4"></x-activitybar>
+        <x-explorer></x-explorer>
+        <section class="p23-pane p23-task">
+          <div class="p24-sheet" style="max-height:60%">
+            <div class="p24-sh">
+              <i data-lucide="clipboard-list" class="i14 c-accent"></i>
+              <span class="ttl">검사 성능 로깅</span>
+              <span style="flex:1"></span>
+              <button class="btn xs plain" aria-label="접기"><i data-lucide="chevron-up" class="i12"></i></button>
+            </div>
+            <div class="p24-scroll">
+              <!-- 단계 (축약) -->
+              <div class="p24-row"><span class="n">1–5</span><div style="flex:1;min-width:0"><span class="nm" style="color:var(--text-secondary)">단계 1–5 모두 완료</span></div><span class="st done">끝</span></div>
+              <!-- 마무리 구역 -->
+              <div class="p24-fin">
+                <div class="p24-fin-lbl">마무리</div>
+                <div class="p24-fin-row"><span class="lbl">검증</span><span class="val">typecheck 통과 · test 통과 · lint 통과</span><span class="st pass">통과</span></div>
+                <!-- 리뷰 행 (펼침) -->
+                <div style="border-top:1px solid var(--separator);border-bottom:1px solid var(--separator)">
+                  <div class="p24-fin-row" style="cursor:pointer">
+                    <span class="lbl">리뷰</span>
+                    <span style="flex:1;font:400 12px/16px var(--font-ui)">지적 3개 — 중요 1 · 보통 1 · 사소 1</span>
+                    <i data-lucide="chevron-up" class="i12" style="color:var(--text-tertiary)"></i>
+                  </div>
+                  <!-- 판정 목록 -->
+                  <div style="padding:var(--space-2) var(--space-4) var(--space-3);display:flex;flex-direction:column;gap:var(--space-2)">
+                    <div class="p24-fd crit">
+                      <span class="gr">중요</span>
+                      <span class="ti">API 경로 하드코딩</span>
+                      <div class="ac">
+                        <button class="btn xs primary">고치기</button>
+                        <button class="btn xs plain" style="color:var(--text-tertiary)">기각…</button>
+                      </div>
+                      <span class="lo">src/checker/perf-logger.mts:14</span>
+                    </div>
+                    <div class="p24-fd warn">
+                      <span class="gr">보통</span>
+                      <span class="ti">로그 형식 불일치</span>
+                      <div class="ac">
+                        <button class="btn xs primary">고치기</button>
+                        <button class="btn xs plain" style="color:var(--text-tertiary)">나중</button>
+                      </div>
+                      <span class="lo">src/checker/task-runner.mts:32</span>
+                    </div>
+                    <div class="p24-fd minor">
+                      <span class="gr">사소</span>
+                      <span class="ti">변수명 개선 여지</span>
+                      <div class="ac">
+                        <button class="btn xs plain">고치기</button>
+                        <button class="btn xs primary">나중</button>
+                      </div>
+                      <span class="lo">src/checker/perf-logger.mts:8</span>
+                    </div>
+                    <!-- 보내기 + 목적지 선택기 -->
+                    <div style="display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-1);flex-wrap:wrap">
+                      <button class="btn sm primary">고칠 것 2개 보내기</button>
+                      <span style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">→</span>
+                      <!-- 목적지 선택기: 기본값 표시 -->
+                      <button class="btn sm plain" style="font:500 12px/16px var(--font-ui);background:var(--bg-surface-sunken)">새 채팅 · 3 perf-*.log 구현에 붙임 <i data-lucide="chevron-down" class="i12"></i></button>
+                    </div>
+                  </div>
+                </div>
+                <div class="p24-fin-row"><span class="lbl">PR·병합</span><span class="val none">아직</span><button class="btn xs plain" disabled>PR 만들기</button></div>
+              </div>
+              <div class="p24-const"><span class="k">확정 사항</span><span class="v">형식=JSON 한 줄 · 파일=perf-*.log · 커밋 금지</span></div>
+            </div>
+          </div>
+          <x-chat todo="none">
+            <template class="messages">
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Claude · high</span></div>
+                <div class="md"><p>중요 지적 1개(API 경로 하드코딩), 보통 1개(로그 형식 불일치), 사소 1개를 발견했어요.</p></div>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </section>
+        <div class="main no-term"><x-editor></x-editor></div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <div class="notes">
+      <p><b>리뷰 채팅</b>: 별도 채팅에서 실행됨. Claude는 판정 위치를 ADE UI로 가리키지 않음.</p>
+      <p><b>판정 기본값</b>: 중요·보통 → 고치기, 사소 → 나중. 사람이 바꿀 수 있음.</p>
+      <p><b>기각</b>: 중요 지적 기각 시 사유 입력 필수. 보통·사소는 그냥 기각 가능.</p>
+      <p><b>보내기 목적지</b>: 기본값 "새 채팅 · 3 perf-*.log 구현에 붙임" — 기존 채팅 중 단계에 붙일 수도 있음.</p>
+    </div>
+  </div>
+
+  <div class="frame" data-name="24-12 병합 시트" style="width:1440px;height:900px">
+    <div class="app p23-b no-side" style="position:relative">
+      <x-titlebar branch="feat/perf-logging" ahead="3"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="4"></x-activitybar>
+        <x-explorer></x-explorer>
+        <section class="p23-pane p23-task">
+          <div class="p24-bar"><span class="goal">검사 성능 로깅</span><span class="sep">·</span><span class="prog">마무리 · PR·병합</span><span class="sp"></span><i data-lucide="chevron-down" class="i12" style="color:var(--text-tertiary);flex:none"></i></div>
+          <x-chat todo="none">
+            <template class="messages">
+              <div class="msg-user">병합하려고 하는데.</div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </section>
+        <div class="main no-term"><x-editor></x-editor></div>
+      </div>
+      <x-statusbar></x-statusbar>
+      <!-- 병합 시트 오버레이 -->
+      <div style="position:absolute;inset:0;background:color-mix(in srgb,var(--bg-window) 60%,transparent);z-index:50;display:flex;align-items:flex-end;justify-content:flex-end;padding:var(--space-6)">
+        <div style="width:480px;background:var(--bg-window);border-radius:var(--radius-lg);box-shadow:var(--shadow-xl);border:1px solid var(--separator);overflow:hidden">
+          <!-- 헤더 -->
+          <div style="display:flex;align-items:center;gap:var(--space-3);height:var(--bar-lg);padding:0 var(--space-5);border-bottom:1px solid var(--separator)">
+            <i data-lucide="git-merge" class="i14 c-accent"></i>
+            <span style="font:600 14px/20px var(--font-ui);flex:1">병합 전 점검</span>
+            <span style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">feat/perf-logging → main</span>
+          </div>
+          <!-- 차단 항목 -->
+          <div style="padding:var(--space-4) var(--space-5)">
+            <div style="font:600 11px/14px var(--font-ui);color:var(--text-tertiary);letter-spacing:.05em;text-transform:uppercase;margin-bottom:var(--space-3)">차단 항목 (1)</div>
+            <div style="border-left:3px solid var(--danger);padding:var(--space-3) var(--space-4);border-radius:0 var(--radius-sm) var(--radius-sm) 0;background:var(--bg-surface-sunken);display:flex;align-items:center;gap:var(--space-3)">
+              <i data-lucide="circle-x" class="i14" style="color:var(--danger);flex:none"></i>
+              <span style="font:400 13px/18px var(--font-ui);flex:1">고치지 않은 중요 지적 1개</span>
+              <button class="btn xs plain" style="color:var(--accent)">판정으로 이동</button>
+            </div>
+          </div>
+          <!-- 통과 항목 (접힘) -->
+          <div style="padding:0 var(--space-5) var(--space-4)">
+            <div style="display:flex;align-items:center;gap:var(--space-2);cursor:pointer;padding:var(--space-2) 0;border-top:1px solid var(--separator)">
+              <i data-lucide="circle-check" class="i14" style="color:var(--success)"></i>
+              <span style="font:500 12px/16px var(--font-ui);color:var(--text-secondary);flex:1">통과 항목 4개</span>
+              <i data-lucide="chevron-down" class="i12" style="color:var(--text-tertiary)"></i>
+            </div>
+          </div>
+          <!-- 사유 우회 경로 -->
+          <div style="padding:0 var(--space-5) var(--space-3)">
+            <div style="border-top:1px solid var(--separator);padding-top:var(--space-3)">
+              <div style="font:500 11px/14px var(--font-ui);color:var(--text-secondary);margin-bottom:var(--space-2)">차단 항목을 해결하거나 사유를 쓰고 병합</div>
+              <textarea placeholder="차단 항목을 우회하는 사유를 입력하세요…" style="width:100%;resize:none;border:1px solid var(--separator);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);font:400 12px/18px var(--font-ui);background:var(--bg-window);color:var(--text-primary);box-sizing:border-box;height:60px"></textarea>
+            </div>
+          </div>
+          <!-- 병합 버튼 -->
+          <div style="padding:var(--space-3) var(--space-5) var(--space-4);border-top:1px solid var(--separator);display:flex;gap:var(--space-2);align-items:center">
+            <button class="btn md primary" disabled style="flex:1;opacity:.5">병합</button>
+            <button class="btn md plain" style="color:var(--text-secondary)">사유 쓰고 병합</button>
+            <button class="btn md plain"><i data-lucide="x" class="i12"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>차단 항목</b>: 중요 지적 미수정. 해결 전까지 [병합] 비활성.</p>
+      <p><b>통과 항목</b>: 기본 접힘. 클릭하면 펼쳐짐 (typecheck 통과, test 통과, lint 통과, 보통 지적 나중 처리).</p>
+      <p><b>사유 우회</b>: 차단 항목이 있어도 사유를 입력하면 [사유 쓰고 병합] 활성화. 기본 [병합]은 차단 해결 후에만 활성화.</p>
+    </div>
+  </div>
+
+</section>
+
+<!-- G7 계획 닫기·층 1 그리드·저장소 설정 -->
+<section class="group" data-title="24-G 계획 닫기 · 층 1 그리드 · 저장소 설정" data-desc="계획 닫기 두 경로. 작업 공간 그리드에서 계획 정보. 검사 명령 설정.">
+
+  <div class="frame" data-name="24-13 계획 닫기 (두 경로)" style="width:860px;height:400px">
+    <div class="cmp surface" style="flex-direction:row;gap:var(--space-6);padding:var(--space-6);align-items:flex-start">
+      <!-- 경로 A: 메인 체크아웃 (수동만) -->
+      <div style="flex:1;display:flex;flex-direction:column;gap:var(--space-3)">
+        <div class="t-section">메인 체크아웃</div>
+        <div style="border-radius:var(--radius-md);border:1px solid var(--separator);overflow:hidden">
+          <div style="padding:var(--space-3) var(--space-4);background:var(--bg-surface-sunken);display:flex;align-items:center;gap:var(--space-2)">
+            <i data-lucide="git-branch" class="i12 c-secondary"></i>
+            <span style="font:600 11.5px/16px var(--font-mono)">main (checkout)</span>
+          </div>
+          <div style="padding:var(--space-3) var(--space-4)">
+            <div class="p24-fin-row" style="padding:0;margin-bottom:var(--space-3)">
+              <span class="lbl">계획</span>
+              <span class="val">검사 성능 로깅</span>
+              <span class="st done">끝</span>
+            </div>
+            <button class="btn sm plain" style="color:var(--text-tertiary)">계획 닫기</button>
+          </div>
+        </div>
+        <p class="t-caption c-secondary">커밋·푸시로는 계획이 닫히지 않음. 사람이 [계획 닫기]를 직접 눌러야 함.</p>
+      </div>
+      <!-- 경로 B: 워크트리 (병합 시 자동) -->
+      <div style="flex:1;display:flex;flex-direction:column;gap:var(--space-3)">
+        <div class="t-section">워크트리</div>
+        <div style="border-radius:var(--radius-md);border:1px solid var(--separator);overflow:hidden">
+          <div style="padding:var(--space-3) var(--space-4);background:var(--bg-surface-sunken);display:flex;align-items:center;gap:var(--space-2)">
+            <i data-lucide="folder-git-2" class="i12 c-secondary"></i>
+            <span style="font:600 11.5px/16px var(--font-mono)">feat/perf-logging (worktree)</span>
+          </div>
+          <div style="padding:var(--space-3) var(--space-4)">
+            <div class="notice info" style="border-radius:var(--radius-sm);margin-bottom:var(--space-3);font-size:12px">
+              <i data-lucide="info" class="i12"></i>
+              <span>PR 병합 완료 → 계획이 자동으로 닫혔습니다</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:var(--space-2)">
+              <span style="font:400 12px/16px var(--font-ui);color:var(--text-secondary);flex:1">새 계획을 만들까요?</span>
+              <button class="btn sm primary">새 계획</button>
+              <button class="btn sm plain">나중에</button>
+            </div>
+          </div>
+        </div>
+        <p class="t-caption c-secondary">워크트리 삭제 전 계획 자동 닫기. 같은 폴더+브랜치에 계획이 없는 상태로 전환.</p>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>계획은 폴더#브랜치에 묶임</b>: 커밋이나 체크아웃이 계획을 닫지 않음. 명시적 닫기 또는 워크트리 병합만.</p>
+    </div>
+  </div>
+
+  <div class="frame" data-name="24-14 층 1 그리드 (계획 타일)" style="width:1440px;height:900px">
+    <div class="app p23-b no-side">
+      <x-titlebar branch="feat/perf-logging" ahead="1"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn" style="background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)" title="모든 작업 공간 개요 ⌃⌘W"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><div class="p23-ri" style="--ws:var(--ansi-blue)">AR</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="git" git="4"></x-activitybar>
+        <x-explorer></x-explorer>
+        <!-- 그리드 메인 영역 (chat + review 모두 차지) -->
+        <div style="grid-area:chat/chat/review/review;background:var(--bg-surface-sunken);display:flex;flex-direction:column;min-height:0;overflow:hidden">
+          <div style="height:var(--bar-md);flex:none;display:flex;align-items:center;gap:var(--space-3);padding:0 var(--space-4);border-bottom:1px solid var(--separator);background:var(--bg-surface)">
+            <i data-lucide="layout-grid" class="i14 c-accent"></i>
+            <span style="font:600 13px/18px var(--font-ui)">모든 작업 공간</span>
+            <span style="flex:1"></span>
+            <button class="btn xs plain"><i data-lucide="plus" class="i12"></i>새 작업 공간</button>
+          </div>
+          <div class="p24-grid">
+            <!-- 타일 1: 계획 있음, 진행 중, 제안 있음 -->
+            <div class="p24-tile active">
+              <div class="p24-th">
+                <span class="wi" style="--ws:var(--p23-ws-1)">PL</span>
+                <span class="br">feat/perf-logging</span>
+                <span class="pill info" style="font-size:10px">Claude 작업 중</span>
+              </div>
+              <div class="p24-tb">
+                <span class="gl">검사 성능 로깅</span>
+                <span class="sp"><span class="n">3/5</span> perf-*.log 구현</span>
+                <div style="display:flex;gap:var(--space-2)"><span class="p24-badge"><i data-lucide="sparkles" class="i10"></i>제안 1</span></div>
+              </div>
+            </div>
+            <!-- 타일 2: 계획 있음, 대기 중 -->
+            <div class="p24-tile">
+              <div class="p24-th">
+                <span class="wi" style="--ws:var(--p23-ws-2)">LF</span>
+                <span class="br">feat/login-form</span>
+              </div>
+              <div class="p24-tb">
+                <span class="gl">로그인 폼 구현</span>
+                <span class="sp"><span class="n">2/4</span> 인증 로직 추가</span>
+                <div style="display:flex;gap:var(--space-2)"><span class="st wait" style="font-size:10px">대기</span></div>
+              </div>
+            </div>
+            <!-- 타일 3: 계획 없음 -->
+            <div class="p24-tile">
+              <div class="p24-th">
+                <span class="wi" style="--ws:var(--ansi-blue)">AR</span>
+                <span class="br">fix/auth-redirect</span>
+              </div>
+              <div class="p24-tb">
+                <span class="gl" style="color:var(--text-tertiary)">계획 없음</span>
+                <button class="btn xs plain" style="align-self:flex-start">계획 만들기</button>
+              </div>
+            </div>
+            <!-- 타일 4: 마무리 (PR 병합 대기) -->
+            <div class="p24-tile">
+              <div class="p24-th">
+                <span class="wi" style="--ws:var(--ansi-green)">UC</span>
+                <span class="br">feat/user-cache</span>
+              </div>
+              <div class="p24-tb">
+                <span class="gl">사용자 캐시 개선</span>
+                <span class="sp"><span class="n">5/5</span> 테스트</span>
+                <div style="display:flex;gap:var(--space-2);align-items:center"><span class="st done" style="font-size:10px">끝</span><button class="btn xs primary">병합…</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <div class="notes">
+      <p><b>층 1 그리드</b>: 레일의 [그리드] 버튼 클릭 → 모든 작업 공간 타일 보기.</p>
+      <p><b>타일 헤더</b>: 작업 공간 색 · 브랜치 이름 · 상태 뱃지. 타일 본문: 계획 목표 · 현재 단계 · 제안 배지.</p>
+      <p><b>계획 없는 타일</b>: 목표 "계획 없음" + [계획 만들기] 버튼.</p>
+    </div>
+  </div>
+
+  <div class="frame" data-name="24-15 저장소 설정 — 검사 명령" style="width:1440px;height:900px">
+    <div class="app p23-b no-side">
+      <x-titlebar branch="feat/perf-logging" ahead="1"></x-titlebar>
+      <div class="app-body">
+        <nav class="p23-rail"><div class="p23-ri-btn"><i data-lucide="layout-grid" class="i14"></i></div><span class="p23-rail-sep"></span><div class="p23-ri active" style="--ws:var(--p23-ws-1)">PL</div><div class="p23-ri" style="--ws:var(--p23-ws-2)">LF</div><span class="spacer"></span><div class="p23-ri-btn"><i data-lucide="plus" class="i14"></i></div></nav>
+        <x-activitybar active="settings"></x-activitybar>
+        <x-explorer></x-explorer>
+        <!-- 설정 패널 (chat + review 영역) -->
+        <div style="grid-area:chat/chat/review/review;background:var(--bg-surface);display:flex;flex-direction:column;min-height:0;overflow-y:auto;padding:var(--space-8) var(--space-10)">
+          <h2 style="font:700 20px/28px var(--font-ui);margin:0 0 var(--space-6)">저장소 설정</h2>
+          <!-- 계획 섹션 -->
+          <div style="margin-bottom:var(--space-8)">
+            <div style="font:600 16px/22px var(--font-ui);margin-bottom:var(--space-4)">계획</div>
+            <!-- 검사 명령 서브섹션 -->
+            <div style="border:1px solid var(--separator);border-radius:var(--radius-lg);overflow:hidden">
+              <div style="padding:var(--space-5) var(--space-6);border-bottom:1px solid var(--separator);background:var(--bg-surface-sunken)">
+                <div style="font:600 14px/20px var(--font-ui);margin-bottom:4px">검사 명령</div>
+                <div style="font:400 13px/18px var(--font-ui);color:var(--text-secondary)">계획 완료 단계(검증)에서 ADE Host가 실행할 명령. <code>package.json</code> scripts에서 감지된 후보를 선택하거나 직접 입력하세요.</div>
+              </div>
+              <div style="padding:var(--space-4) var(--space-6)">
+                <div style="font:600 11px/14px var(--font-ui);color:var(--text-tertiary);letter-spacing:.05em;text-transform:uppercase;margin-bottom:var(--space-3)">package.json에서 감지된 명령</div>
+                <!-- 후보 목록 (체크박스) -->
+                <div style="display:flex;flex-direction:column;gap:var(--space-2);margin-bottom:var(--space-4)">
+                  <label style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);cursor:pointer">
+                    <input type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent)">
+                    <span style="font:400 13px/18px var(--font-mono);flex:1">npm run typecheck</span>
+                    <span style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary)">scripts.typecheck</span>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);cursor:pointer">
+                    <input type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent)">
+                    <span style="font:400 13px/18px var(--font-mono);flex:1">npm test</span>
+                    <span style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary)">scripts.test</span>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);cursor:pointer">
+                    <input type="checkbox" style="width:16px;height:16px;accent-color:var(--accent)">
+                    <span style="font:400 13px/18px var(--font-mono);flex:1">npm run lint</span>
+                    <span style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary)">scripts.lint</span>
+                  </label>
+                </div>
+                <!-- 직접 추가 -->
+                <div style="display:flex;gap:var(--space-2);align-items:center">
+                  <div style="flex:1;border:1px solid var(--separator);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);background:var(--bg-window);font:400 13px/18px var(--font-mono);color:var(--text-tertiary)">명령 직접 입력</div>
+                  <button class="btn sm plain"><i data-lucide="plus" class="i12"></i>추가</button>
+                </div>
+                <p class="t-caption c-secondary" style="margin-top:var(--space-2)">체크한 명령은 순서대로 실행됩니다. 하나라도 실패하면 검증 실패.</p>
+              </div>
+            </div>
+          </div>
+          <!-- 리뷰 섹션 -->
+          <div>
+            <div style="font:600 16px/22px var(--font-ui);margin-bottom:var(--space-4)">리뷰</div>
+            <div style="border:1px solid var(--separator);border-radius:var(--radius-lg);overflow:hidden">
+              <div style="padding:var(--space-5) var(--space-6);display:flex;align-items:center;gap:var(--space-4)">
+                <div style="flex:1">
+                  <div style="font:600 14px/20px var(--font-ui);margin-bottom:4px">AI 코드 리뷰</div>
+                  <div style="font:400 13px/18px var(--font-ui);color:var(--text-secondary)">계획 완료 단계(리뷰)에서 Claude가 자동으로 코드 리뷰를 수행합니다.</div>
+                </div>
+                <label style="display:flex;align-items:center;gap:var(--space-2);cursor:pointer">
+                  <input type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent)">
+                  <span style="font:500 13px/18px var(--font-ui)">사용</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <div class="notes">
+      <p><b>검사 명령</b>: package.json scripts에서 typecheck·test·lint를 자동 감지하여 후보로 표시. 체크박스로 선택.</p>
+      <p><b>직접 입력</b>: 커스텀 명령(예: <code>cargo test</code>)도 추가 가능.</p>
+      <p><b>실행 순서</b>: 체크된 순서대로 실행. 하나 실패 시 검증 전체 실패.</p>
+    </div>
+  </div>
+
+</section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

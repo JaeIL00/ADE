@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>11 사용량 · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    /* ---------- 상태 바 카탈로그 ---------- */
+    .p11-cat { gap: var(--space-5); padding: var(--space-6) var(--space-7); }
+    .p11-cat-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: center; gap: var(--space-6); }
+    .p11-cap { display: flex; flex-direction: column; gap: 2px; }
+    .p11-cap b { font: 600 12px/16px var(--font-ui); }
+    .p11-cap span { font: 400 11px/14px var(--font-ui); color: var(--text-secondary); }
+    .p11-sb { height: var(--statusbar-h); display: flex; border-radius: var(--radius-sm); overflow: hidden; box-shadow: inset 0 0 0 1px var(--separator); flex: none; }
+    .p11-sb > .statusbar { flex: 1; min-width: 0; }
+
+    /* 상태 바 항목 눌림(팝오버 열림) 표현 */
+    .p11-open-five .statusbar > .sb-item:nth-child(1),
+    .p11-open-ctx .statusbar > .sb-item:nth-child(5),
+    .p11-open-ctx .statusbar > .sb-item:nth-child(9) { background: var(--bg-pressed); color: var(--text-primary); }
+    .p11-hover-five .statusbar > .sb-item:nth-child(1) { background: var(--bg-hover); color: var(--text-primary); }
+
+    /* 근접 프레임: 상태 바 + 떠 있는 요소를 올리는 무대 */
+    .p11-hstack { flex-direction: row; align-items: stretch; }
+    .p11-stage { position: relative; flex: 1; min-width: 0; border-radius: var(--radius-md); overflow: hidden; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--separator); display: flex; flex-direction: column; justify-content: flex-end; }
+    .p11-stage > .p11-sb { border-radius: 0; box-shadow: none; }
+    .p11-stage .statusbar > .sb-item:nth-last-child(-n+3) { display: none; }
+    .p11-stage-label { position: absolute; top: var(--space-5); left: var(--space-6); display: flex; align-items: center; gap: var(--space-3); }
+
+    /* v0.2 TS 항목 행: 네 상태를 짧은 상태 바 조각으로 */
+    .p11-ts-strip { display: flex; align-items: center; gap: var(--space-7); min-width: 0; }
+    .p11-ts-cell { display: flex; align-items: center; gap: var(--space-4); }
+    .p11-ts-cell .p11-sb { width: 168px; }
+
+    /* ---------- 팝오버 내용 ---------- */
+    .p11-pop { width: 320px; display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5) var(--space-6); }
+    .p11-pop.wide { width: 360px; }
+    .p11-pop-head { display: flex; align-items: center; gap: var(--space-3); }
+    .p11-pop-head .t-headline { flex: 1; }
+    .p11-lim { display: flex; flex-direction: column; gap: var(--space-2); }
+    .p11-lim-top { display: flex; align-items: baseline; gap: var(--space-3); font: 500 12px/16px var(--font-ui); }
+    .p11-lim-top .v { margin-left: auto; font: 600 15px/20px var(--font-ui); font-variant-numeric: tabular-nums; }
+    .p11-lim-sub { font: 400 11.5px/16px var(--font-ui); color: var(--text-secondary); font-variant-numeric: tabular-nums; display: flex; gap: var(--space-3); }
+    .p11-track { position: relative; padding: 2px 0; }
+    .p11-track .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text-tertiary); }
+    .p11-src { display: flex; gap: var(--space-3); align-items: flex-start; font: 400 11.5px/16px var(--font-ui); color: var(--text-secondary); border-top: 1px solid var(--separator); padding-top: var(--space-4); }
+    .p11-src svg.lucide { margin-top: 2px; }
+    .p11-src .mono { font-size: 11px; }
+    .p11-kv { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-6); margin: 0; font: 400 12px/16px var(--font-ui); font-variant-numeric: tabular-nums; }
+    .p11-kv dt { color: var(--text-secondary); }
+    .p11-kv dd { margin: 0; text-align: right; }
+    .p11-divider { height: 1px; background: var(--separator); }
+    .p11-tip { flex-direction: column; align-items: stretch; gap: var(--space-1); white-space: normal; padding: var(--space-3) var(--space-4); min-width: 160px; font-variant-numeric: tabular-nums; }
+    .p11-tip-row { display: flex; align-items: center; gap: var(--space-3); color: var(--text-secondary); }
+    .p11-tip-sum { color: var(--text-primary); font-weight: 600; border-top: 1px solid var(--separator); padding-top: var(--space-2); margin-top: var(--space-1); }
+
+    /* ---------- 표 ---------- */
+    .p11-table { width: 100%; border-collapse: collapse; font: 400 12px/16px var(--font-ui); font-variant-numeric: tabular-nums; }
+    .p11-table th { font: 600 11px/14px var(--font-ui); color: var(--text-secondary); text-align: left; padding: 0 0 var(--space-3); border-bottom: 1px solid var(--separator); }
+    .p11-table td { padding: var(--space-3) 0; border-bottom: 1px solid var(--separator); }
+    .p11-table tbody tr:last-child td { border-bottom: 0; }
+    .p11-table tfoot td { font-weight: 600; border-top: 1px solid var(--separator-strong); border-bottom: 0; }
+    .p11-table .r { text-align: right; padding-left: var(--space-5); }
+    .p11-proj { gap: var(--space-3); }
+
+    /* ---------- 시리즈 색 ---------- */
+    .p11-sw { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex: none; vertical-align: 0; }
+    .p11-sw.opus, .p11-seg.opus, .p11-ratio .opus { background: var(--accent); }
+    .p11-sw.sonnet, .p11-seg.sonnet, .p11-ratio .sonnet { background: var(--info); }
+    .p11-sw.haiku, .p11-seg.haiku, .p11-ratio .haiku { background: var(--text-tertiary); }
+    .p11-legend { display: inline-flex; align-items: center; gap: var(--space-3); font: 400 11.5px/16px var(--font-ui); color: var(--text-secondary); margin-left: var(--space-4); }
+
+    /* ---------- 대시보드 ---------- */
+    .p11-dash { flex: 1; min-height: 0; overflow: hidden; padding: var(--stack-xl) var(--inset-page); display: flex; flex-direction: column; gap: var(--stack-lg); background: var(--bg-surface); }
+    .p11-dash-head { display: flex; align-items: center; gap: var(--space-6); }
+    .p11-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--stack-md); }
+    .p11-stat { gap: var(--space-2); }
+    .p11-stat .k { font: 500 11.5px/16px var(--font-ui); color: var(--text-secondary); }
+    .p11-stat .v { font: 600 22px/28px var(--font-display); font-variant-numeric: tabular-nums; }
+    .p11-stat .d { font: 400 11px/14px var(--font-ui); color: var(--text-secondary); display: flex; align-items: center; gap: var(--space-2); }
+    .p11-row2 { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--stack-md); }
+    .p11-foot { display: flex; gap: var(--space-3); align-items: flex-start; font: 400 11px/16px var(--font-ui); color: var(--text-secondary); }
+    .p11-foot svg.lucide { margin-top: 2px; }
+    .p11-foot .mono { font-size: 10.5px; }
+
+    /* 일별 누적 막대 차트 (y축 최대 1.2M) */
+    .p11-chart { display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto 200px auto; column-gap: var(--space-4); row-gap: var(--space-3); }
+    .p11-ytitle { font: 500 10.5px/12px var(--font-ui); color: var(--text-secondary); text-align: right; }
+    .p11-yaxis { position: relative; }
+    .p11-ylab { position: absolute; right: 0; bottom: calc(var(--v) / 1.2 * 100%); transform: translateY(50%); font: 400 10.5px/12px var(--font-ui); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .p11-plot { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; border-bottom: 1px solid var(--separator-strong); }
+    .p11-grid { position: absolute; left: 0; right: 0; height: 1px; background: var(--separator); bottom: calc(var(--v) / 1.2 * 100%); }
+    .p11-col { position: relative; z-index: 1; justify-self: center; width: 40px; height: 100%; display: flex; flex-direction: column-reverse; }
+    .p11-col.is-hover::before { content: ""; position: absolute; inset: 0 -12px; background: var(--bg-hover); border-radius: var(--radius-sm); z-index: -1; }
+    .p11-col.today .p11-seg { opacity: 0.6; }
+    .p11-seg { display: block; height: calc(var(--v) / 1.2 * 100%); flex: none; }
+    .p11-seg + .p11-seg { box-shadow: 0 -1px 0 var(--bg-surface); }
+    .p11-col > .p11-seg:last-child { border-radius: 3px 3px 0 0; }
+    .p11-xaxis { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font: 400 11px/14px var(--font-ui); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .p11-xaxis b { color: var(--text-primary); font-weight: 600; }
+
+    /* 모델 비율 가로 막대 */
+    .p11-ratio { display: flex; gap: 2px; height: 10px; border-radius: var(--radius-full); overflow: hidden; }
+    .p11-ratio > span { display: block; height: 100%; }
+
+    /* 빈 상태 · 집계 중 */
+    .p11-mini { flex: 1; min-width: 0; border-radius: var(--radius-md); overflow: hidden; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--separator); display: flex; flex-direction: column; }
+    .p11-mini .p11-dash { gap: var(--space-5); }
+    .p11-skel-card { height: 76px; border-radius: var(--radius-lg); }
+    .p11-mini .p11-dash { padding: var(--stack-xl) var(--inset-page); }
+    .p11-skel-chart { flex: 1; min-height: 120px; border-radius: var(--radius-lg); }
+    .p11-progress { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-lg); background: var(--bg-surface-sunken); }
+
+    /* ---------- 채팅 안 안내 · 비활성 입력창 ---------- */
+    .p11-notice-body { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; min-width: 0; }
+    .p11-notice-body b { font-weight: 600; }
+    .p11-cbanner { border-radius: var(--radius-composer) var(--radius-composer) 0 0; align-items: flex-start; padding-top: var(--space-4); padding-bottom: var(--space-4); }
+    .p11-cbanner > svg { margin-top: 1px; }
+    .p11-field-off { opacity: 0.55; }
+    .p11-tall-composer .messages { padding-bottom: calc(var(--space-10) * 4); }
+
+    /* macOS 알림 (창 비활성) */
+    .p11-desk { flex: 1; border-radius: var(--radius-md); background: var(--bg-window); box-shadow: inset 0 0 0 1px var(--separator); position: relative; overflow: hidden; }
+    .p11-macnotif { position: absolute; top: var(--space-6); right: var(--space-6); width: 344px; border-radius: var(--radius-xl); padding: var(--space-5); display: flex; gap: var(--space-5); align-items: flex-start; }
+    .p11-appicon { width: 36px; height: 36px; border-radius: var(--radius-md); background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; flex: none; }
+    .p11-appicon .claude-mark { color: var(--on-accent); width: 20px; height: 20px; }
+    .p11-mn-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font: 400 12px/16px var(--font-ui); }
+    .p11-mn-top { display: flex; align-items: baseline; gap: var(--space-3); }
+    .p11-mn-top b { font-weight: 600; flex: 1; }
+    .p11-mn-top span { font-size: 11px; color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+<main class="board">
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="11-A 상태 바 · 한도 표시" data-desc="US-01~US-04. 상태 바는 한도 정보의 <b>유일한 상시 표시 위치</b>입니다. 임계값 0~79% 중립 / 80~94% <code>--warning</code> / 95% 이상 <code>--danger</code> + 아이콘. 값을 받지 못하면 추정하지 않고 '여유 있음'으로 표시합니다 (P5, 리스크 R2).">
+
+    <div class="frame" data-name="11-01 상태 바 상태 카탈로그" data-prd="US-01, US-02, US-04, ST-01, R2, TS-03, CH-14" style="width:1440px;height:420px;">
+      <div class="cmp p11-cat">
+        <div class="p11-cat-row">
+          <div class="p11-cap"><b>① 정상 · 42%</b><span>막대 --text-secondary · 초기화 시각 병기</span></div>
+          <div class="p11-sb"><x-statusbar five="42" week="23"></x-statusbar></div>
+        </div>
+        <div class="p11-cat-row">
+          <div class="p11-cap"><b>② 경고 · 82%</b><span>80% 이상 · 글자·막대 --warning + 아이콘</span></div>
+          <div class="p11-sb"><x-statusbar five="82" week="41"></x-statusbar></div>
+        </div>
+        <div class="p11-cat-row">
+          <div class="p11-cap"><b>③ 위험 · 96%</b><span>95% 이상 · --danger + 아이콘</span></div>
+          <div class="p11-sb"><x-statusbar five="96" week="58"></x-statusbar></div>
+        </div>
+        <div class="p11-cat-row">
+          <div class="p11-cap"><b>④ 값 없음 (unknown)</b><span>utilization 생략 수신 · 추정 금지 (R2)</span></div>
+          <div class="p11-sb"><x-statusbar state="unknown"></x-statusbar></div>
+        </div>
+        <div class="p11-cat-row">
+          <div class="p11-cap"><b>⑤ 한도 도달 (limit)</b><span>상태 바 전체 --danger-subtle</span></div>
+          <div class="p11-sb"><x-statusbar state="limit" week="61"></x-statusbar></div>
+        </div>
+        <div class="p11-cat-row">
+          <div class="p11-cap"><b>⑥ overage 사용 중</b><span>한도 초과 후 추가 요금으로 계속 · --warning</span></div>
+          <div class="p11-sb">
+            <footer class="statusbar" data-component="StatusBar" data-spec="상태 바 / overage 사용 중" data-note="rate_limit_info.status 가 overage 허용 상태일 때. 한도 초기화 시각이 지나면 정상으로 돌아감">
+              <span class="sb-item warning" data-spec="5시간 한도 / overage" data-note="아이콘 circle-dollar-sign · 추가 요금이 발생 중임을 글자로도 표기 (색 의존 금지)"><i data-lucide="circle-dollar-sign"></i>5h 한도 초과 · overage 사용 중 · 14:30 초기화</span>
+              <span class="sb-sep"></span>
+              <span class="sb-item">주간 <span class="meter" style="--p:0.64;"><i></i></span>64%</span>
+              <span class="sb-sep"></span>
+              <span class="sb-item">ctx 18%</span>
+              <span class="sb-sep"></span>
+              <span class="sb-item"><i data-lucide="braces"></i>TS 5.6</span>
+              <span class="sb-item"><i data-lucide="server"></i>작업 1</span>
+              <span class="sb-item">$0.42</span>
+              <span class="sb-spacer"></span>
+              <span class="sb-item"><i data-lucide="git-branch"></i>feat/login-form</span>
+              <span class="sb-item">UTF-8 · LF · TypeScript React</span>
+              <span class="sb-item"><span class="dot success"></span>Claude Code 2.1.278</span>
+            </footer>
+          </div>
+        </div>
+        <div class="p11-cat-row">
+          <div class="p11-cap"><b>⑦ CLI 버전 경고</b><span>지원 범위 밖 버전 · 점 --warning</span></div>
+          <div class="p11-sb">
+            <footer class="statusbar" data-component="StatusBar" data-spec="상태 바 / CLI 버전 경고">
+              <span class="sb-item">5h <span class="meter" style="--p:0.42;"><i></i></span>42% · 14:30 초기화</span>
+              <span class="sb-sep"></span>
+              <span class="sb-item">주간 <span class="meter" style="--p:0.23;"><i></i></span>23%</span>
+              <span class="sb-sep"></span>
+              <span class="sb-item">ctx 18%</span>
+              <span class="sb-sep"></span>
+              <span class="sb-item"><i data-lucide="braces"></i>TS 5.6</span>
+              <span class="sb-item"><i data-lucide="server"></i>작업 1</span>
+              <span class="sb-item">$0.42</span>
+              <span class="sb-spacer"></span>
+              <span class="sb-item"><i data-lucide="git-branch"></i>feat/login-form</span>
+              <span class="sb-item">UTF-8 · LF · TypeScript React</span>
+              <span class="sb-item warning" data-spec="CLI 상태 / 버전 경고" data-note="앱 시작 시 claude --version 확인 (R3). 클릭 → 설정 > Claude Code"><span class="dot warning"></span>Claude Code 2.0.94 · 업데이트 필요</span>
+            </footer>
+          </div>
+        </div>
+        <div class="p11-cat-row">
+          <div class="p11-cap"><b>⑧ CLI 없음</b><span>실행 파일 탐지 실패 · 점 --danger</span></div>
+          <div class="p11-sb">
+            <footer class="statusbar" data-component="StatusBar" data-spec="상태 바 / CLI 없음">
+              <span class="sb-item c-tertiary" data-note="세션을 시작할 수 없으므로 한도 값 대신 대시(—)">5h —</span>
+              <span class="sb-sep"></span>
+              <span class="sb-item c-tertiary">주간 —</span>
+              <span class="sb-sep"></span>
+              <span class="sb-item c-tertiary">ctx —</span>
+              <span class="sb-sep"></span>
+              <span class="sb-item" data-note="tsserver는 claude와 무관하게 동작"><i data-lucide="braces"></i>TS 5.6</span>
+              <span class="sb-item c-tertiary"><i data-lucide="server"></i>작업 0</span>
+              <span class="sb-spacer"></span>
+              <span class="sb-item"><i data-lucide="git-branch"></i>feat/login-form</span>
+              <span class="sb-item">UTF-8 · LF · TypeScript React</span>
+              <span class="sb-item danger" data-spec="CLI 상태 / 없음" data-note="클릭 → 설정 > Claude Code (12-03)"><span class="dot danger"></span>Claude Code 찾을 수 없음</span>
+            </footer>
+          </div>
+        </div>
+        <div class="p11-cat-row" data-spec="v0.2 TS 항목">
+          <div class="p11-cap"><b>v0.2 TS 항목 (15-typescript 참고)</b><span>braces + 버전 · 상태별 아이콘·색 (TS-03)</span></div>
+          <div class="p11-ts-strip">
+            <div class="p11-ts-cell"><div class="p11-sb"><footer class="statusbar" data-component="StatusBar"><span class="sb-item" data-spec="TS / 정상" data-note="오류 0이면 수를 생략"><i data-lucide="braces"></i>TS 5.6</span></footer></div><span class="t-caption c-tertiary">정상</span></div>
+            <div class="p11-ts-cell"><div class="p11-sb"><footer class="statusbar" data-component="StatusBar"><span class="sb-item" data-spec="TS / 오류 3" data-note="octagon-alert + 오류 수 --danger · 클릭 → 메뉴(문제 패널 열기 / TS 서버 재시작 / 로그 보기)"><i data-lucide="braces"></i>TS 5.6 <span class="c-danger row-flex" style="gap:var(--space-1);"><i data-lucide="octagon-alert"></i>3</span></span></footer></div><span class="t-caption c-tertiary">오류 3</span></div>
+            <div class="p11-ts-cell"><div class="p11-sb"><footer class="statusbar" data-component="StatusBar"><span class="sb-item" data-spec="TS / 재시작 중" data-note="refresh-cw 회전 · 자동 재시작이면 툴팁에 이유 (TS-05)"><i data-lucide="refresh-cw" class="spin"></i>TS 재시작 중</span></footer></div><span class="t-caption c-tertiary">재시작 중</span></div>
+            <div class="p11-ts-cell"><div class="p11-sb"><footer class="statusbar" data-component="StatusBar"><span class="sb-item warning" data-spec="TS / 오래됨" data-note="낡은 진단 감지 (TS-06) · --warning + triangle-alert"><i data-lucide="braces"></i>TS 5.6 <span class="c-warning row-flex" style="gap:var(--space-1);"><i data-lucide="triangle-alert"></i>오래됨</span></span></footer></div><span class="t-caption c-tertiary">오래됨</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 상태 바 왼쪽 한도 영역과 오른쪽 CLI 상태 점의 모든 상태. 값은 <code>rate_limit_event</code>를 받을 때마다 갱신합니다.</p>
+        <ul>
+          <li><b>임계값</b>: 설정 &gt; 사용량의 경고 기준(기본 80% / 95%)을 따릅니다. 막대 48×4px, 글자 11px tabular-nums.</li>
+          <li><b>색만으로 구분 금지</b>(12장): ②③은 <code>triangle-alert</code> 아이콘, ⑤는 <code>octagon-alert</code> + "한도 도달" 문구, ⑥은 "overage 사용 중" 문구를 함께 씁니다.</li>
+          <li>④ 값 없음: 막대 대신 흐린 점 + "여유 있음". 마지막 수신값은 툴팁에만 (11-03).</li>
+          <li>⑥ overage: <code>rate_limit_info</code>가 초과 사용 허용 상태를 알려줄 때만 표시합니다. 앱은 overage를 켜거나 끄지 않습니다.</li>
+          <li>⑦⑧ CLI 점: 정상 <code>--success</code> / 버전 불일치 <code>--warning</code> / 미설치·미로그인 <code>--danger</code>. 클릭하면 설정 창의 Claude Code 항목을 엽니다.</li>
+          <li><b>v0.2 순서</b>: 5h · 주간 · ctx │ <b>TS</b> · <b>작업</b> · 비용 … 브랜치 · 인코딩 · CLI. TS·작업 항목은 사용량 항목과 구분선으로 나뉘며, TS 항목 네 상태(정상 / 오류 3 / 재시작 중 / 오래됨)의 상세 동작은 15-typescript에서 다룹니다.</li>
+          <li><b>전이</b>: ①→②(80% 첫 도달 시 토스트 11-05) → ③(95% 첫 도달 시 모델 전환 제안 11-06) → ⑤(11-07) → 초기화 시각이 지나면 ①.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="11-02 5h 항목 클릭 · 한도 팝오버" data-prd="US-01, US-02" style="width:1440px;height:900px;">
+      <div class="app p11-open-five">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar five="42" week="23"></x-statusbar>
+        <div class="popover glass-l3 p11-pop" style="left:12px;bottom:calc(var(--statusbar-h) + 8px);" data-component="UsageLimitPopover" data-note="L3 · 너비 320px · 트리거 위 8px · 화살표 없음 · 바깥 클릭/Esc 닫기 · 열려 있는 동안 트리거는 --bg-pressed">
+          <div class="p11-pop-head">
+            <i data-lucide="gauge" class="i14 c-secondary"></i>
+            <span class="t-headline">구독 사용 한도</span>
+            <span class="pill">Max</span>
+          </div>
+          <div class="p11-lim" data-spec="5시간 한도">
+            <div class="p11-lim-top"><span>5시간</span><span class="v">42%</span></div>
+            <div class="p11-track" data-note="눈금 = 경고 기준 80% / 95% (설정값 반영)">
+              <div class="meter lg" style="--p:0.42;"><i></i></div>
+              <span class="tick" style="left:80%;"></span><span class="tick" style="left:95%;"></span>
+            </div>
+            <div class="p11-lim-sub"><span>14:30 초기화</span><span class="c-tertiary">·</span><span>1시간 28분 남음</span></div>
+          </div>
+          <div class="p11-lim" data-spec="주간 한도">
+            <div class="p11-lim-top"><span>주간</span><span class="v">23%</span></div>
+            <div class="p11-track">
+              <div class="meter lg" style="--p:0.23;"><i></i></div>
+              <span class="tick" style="left:80%;"></span><span class="tick" style="left:95%;"></span>
+            </div>
+            <div class="p11-lim-sub"><span>9월 28일 (월) 09:00 초기화</span></div>
+          </div>
+          <div class="p11-src" data-spec="데이터 출처" data-note="값의 출처와 수신 시각을 항상 표시 (P5)">
+            <i data-lucide="radio" class="i12"></i>
+            <div class="grow">
+              <div>출처 <span class="mono">rate_limit_event</span> · 13:02 수신</div>
+              <div class="row-flex" style="gap:var(--space-3);"><span>경고 기준 80% · 95%</span><span class="c-link" data-spec="경고 기준 링크" data-note="설정 창 > 사용량(12-06) 열기">변경…</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:30px;top:866px;">1</span>
+      <span class="pin" style="left:342px;top:676px;">2</span>
+      <span class="pin" style="left:342px;top:742px;">3</span>
+      <span class="pin" style="left:342px;top:810px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 상태 바의 <code>5h</code> 또는 <code>주간</code> 항목을 클릭. 두 항목 모두 같은 팝오버를 엽니다.</p>
+        <p><span class="pin-ref">1</span>트리거는 팝오버가 열린 동안 <code>--bg-pressed</code> 유지. 다시 클릭하거나 Esc로 닫힙니다.</p>
+        <p><span class="pin-ref">2</span>5시간 한도: 사용률(15px 600) + 6px 막대. 막대 위 1px 눈금은 경고 기준(80%·95%) 위치입니다. 초기화 시각은 <b>절대 24시간제</b>, 남은 시간은 보조로 병기합니다 (13.3).</p>
+        <p><span class="pin-ref">3</span>주간 한도: 초기화가 오늘이 아니면 날짜 + 요일 + 시각.</p>
+        <p><span class="pin-ref">4</span>데이터 출처와 수신 시각을 항상 보여줍니다. "변경…"은 설정 창의 사용량 항목(12-06)을 엽니다.</p>
+        <ul><li>팝오버가 열린 상태에서 새 <code>rate_limit_event</code>가 오면 값만 바꾸고 닫지 않습니다 (막대 전환 <code>--duration-base</code>).</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="11-03 값 없음 · 툴팁과 팝오버" data-prd="US-01, R2" style="width:1440px;height:420px;">
+      <div class="cmp p11-hstack">
+        <div class="p11-stage p11-hover-five">
+          <div class="p11-stage-label"><span class="t-section">hover</span><span class="t-callout c-secondary">0.5초 후 툴팁</span></div>
+          <div class="tooltip" style="left:12px;bottom:calc(var(--statusbar-h) + 6px);" data-component="Tooltip" data-spec="값 없음 툴팁" data-note="hover 500ms 후 · 트리거 위 6px">여유 있음 · 마지막 수신 13:02 (42%)</div>
+          <div class="p11-sb"><x-statusbar state="unknown"></x-statusbar></div>
+        </div>
+        <div class="p11-stage p11-open-five">
+          <div class="p11-stage-label"><span class="t-section">click</span><span class="t-callout c-secondary">팝오버</span></div>
+          <div class="popover glass-l3 p11-pop wide" style="left:12px;bottom:calc(var(--statusbar-h) + 8px);" data-component="UsageLimitPopover" data-spec="한도 팝오버 / 값 없음">
+            <div class="p11-pop-head">
+              <i data-lucide="gauge" class="i14 c-secondary"></i>
+              <span class="t-headline">구독 사용 한도</span>
+              <span class="pill">Max</span>
+            </div>
+            <div class="p11-lim" data-spec="5시간 · 값 없음" data-note="막대를 그리지 않음 (추정 금지). 마지막 수신값은 흐린 글자로만">
+              <div class="p11-lim-top"><span>5시간</span><span class="v row-flex" style="gap:var(--space-3);"><span class="dot"></span>여유 있음</span></div>
+              <div class="p11-lim-sub"><span>마지막 수신 13:02 (42%)</span><span class="c-tertiary">·</span><span>14:30 초기화</span></div>
+            </div>
+            <div class="p11-lim">
+              <div class="p11-lim-top"><span>주간</span><span class="v row-flex" style="gap:var(--space-3);"><span class="dot"></span>여유 있음</span></div>
+              <div class="p11-lim-sub"><span>마지막 수신 13:02 (23%)</span></div>
+            </div>
+            <div class="notice info" data-spec="값 없음 설명">
+              <i data-lucide="info"></i>
+              <div>Claude Code는 경고 구간에 들어가기 전까지 사용률을 보내지 않습니다. 80%에 가까워지면 다시 표시합니다.</div>
+            </div>
+            <div class="p11-src">
+              <i data-lucide="flask-conical" class="i12"></i>
+              <div class="grow">항상 %를 보려면 실험 기능을 켜세요. <span class="c-link" data-note="설정 창 > 사용량 > 실험 기능(12-06)">설정 열기</span></div>
+            </div>
+          </div>
+          <div class="p11-sb"><x-statusbar state="unknown"></x-statusbar></div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 받은 <code>rate_limit_event</code>에 <code>utilization</code>이 없거나(정상 구간), 앱 시작 후 아직 이벤트를 받지 못함. 리스크 R2 대응.</p>
+        <ul>
+          <li><b>hover</b>: 500ms 후 툴팁 한 줄 "여유 있음 · 마지막 수신 13:02 (42%)". 받은 적이 없으면 "여유 있음 · 아직 수신한 값이 없습니다".</li>
+          <li><b>click</b>: 팝오버에 막대 없이 흐린 점 + "여유 있음". 이유를 한 문장으로 설명하고 실험 기능(비공식 조회) 설정으로 연결합니다.</li>
+          <li>마지막 수신값이 30분보다 오래되면 수신 시각을 "13:02" 대신 "2시간 전"으로 바꾸지 <b>않습니다</b>. 항상 절대 시각.</li>
+          <li><b>전이</b>: <code>utilization</code>이 포함된 이벤트를 받는 즉시 막대 표시(11-01 ②)로 바뀝니다.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="11-04 ctx · 비용 팝오버" data-prd="US-03, US-06" style="width:1440px;height:620px;">
+      <div class="cmp p11-hstack">
+        <div class="p11-stage p11-open-ctx">
+          <div class="p11-stage-label"><span class="t-section">기본</span><span class="t-callout c-secondary">ctx 18%</span></div>
+          <div class="popover glass-l3 p11-pop wide" style="left:316px;bottom:calc(var(--statusbar-h) + 8px);" data-component="ContextCostPopover" data-note="L3 · 너비 360px · 왼쪽 끝 = ctx 항목 왼쪽 끝 · 트리거 위 8px · ctx·비용 항목 둘 다 이 팝오버를 엶">
+            <div class="p11-pop-head">
+              <i data-lucide="message-square" class="i14 c-secondary"></i>
+              <span class="t-headline">이 대화</span>
+              <span class="pill">Opus 5.5 · 200k</span>
+            </div>
+            <div class="p11-lim" data-spec="컨텍스트 사용률">
+              <div class="p11-lim-top"><span>컨텍스트</span><span class="v">18%</span></div>
+              <div class="p11-track" data-note="눈금 70%(warning) / 90%(danger) — 11.11 ctx 규칙">
+                <div class="meter lg" style="--p:0.18;"><i></i></div>
+                <span class="tick" style="left:70%;"></span><span class="tick" style="left:90%;"></span>
+              </div>
+              <div class="p11-lim-sub"><span>36.0k / 200k 토큰</span></div>
+            </div>
+            <div class="p11-divider"></div>
+            <dl class="p11-kv" data-spec="토큰 내역" data-note="대화 누적 · result.usage 합계 · 12.4k / 1.2M 표기">
+              <dt>입력</dt><dd>12.4k</dd>
+              <dt>출력</dt><dd>8.1k</dd>
+              <dt>캐시 읽기</dt><dd>214.7k</dd>
+              <dt>캐시 쓰기</dt><dd>31.2k</dd>
+            </dl>
+            <div class="p11-divider"></div>
+            <table class="p11-table" data-spec="모델별 추정 비용" data-note="result.modelUsage 기준 · 대화 중 모델을 바꾸면 행이 추가됨">
+              <thead><tr><th>모델</th><th class="r">토큰</th><th class="r">추정 비용</th></tr></thead>
+              <tbody>
+                <tr><td>Opus 5.5</td><td class="r">238.0k</td><td class="r">$0.36</td></tr>
+                <tr><td>Sonnet 5</td><td class="r">28.4k</td><td class="r">$0.06</td></tr>
+              </tbody>
+              <tfoot><tr><td>합계</td><td class="r">266.4k</td><td class="r">$0.42</td></tr></tfoot>
+            </table>
+            <div class="notice info" data-spec="참고용 안내">
+              <i data-lucide="info"></i>
+              <div>API 단가로 계산한 추정치입니다. 구독 사용자는 참고용이며 실제 청구와 무관합니다.</div>
+            </div>
+            <div class="p11-src"><i data-lucide="radio" class="i12"></i><div class="grow">출처 <span class="mono">result.usage</span> · <span class="mono">modelUsage</span> · 13:04 턴 종료</div></div>
+          </div>
+          <div class="p11-sb"><x-statusbar five="42" week="23" ctx="18" cost="0.42"></x-statusbar></div>
+        </div>
+
+        <div class="p11-stage p11-open-ctx">
+          <div class="p11-stage-label"><span class="t-section">컨텍스트 70% 이상</span><span class="t-callout c-secondary">/compact 제안 (US-06)</span></div>
+          <div class="popover glass-l3 p11-pop wide" style="left:316px;bottom:calc(var(--statusbar-h) + 8px);" data-component="ContextCostPopover" data-spec="ctx 팝오버 / 경고">
+            <div class="p11-pop-head">
+              <i data-lucide="message-square" class="i14 c-secondary"></i>
+              <span class="t-headline">이 대화</span>
+              <span class="pill">Opus 5.5 · 200k</span>
+            </div>
+            <div class="p11-lim">
+              <div class="p11-lim-top"><span>컨텍스트</span><span class="v c-warning row-flex" style="gap:var(--space-2);"><i data-lucide="triangle-alert" class="i14"></i>72%</span></div>
+              <div class="p11-track">
+                <div class="meter lg warning" style="--p:0.72;"><i></i></div>
+                <span class="tick" style="left:70%;"></span><span class="tick" style="left:90%;"></span>
+              </div>
+              <div class="p11-lim-sub"><span>144.0k / 200k 토큰</span></div>
+            </div>
+            <div class="notice warning" data-component="CompactSuggestion" data-note="70% 이상에서 표시 · 90% 이상은 danger 색 + 채팅에도 1회 안내">
+              <i data-lucide="triangle-alert"></i>
+              <div class="p11-notice-body">
+                <div>컨텍스트의 72%를 사용했습니다. <span class="mono">/compact</span>로 요약하거나 새 대화를 시작하세요.</div>
+                <div class="row-flex" style="gap:var(--space-3);">
+                  <button class="btn sm secondary" data-note="/compact 를 입력 스트림에 전송"><span class="mono">/compact</span> 실행</button>
+                  <button class="btn sm plain">새 대화<span class="kbd">⌘N</span></button>
+                </div>
+              </div>
+            </div>
+            <div class="p11-divider"></div>
+            <dl class="p11-kv">
+              <dt>입력 · 출력</dt><dd>48.2k · 21.6k</dd>
+              <dt>캐시 읽기 · 쓰기</dt><dd>1.21M · 96.4k</dd>
+              <dt>추정 비용 (참고용)</dt><dd>$2.18</dd>
+            </dl>
+          </div>
+          <div class="p11-sb"><x-statusbar five="58" week="31" ctx="72" cost="2.18"></x-statusbar></div>
+        </div>
+      </div>
+      <span class="pin" style="left:308px;top:179px;">1</span>
+      <span class="pin" style="left:308px;top:269px;">2</span>
+      <span class="pin" style="left:308px;top:385px;">3</span>
+      <span class="pin" style="left:1012px;top:418px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 상태 바의 <code>ctx 18%</code> 또는 <code>$0.42</code> 클릭. 현재 대화 기준 정보만 보여줍니다 (기간 합계는 대시보드 11-08).</p>
+        <p><span class="pin-ref">1</span>컨텍스트: 사용 토큰 / 창 크기(200k, <code>[1m]</code>이면 1M). 눈금은 70%·90%.</p>
+        <p><span class="pin-ref">2</span>토큰 4종은 오른쪽 정렬 tabular-nums, <code>12.4k</code>·<code>1.2M</code> 표기 (13.3).</p>
+        <p><span class="pin-ref">3</span>모델별 추정 비용은 소수 둘째 자리. 바로 아래에 "구독 사용자는 참고용" 안내를 <b>항상</b> 붙입니다.</p>
+        <p><span class="pin-ref">4</span>70% 이상이면 <code>/compact</code> 실행과 새 대화를 제안합니다(US-06). 설정 바의 ctx 게이지도 같은 시점에 <code>--warning</code>.</p>
+        <ul><li>갱신 시점: 매 <code>result</code> 메시지. 턴 진행 중에는 마지막 값을 유지하고 수치 옆에 스피너를 붙이지 않습니다.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="11-B 경고 · 한도 도달" data-desc="US-02, US-04, PRD 시나리오 C. 경고는 <b>기준을 처음 넘을 때 1회</b>만 알립니다(같은 5시간 창 안에서 반복하지 않음). 한도에 도달하면 입력을 막고 재개 시각을 안내합니다.">
+
+    <div class="frame" data-name="11-05 80% 도달 · 인앱 토스트" data-prd="US-02" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat state="running"></x-chat>
+        </div>
+        <x-statusbar five="81" week="38"></x-statusbar>
+        <div class="toast glass-l3" data-component="Toast" data-spec="토스트 / 사용량 경고" data-note="오른쪽 아래 상태 바 위 16px · 6초 유지(경고는 기본 4초보다 김) · hover 시 유지 · '자세히'는 한도 팝오버(11-02)를 엶">
+          <i data-lucide="triangle-alert" class="c-warning"></i>
+          <div class="grow">
+            <div class="t-headline">5시간 한도의 80%를 사용했습니다</div>
+            <div class="t-callout c-secondary">14:30에 초기화됩니다.</div>
+          </div>
+          <button class="btn sm plain">자세히</button>
+          <div class="icon-btn" title="닫기 (Esc)" aria-label="토스트 닫기"><i data-lucide="x" class="i14"></i></div>
+        </div>
+      </div>
+      <span class="pin" style="left:30px;top:866px;">1</span>
+      <span class="pin" style="left:1084px;top:824px;">2</span>
+      <div class="notes">
+        <p><b>상황</b>: 턴 진행 중 받은 <code>rate_limit_event</code>의 5시간 <code>utilization</code>이 경고 기준(기본 80%)을 처음 넘음. 창이 <b>활성</b> 상태.</p>
+        <p><span class="pin-ref">1</span>상태 바 항목이 즉시 <code>--warning</code> + 아이콘으로 바뀝니다.</p>
+        <p><span class="pin-ref">2</span>인앱 토스트(L3): 문구는 13.2 예시 그대로 "5시간 한도의 80%를 사용했습니다. 14:30에 초기화됩니다." 실행 중인 턴은 방해하지 않습니다.</p>
+        <ul>
+          <li>창이 <b>비활성</b>이면 토스트 대신 macOS 알림을 보냅니다 (11-05b). 설정 &gt; 사용량 &gt; 알림 방식으로 바꿀 수 있습니다.</li>
+          <li>주간 한도도 같은 규칙: "주간 한도의 80%를 사용했습니다. 9월 28일 09:00에 초기화됩니다."</li>
+          <li><b>전이</b>: 95%를 넘으면 채팅 안 모델 전환 제안(11-06).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="11-05b 80% 도달 · macOS 알림 (창 비활성)" data-prd="US-02, PM-03" style="width:560px;height:240px;">
+      <div class="cmp">
+        <div class="p11-desk">
+          <div class="p11-stage-label" style="top:auto;bottom:var(--space-5);"><span class="t-callout c-secondary">다른 앱 사용 중 · 알림 센터 배너</span></div>
+          <div class="p11-macnotif glass-l3" data-component="SystemNotification" data-note="Electron Notification · 제목 1줄 + 본문 1줄 · 클릭 시 앱 활성화 + 한도 팝오버 열기">
+            <div class="p11-appicon"><i class="claude-mark"></i></div>
+            <div class="p11-mn-body">
+              <div class="p11-mn-top"><b>Claude ADE</b><span>지금</span></div>
+              <div class="t-headline">5시간 한도의 80%를 사용했습니다</div>
+              <div class="c-secondary">14:30에 초기화됩니다 · my-app</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 기준을 넘은 순간 앱 창이 포커스를 잃은 상태(<code>BrowserWindow.isFocused() === false</code>).</p>
+        <ul>
+          <li>macOS 알림 권한이 없으면 보내지 않고, 앱으로 돌아왔을 때 인앱 토스트를 대신 표시합니다.</li>
+          <li>본문 끝에 프로젝트 이름을 붙여 여러 창을 구분합니다.</li>
+          <li>클릭하면 앱을 앞으로 가져오고 한도 팝오버(11-02)를 엽니다.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="11-06 95% 도달 · 모델 전환 제안" data-prd="US-02, CF-01, 시나리오 C" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat bottom>
+            <template class="messages">
+              <div class="msg-user">비밀번호 보기 토글도 추가해줘.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="tool r1" data-component="ToolCard"><div class="tool-head"><i data-lucide="file-pen-line" class="i14"></i><span class="tname">Edit</span><span class="target">src/components/LoginForm.tsx</span><span class="stat"><span class="c-success">+12</span> <span class="c-danger">−2</span></span><i data-lucide="chevron-right" class="chev"></i></div></div>
+                <div class="md"><p>비밀번호 입력 오른쪽에 보기 토글을 추가했습니다. <code>aria-pressed</code>로 상태를 알립니다.</p></div>
+              </div>
+              <div class="notice danger" data-component="UsageSuggestion" data-spec="모델 전환 제안 (시나리오 C)" data-note="95% 첫 도달 시 채팅 마지막에 1회 삽입 · 대화 기록(JSONL)에는 저장하지 않는 앱 전용 안내 · 현재 모델이 이미 Sonnet/Haiku면 effort 낮추기만 제안 · 아이콘은 triangle-alert(임계값 경고, 9.3) — octagon-alert는 한도 도달(11-07)에만">
+                <i data-lucide="triangle-alert"></i>
+                <div class="p11-notice-body">
+                  <div><b>5시간 한도의 95%를 사용했습니다.</b> 14:30에 초기화됩니다.<br>Sonnet 5 · medium으로 바꾸면 한도 소모를 줄일 수 있습니다.</div>
+                  <div class="row-flex" style="gap:var(--space-3);">
+                    <button class="btn sm secondary" data-spec="전환 버튼" data-note="setModel('sonnet') + effort medium · 다음 턴부터 적용 · 완료 토스트 '다음 턴부터 Sonnet 5 · medium'"><i data-lucide="arrow-right-left" class="i12"></i>Sonnet 5로 전환</button>
+                    <button class="btn sm plain" data-note="안내를 접고 이번 5시간 창에서는 다시 제안하지 않음">무시</button>
+                  </div>
+                </div>
+              </div>
+            </template>
+            <x-composer model="Opus 5.5" effort="high"></x-composer>
+          </x-chat>
+        </div>
+        <x-statusbar five="96" week="52"></x-statusbar>
+      </div>
+      <span class="pin" style="left:30px;top:866px;">1</span>
+      <span class="pin" style="left:272px;top:650px;">2</span>
+      <span class="pin" style="left:272px;top:833px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 5시간 사용률이 위험 기준(기본 95%)을 처음 넘음. PRD 시나리오 C의 "모델을 sonnet, effort를 medium으로" 흐름을 한 번의 클릭으로 제공합니다.</p>
+        <p><span class="pin-ref">1</span>상태 바는 <code>--danger</code> + 아이콘.</p>
+        <p><span class="pin-ref">2</span>채팅 마지막 턴 아래에 <code>.notice.danger</code>. <b>Primary를 쓰지 않습니다</b>(화면의 Primary는 전송 버튼 하나). [Sonnet 5로 전환] Secondary, [무시] Plain.</p>
+        <p><span class="pin-ref">3</span>전환하면 설정 바의 모델·effort가 <code>Sonnet 5</code> · <code>medium</code>으로 바뀌고 "다음 턴부터 적용" 토스트를 띄웁니다. 안내 카드는 "Sonnet 5 · medium으로 바꿨습니다" 한 줄로 접힙니다.</p>
+        <ul>
+          <li>턴 실행 중에 기준을 넘으면 턴이 끝난 뒤 삽입합니다 (실행 중 레이아웃 흔들림 방지).</li>
+          <li>창이 비활성이면 macOS 알림도 함께 보냅니다(11-05b와 같은 형식).</li>
+          <li><b>전이</b>: 100% → 한도 도달(11-07).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="11-07 한도 도달 · 입력 비활성" data-prd="US-04" style="width:1440px;height:900px;">
+      <div class="app p11-tall-composer">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat bottom>
+            <template class="messages">
+              <div class="msg-user">로그인 실패 시 입력칸 흔들림 애니메이션 넣어줘.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Sonnet 5 · medium</span></div>
+                <div class="notice danger" data-spec="턴 중단 안내" data-note="rate_limit_event status=rejected 수신 → 턴 종료. 부분 응답은 그대로 두고 아래에 안내">
+                  <i data-lucide="octagon-alert"></i>
+                  <div>5시간 한도에 도달해 응답이 중단되었습니다. 14:30 이후 이어서 요청하세요.</div>
+                </div>
+              </div>
+              <div class="notice info" data-component="OverageNotice" data-spec="overage 안내" data-note="rate_limit_info 가 overage 사용 가능을 알려줄 때만 표시. 앱은 overage 설정을 바꾸지 않음(외부 링크)">
+                <i data-lucide="circle-dollar-sign"></i>
+                <div class="p11-notice-body">
+                  <div>이 계정은 초과 사용(overage)을 켤 수 있습니다. 켜면 추가 요금으로 바로 이어서 사용할 수 있습니다.</div>
+                  <div class="row-flex"><span class="c-link row-flex" style="gap:var(--space-2);">claude.ai에서 관리<i data-lucide="external-link" class="i12"></i></span></div>
+                </div>
+              </div>
+            </template>
+            <x-composer model="Sonnet 5" effort="medium" empty>
+              <div class="banner danger p11-cbanner" data-component="LimitBanner" data-spec="입력창 배너 / 한도 도달" data-note="입력창 상단에 붙음 · 재개 시각까지 남은 시간은 1분 단위로 갱신">
+                <i data-lucide="octagon-alert"></i>
+                <div class="grow">
+                  <div class="t-headline">5시간 한도에 도달했습니다. 14:30에 재개됩니다.</div>
+                  <div class="c-secondary">1시간 25분 남음 · 입력한 내용은 보관됩니다.</div>
+                </div>
+              </div>
+              <div class="field p11-field-off"><span class="ph">14:30 이후 보낼 수 있습니다</span></div>
+            </x-composer>
+          </x-chat>
+        </div>
+        <x-statusbar state="limit" week="67"></x-statusbar>
+      </div>
+      <span class="pin" style="left:30px;top:866px;">1</span>
+      <span class="pin" style="left:272px;top:636px;">2</span>
+      <span class="pin" style="left:272px;top:710px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: <code>rate_limit_event</code>의 <code>status</code>가 한도 초과(rejected)로 옴. 진행 중이던 턴은 종료됩니다.</p>
+        <p><span class="pin-ref">1</span>상태 바 전체 <code>--danger-subtle</code> + "5h 한도 도달 · 14:30 재개".</p>
+        <p><span class="pin-ref">2</span>overage 안내: 계정이 초과 사용을 쓸 수 있을 때만. overage 사용이 시작되면 상태 바는 11-01 ⑥으로 바뀌고 입력창이 다시 열립니다.</p>
+        <p><span class="pin-ref">3</span>입력창: 상단 배너 + 필드 흐림 + 전송 버튼 비활성. 입력 자체는 막지 않아 초안을 적어 둘 수 있습니다(전송만 막음). 설정 바는 계속 조작 가능.</p>
+        <ul>
+          <li>주간 한도 도달 시 문구: "주간 한도에 도달했습니다. 9월 28일 09:00에 재개됩니다."</li>
+          <li><b>전이</b>: 재개 시각이 지나면 배너가 사라지고 상태 바가 정상으로 돌아갑니다. 창이 비활성이면 macOS 알림 "5시간 한도가 초기화되었습니다".</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="11-C 사용량 대시보드 (P1)" data-desc="US-05, LY-01. 액티비티 바의 사용량 아이콘으로 엽니다. v0.2 대화 중심 레이아웃에서 <b>가운데 대화 패널은 어떤 경우에도 다른 화면으로 바뀌지 않습니다</b>(PRD 1.4 1순위). 그래서 대시보드는 오른쪽 <b>검토 패널의 '사용량' 탭</b>으로 열리고, 그동안 검토 패널을 760px로 넓힙니다. 데이터는 로컬 JSONL 집계라 <b>한도 대비 %는 보여주지 않습니다</b>.">
+
+    <div class="frame" data-name="11-08 사용량 대시보드 · 라이트" data-prd="US-05" style="width:1440px;height:900px;">
+      <div class="app no-side" style="--review-w:760px;" data-note="사용량 탭이 열린 동안 검토 패널 760px · 사이드 패널 자동 접힘 (사이드 240 + 대화 최소 420 + 검토 760 > 창 너비)">
+        <x-titlebar hide-side hide-bottom></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="usage"></x-activitybar>
+          <div class="main no-term" data-spec="검토 패널 / 사용량 탭" data-note="대시보드는 검토 패널의 앱 전용 탭 · 열면 검토 패널을 760px로 넓히고 닫으면 이전 너비로 복원 · 대화 패널은 가운데에 그대로 (P1 대화 우선)">
+            <div class="tabs" data-component="EditorTabs">
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab active" data-spec="탭 / 사용량" data-note="앱 전용 탭 · 한 개만 존재(다시 열면 포커스만 이동) · 탭 아이콘 gauge"><i data-lucide="gauge" class="ico"></i><span class="tab-name">사용량</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+            </div>
+            <div class="editor">
+              <div class="p11-dash" data-component="UsageDashboard" data-note="페이지형 화면 · 가로 여백 --inset-page(40) · 세로 --stack-xl(24) · 블록 간격 --stack-lg(16) · 모든 숫자 tabular-nums">
+                <div class="p11-dash-head" data-spec="대시보드 헤더">
+                  <span class="t-title1">사용량</span>
+                  <div class="segmented" data-component="Segmented" data-spec="기간 선택" data-note="7일 / 30일 · 기본 7일 · 선택은 앱 설정에 기억">
+                    <span class="on">7일</span><span>30일</span>
+                  </div>
+                  <span class="spacer"></span>
+                  <span class="t-callout c-secondary num" data-spec="마지막 집계 시각">마지막 집계 13:04</span>
+                  <div class="icon-btn" title="다시 집계" aria-label="다시 집계" data-spec="다시 집계" data-note="refresh-cw (9.4 새로고침) · 변경된 JSONL만 증분 집계 · 집계 중에는 아이콘이 회전"><i data-lucide="refresh-cw" class="i14"></i></div>
+                </div>
+
+                <div class="p11-cards" data-spec="요약 카드 4개" data-note="4열 그리드 · 간격 --stack-md(12) · 카드 안쪽 --inset-card(12) · 값 22/28 display 600">
+                  <div class="card p11-stat" data-component="StatCard" data-spec="요약 / 총 토큰">
+                    <span class="k">총 토큰</span>
+                    <span class="v">4.82M</span>
+                    <span class="d"><i data-lucide="arrow-up-right" class="i12"></i>이전 7일 대비 12%</span>
+                  </div>
+                  <div class="card p11-stat" data-component="StatCard" data-spec="요약 / 추정 비용">
+                    <span class="k">추정 비용</span>
+                    <span class="v">$38.40</span>
+                    <span class="d">API 단가 · 참고용</span>
+                  </div>
+                  <div class="card p11-stat" data-component="StatCard" data-spec="요약 / 대화 수">
+                    <span class="k">대화</span>
+                    <span class="v">27</span>
+                    <span class="d">프로젝트 3 · 턴 412</span>
+                  </div>
+                  <div class="card p11-stat" data-component="StatCard" data-spec="요약 / 캐시 읽기 비율">
+                    <span class="k">캐시 읽기 비율</span>
+                    <span class="v">86%</span>
+                    <span class="d">입력 중 캐시 읽기</span>
+                  </div>
+                </div>
+
+                <div class="card" data-component="DailyTokenChart" data-spec="일별 토큰 · 모델별 누적 막대" data-note="막대 폭 40px · 모서리 위쪽 3px · 시리즈 Opus --accent / Sonnet --info / Haiku --text-tertiary · y축 최대값은 데이터 최대의 1.1배를 0.4M 단위로 올림">
+                  <div class="row-flex">
+                    <span class="t-headline">일별 토큰</span>
+                    <span class="spacer"></span>
+                    <span class="p11-legend"><span class="p11-sw opus"></span>Opus 5.5</span>
+                    <span class="p11-legend"><span class="p11-sw sonnet"></span>Sonnet 5</span>
+                    <span class="p11-legend"><span class="p11-sw haiku"></span>Haiku 4.5</span>
+                  </div>
+                  <div class="p11-chart">
+                    <div class="p11-ytitle">토큰</div>
+                    <div></div>
+                    <div class="p11-yaxis" data-spec="y축 눈금">
+                      <span class="p11-ylab" style="--v:0;">0</span>
+                      <span class="p11-ylab" style="--v:0.4;">0.4M</span>
+                      <span class="p11-ylab" style="--v:0.8;">0.8M</span>
+                      <span class="p11-ylab" style="--v:1.2;">1.2M</span>
+                    </div>
+                    <div class="p11-plot" data-spec="플롯 영역" data-note="높이 200px · 눈금선 --separator · 기준선 --separator-strong">
+                      <span class="p11-grid" style="--v:0.4;"></span>
+                      <span class="p11-grid" style="--v:0.8;"></span>
+                      <span class="p11-grid" style="--v:1.2;"></span>
+                      <div class="p11-col" data-spec="9/17 목 · 0.52M"><span class="p11-seg opus" style="--v:0.38;"></span><span class="p11-seg sonnet" style="--v:0.12;"></span><span class="p11-seg haiku" style="--v:0.02;"></span></div>
+                      <div class="p11-col" data-spec="9/18 금 · 0.81M"><span class="p11-seg opus" style="--v:0.60;"></span><span class="p11-seg sonnet" style="--v:0.18;"></span><span class="p11-seg haiku" style="--v:0.03;"></span></div>
+                      <div class="p11-col" data-spec="9/19 토 · 0.34M"><span class="p11-seg opus" style="--v:0.10;"></span><span class="p11-seg sonnet" style="--v:0.22;"></span><span class="p11-seg haiku" style="--v:0.02;"></span></div>
+                      <div class="p11-col" data-spec="9/20 일 · 0.12M"><span class="p11-seg sonnet" style="--v:0.11;"></span><span class="p11-seg haiku" style="--v:0.01;"></span></div>
+                      <div class="p11-col" data-spec="9/21 월 · 0.95M"><span class="p11-seg opus" style="--v:0.70;"></span><span class="p11-seg sonnet" style="--v:0.22;"></span><span class="p11-seg haiku" style="--v:0.03;"></span></div>
+                      <div class="p11-col is-hover" data-spec="9/22 화 · 1.10M / hover"><span class="p11-seg opus" style="--v:0.84;"></span><span class="p11-seg sonnet" style="--v:0.22;"></span><span class="p11-seg haiku" style="--v:0.04;"></span></div>
+                      <div class="p11-col today" data-spec="9/23 수 · 오늘(집계 중인 날)" data-note="오늘 막대는 불투명도 0.6 + x축 라벨 '오늘'"><span class="p11-seg opus" style="--v:0.76;"></span><span class="p11-seg sonnet" style="--v:0.19;"></span><span class="p11-seg haiku" style="--v:0.03;"></span></div>
+                      <div class="tooltip p11-tip" style="right:calc(21.4% + 32px);bottom:30%;" data-component="ChartTooltip" data-spec="막대 hover 툴팁" data-note="막대 왼쪽 12px(왼쪽 공간이 모자라면 오른쪽) · 모델별 값 + 합계 · tabular-nums">
+                        <b>9월 22일 (화)</b>
+                        <span class="p11-tip-row"><span class="p11-sw opus"></span>Opus 5.5<span class="spacer"></span>840k</span>
+                        <span class="p11-tip-row"><span class="p11-sw sonnet"></span>Sonnet 5<span class="spacer"></span>220k</span>
+                        <span class="p11-tip-row"><span class="p11-sw haiku"></span>Haiku 4.5<span class="spacer"></span>40k</span>
+                        <span class="p11-tip-row p11-tip-sum">합계<span class="spacer"></span>1.10M</span>
+                      </div>
+                    </div>
+                    <div></div>
+                    <div class="p11-xaxis" data-spec="x축 날짜"><span>9/17 목</span><span>9/18 금</span><span>9/19 토</span><span>9/20 일</span><span>9/21 월</span><span>9/22 화</span><span><b>오늘</b></span></div>
+                  </div>
+                </div>
+
+                <div class="p11-row2">
+                  <div class="card" data-component="ModelShare" data-spec="모델별 비율" data-note="100% 누적 가로 막대 10px · 조각 사이 2px 간격 · 표는 모델 · 토큰 · 비율 (비용은 프로젝트 표와 합계 카드에)">
+                    <span class="t-headline">모델별 비율</span>
+                    <div class="p11-ratio"><span class="opus" style="width:70.1%;"></span><span class="sonnet" style="width:26.1%;"></span><span class="haiku" style="width:3.8%;"></span></div>
+                    <table class="p11-table">
+                      <thead><tr><th>모델</th><th class="r">토큰</th><th class="r">비율</th></tr></thead>
+                      <tbody>
+                        <tr><td><span class="p11-sw opus"></span> Opus 5.5</td><td class="r">3.38M</td><td class="r">70.1%</td></tr>
+                        <tr><td><span class="p11-sw sonnet"></span> Sonnet 5</td><td class="r">1.26M</td><td class="r">26.1%</td></tr>
+                        <tr><td><span class="p11-sw haiku"></span> Haiku 4.5</td><td class="r">0.18M</td><td class="r">3.8%</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="card" data-component="ProjectUsageTable" data-spec="프로젝트별 표" data-note="토큰 내림차순 · 행 클릭 시 해당 프로젝트로 필터(헤더에 필터 칩) · 마지막 사용 시각은 행 hover 툴팁">
+                    <span class="t-headline">프로젝트별</span>
+                    <table class="p11-table">
+                      <thead><tr><th>프로젝트</th><th class="r">대화</th><th class="r">토큰</th><th class="r">추정 비용</th></tr></thead>
+                      <tbody>
+                        <tr><td><span class="row-flex p11-proj"><i data-lucide="folder" class="i14 c-accent"></i>my-app</span></td><td class="r">18</td><td class="r">3.12M</td><td class="r">$24.90</td></tr>
+                        <tr><td><span class="row-flex p11-proj"><i data-lucide="folder" class="i14 c-accent"></i>claude-ade</span></td><td class="r">6</td><td class="r">1.21M</td><td class="r">$9.80</td></tr>
+                        <tr><td><span class="row-flex p11-proj"><i data-lucide="folder" class="i14 c-accent"></i>dotfiles</span></td><td class="r">3</td><td class="r">0.49M</td><td class="r">$3.70</td></tr>
+                      </tbody>
+                      <tfoot><tr><td>합계</td><td class="r">27</td><td class="r">4.82M</td><td class="r">$38.40</td></tr></tfoot>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="p11-foot" data-spec="데이터 출처 각주" data-note="항상 표시 (P5 정직한 상태). 한도 대비 %는 이 화면에 없음">
+                  <i data-lucide="database" class="i12"></i>
+                  <span>출처: 로컬 <span class="mono">~/.claude/projects/**/*.jsonl</span> 집계 (터미널 <span class="mono">claude</span> 사용분 포함). 한도 대비 사용률은 없습니다. 비용은 API 단가 추정치이며 구독 사용자에게는 참고용입니다.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:872px;top:108px;">1</span>
+      <span class="pin" style="left:686px;top:182px;">2</span>
+      <span class="pin" style="left:686px;top:386px;">3</span>
+      <span class="pin" style="left:1290px;top:300px;">4</span>
+      <span class="pin" style="left:686px;top:640px;">5</span>
+      <span class="pin" style="left:1402px;top:640px;">6</span>
+      <span class="pin" style="left:686px;top:766px;">7</span>
+      <span class="pin" style="left:272px;top:420px;">8</span>
+      <div class="notes">
+        <p><b>상황</b>: 액티비티 바 사용량(<code>gauge</code>) 클릭. 오른쪽 검토 패널에 "사용량" 탭이 열립니다. 다른 탭을 누르면 액티비티 선택은 이전 상태로 돌아갑니다.</p>
+        <p><b>배치 결정 (v0.2)</b>: 대시보드를 가운데에 띄워 대화를 잠시 가리는 방식은 <b>쓰지 않습니다</b>. 한도 확인은 보통 Claude가 일하는 중에 하므로, 진행 중인 턴·승인 카드가 가려지면 안 됩니다(1순위 Claude Code 친화). 대신 검토 패널을 쓰고:</p>
+        <ul>
+          <li>탭이 열리는 동안 검토 패널 너비를 <b>760px</b>(<code>--review-w</code>)로 넓히고, 탭을 닫거나 다른 탭으로 옮기면 이전 너비(기본 500)로 되돌립니다. 전환은 너비 전환 <code>--duration-slow</code>(8.4 패널 접힘/펼침과 같음).</li>
+          <li>창 너비가 모자라면(사이드 240 + 대화 최소 420 + 검토 760 &gt; 창) 사이드 패널을 자동으로 접습니다. 대화 패널은 최소 420px 아래로 줄지 않습니다. 이 프레임: 대화 618 · 검토 760.</li>
+          <li>하단 패널은 사용량 탭에서 접습니다(<code>no-term</code>). 파일 탭으로 돌아가면 이전 상태로.</li>
+          <li>사용자가 스플리터로 너비를 바꾸면 그 값을 "사용량 탭 너비"로 프로젝트별 기억합니다(LY-03).</li>
+        </ul>
+        <p><span class="pin-ref">1</span>기간 segmented 7일 / 30일. 30일은 막대 30개(폭 12px, x축 라벨 5일 간격).</p>
+        <p><span class="pin-ref">2</span>요약 카드 4개: 총 토큰(입력+출력, 캐시 제외) · 추정 비용 · 대화 수 · 캐시 읽기 비율. 카드 설명은 한 줄로 제한해 760px 폭에서도 줄바꿈되지 않게 합니다. 증감은 이전 같은 기간과 비교하며 색을 쓰지 않습니다(많이 쓴 것이 나쁜 것은 아님).</p>
+        <p><span class="pin-ref">3</span>일별 토큰 막대: 모델별 누적. Opus <code>--accent</code> / Sonnet <code>--info</code> / Haiku <code>--text-tertiary</code>. y축 0.4M 간격, 오늘 막대는 흐리게(아직 집계 중).</p>
+        <p><span class="pin-ref">4</span>막대 hover: 열 배경 <code>--bg-hover</code> + 툴팁(모델별 값 + 합계).</p>
+        <p><span class="pin-ref">5</span>모델별 비율: 100% 가로 막대 + 표(모델 · 토큰 · 비율). <span class="pin-ref">6</span>프로젝트별 표: 대화 · 토큰 · 추정 비용, 행 클릭 시 해당 프로젝트로 필터. 마지막 사용 시각은 행 hover 툴팁으로 옮겼습니다(폭 절약).</p>
+        <p><span class="pin-ref">7</span>데이터 출처 각주는 항상 표시(P5).</p>
+        <p><span class="pin-ref">8</span>대화 패널은 그대로 동작합니다. 대시보드를 보면서 입력·승인을 계속할 수 있습니다.</p>
+        <ul>
+          <li>여백: 페이지형 화면 규칙(5.2) — 가로 <code>--inset-page</code> 40, 세로 <code>--stack-xl</code> 24, 블록 사이 <code>--stack-lg</code> 16, 카드 사이 <code>--stack-md</code> 12, 카드 안 <code>--inset-card</code> 12.</li>
+          <li>집계: 탭을 열 때와 턴 종료 시 변경된 JSONL만 증분 집계. 결과는 <code>usage-cache.json</code>에 캐시합니다.</li>
+          <li>토큰 합계에 캐시 읽기는 넣지 않습니다(값이 10배 이상 커서 추세가 가려짐). 캐시는 "캐시 읽기 비율" 카드로 따로 보여줍니다.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="11-09 사용량 대시보드 · 다크" data-prd="US-05, ST-06" data-theme="dark" style="width:1440px;height:900px;">
+      <div class="app no-side" style="--review-w:760px;" data-note="사용량 탭이 열린 동안 검토 패널 760px · 사이드 패널 자동 접힘 (사이드 240 + 대화 최소 420 + 검토 760 > 창 너비)">
+        <x-titlebar hide-side hide-bottom></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="usage"></x-activitybar>
+          <div class="main no-term" data-spec="검토 패널 / 사용량 탭" data-note="대시보드는 검토 패널의 앱 전용 탭 · 열면 검토 패널을 760px로 넓히고 닫으면 이전 너비로 복원 · 대화 패널은 가운데에 그대로 (P1 대화 우선)">
+            <div class="tabs" data-component="EditorTabs">
+              <div class="tab"><i data-lucide="file-code" class="ico"></i><span class="tab-name">LoginForm.tsx</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+              <div class="tab active" data-spec="탭 / 사용량" data-note="앱 전용 탭 · 한 개만 존재(다시 열면 포커스만 이동) · 탭 아이콘 gauge"><i data-lucide="gauge" class="ico"></i><span class="tab-name">사용량</span><span class="close"><i data-lucide="x" class="i12"></i></span></div>
+            </div>
+            <div class="editor">
+              <div class="p11-dash" data-component="UsageDashboard" data-note="페이지형 화면 · 가로 여백 --inset-page(40) · 세로 --stack-xl(24) · 블록 간격 --stack-lg(16) · 모든 숫자 tabular-nums">
+                <div class="p11-dash-head" data-spec="대시보드 헤더">
+                  <span class="t-title1">사용량</span>
+                  <div class="segmented" data-component="Segmented" data-spec="기간 선택" data-note="7일 / 30일 · 기본 7일 · 선택은 앱 설정에 기억">
+                    <span class="on">7일</span><span>30일</span>
+                  </div>
+                  <span class="spacer"></span>
+                  <span class="t-callout c-secondary num" data-spec="마지막 집계 시각">마지막 집계 13:04</span>
+                  <div class="icon-btn" title="다시 집계" aria-label="다시 집계" data-spec="다시 집계" data-note="refresh-cw (9.4 새로고침) · 변경된 JSONL만 증분 집계 · 집계 중에는 아이콘이 회전"><i data-lucide="refresh-cw" class="i14"></i></div>
+                </div>
+
+                <div class="p11-cards" data-spec="요약 카드 4개" data-note="4열 그리드 · 간격 --stack-md(12) · 카드 안쪽 --inset-card(12) · 값 22/28 display 600">
+                  <div class="card p11-stat" data-component="StatCard" data-spec="요약 / 총 토큰">
+                    <span class="k">총 토큰</span>
+                    <span class="v">4.82M</span>
+                    <span class="d"><i data-lucide="arrow-up-right" class="i12"></i>이전 7일 대비 12%</span>
+                  </div>
+                  <div class="card p11-stat" data-component="StatCard" data-spec="요약 / 추정 비용">
+                    <span class="k">추정 비용</span>
+                    <span class="v">$38.40</span>
+                    <span class="d">API 단가 · 참고용</span>
+                  </div>
+                  <div class="card p11-stat" data-component="StatCard" data-spec="요약 / 대화 수">
+                    <span class="k">대화</span>
+                    <span class="v">27</span>
+                    <span class="d">프로젝트 3 · 턴 412</span>
+                  </div>
+                  <div class="card p11-stat" data-component="StatCard" data-spec="요약 / 캐시 읽기 비율">
+                    <span class="k">캐시 읽기 비율</span>
+                    <span class="v">86%</span>
+                    <span class="d">입력 중 캐시 읽기</span>
+                  </div>
+                </div>
+
+                <div class="card" data-component="DailyTokenChart" data-spec="일별 토큰 · 모델별 누적 막대" data-note="막대 폭 40px · 모서리 위쪽 3px · 시리즈 Opus --accent / Sonnet --info / Haiku --text-tertiary · y축 최대값은 데이터 최대의 1.1배를 0.4M 단위로 올림">
+                  <div class="row-flex">
+                    <span class="t-headline">일별 토큰</span>
+                    <span class="spacer"></span>
+                    <span class="p11-legend"><span class="p11-sw opus"></span>Opus 5.5</span>
+                    <span class="p11-legend"><span class="p11-sw sonnet"></span>Sonnet 5</span>
+                    <span class="p11-legend"><span class="p11-sw haiku"></span>Haiku 4.5</span>
+                  </div>
+                  <div class="p11-chart">
+                    <div class="p11-ytitle">토큰</div>
+                    <div></div>
+                    <div class="p11-yaxis" data-spec="y축 눈금">
+                      <span class="p11-ylab" style="--v:0;">0</span>
+                      <span class="p11-ylab" style="--v:0.4;">0.4M</span>
+                      <span class="p11-ylab" style="--v:0.8;">0.8M</span>
+                      <span class="p11-ylab" style="--v:1.2;">1.2M</span>
+                    </div>
+                    <div class="p11-plot" data-spec="플롯 영역" data-note="높이 200px · 눈금선 --separator · 기준선 --separator-strong">
+                      <span class="p11-grid" style="--v:0.4;"></span>
+                      <span class="p11-grid" style="--v:0.8;"></span>
+                      <span class="p11-grid" style="--v:1.2;"></span>
+                      <div class="p11-col" data-spec="9/17 목 · 0.52M"><span class="p11-seg opus" style="--v:0.38;"></span><span class="p11-seg sonnet" style="--v:0.12;"></span><span class="p11-seg haiku" style="--v:0.02;"></span></div>
+                      <div class="p11-col" data-spec="9/18 금 · 0.81M"><span class="p11-seg opus" style="--v:0.60;"></span><span class="p11-seg sonnet" style="--v:0.18;"></span><span class="p11-seg haiku" style="--v:0.03;"></span></div>
+                      <div class="p11-col" data-spec="9/19 토 · 0.34M"><span class="p11-seg opus" style="--v:0.10;"></span><span class="p11-seg sonnet" style="--v:0.22;"></span><span class="p11-seg haiku" style="--v:0.02;"></span></div>
+                      <div class="p11-col" data-spec="9/20 일 · 0.12M"><span class="p11-seg sonnet" style="--v:0.11;"></span><span class="p11-seg haiku" style="--v:0.01;"></span></div>
+                      <div class="p11-col" data-spec="9/21 월 · 0.95M"><span class="p11-seg opus" style="--v:0.70;"></span><span class="p11-seg sonnet" style="--v:0.22;"></span><span class="p11-seg haiku" style="--v:0.03;"></span></div>
+                      <div class="p11-col is-hover" data-spec="9/22 화 · 1.10M / hover"><span class="p11-seg opus" style="--v:0.84;"></span><span class="p11-seg sonnet" style="--v:0.22;"></span><span class="p11-seg haiku" style="--v:0.04;"></span></div>
+                      <div class="p11-col today" data-spec="9/23 수 · 오늘(집계 중인 날)" data-note="오늘 막대는 불투명도 0.6 + x축 라벨 '오늘'"><span class="p11-seg opus" style="--v:0.76;"></span><span class="p11-seg sonnet" style="--v:0.19;"></span><span class="p11-seg haiku" style="--v:0.03;"></span></div>
+                      <div class="tooltip p11-tip" style="right:calc(21.4% + 32px);bottom:30%;" data-component="ChartTooltip" data-spec="막대 hover 툴팁" data-note="막대 왼쪽 12px(왼쪽 공간이 모자라면 오른쪽) · 모델별 값 + 합계 · tabular-nums">
+                        <b>9월 22일 (화)</b>
+                        <span class="p11-tip-row"><span class="p11-sw opus"></span>Opus 5.5<span class="spacer"></span>840k</span>
+                        <span class="p11-tip-row"><span class="p11-sw sonnet"></span>Sonnet 5<span class="spacer"></span>220k</span>
+                        <span class="p11-tip-row"><span class="p11-sw haiku"></span>Haiku 4.5<span class="spacer"></span>40k</span>
+                        <span class="p11-tip-row p11-tip-sum">합계<span class="spacer"></span>1.10M</span>
+                      </div>
+                    </div>
+                    <div></div>
+                    <div class="p11-xaxis" data-spec="x축 날짜"><span>9/17 목</span><span>9/18 금</span><span>9/19 토</span><span>9/20 일</span><span>9/21 월</span><span>9/22 화</span><span><b>오늘</b></span></div>
+                  </div>
+                </div>
+
+                <div class="p11-row2">
+                  <div class="card" data-component="ModelShare" data-spec="모델별 비율" data-note="100% 누적 가로 막대 10px · 조각 사이 2px 간격 · 표는 모델 · 토큰 · 비율 (비용은 프로젝트 표와 합계 카드에)">
+                    <span class="t-headline">모델별 비율</span>
+                    <div class="p11-ratio"><span class="opus" style="width:70.1%;"></span><span class="sonnet" style="width:26.1%;"></span><span class="haiku" style="width:3.8%;"></span></div>
+                    <table class="p11-table">
+                      <thead><tr><th>모델</th><th class="r">토큰</th><th class="r">비율</th></tr></thead>
+                      <tbody>
+                        <tr><td><span class="p11-sw opus"></span> Opus 5.5</td><td class="r">3.38M</td><td class="r">70.1%</td></tr>
+                        <tr><td><span class="p11-sw sonnet"></span> Sonnet 5</td><td class="r">1.26M</td><td class="r">26.1%</td></tr>
+                        <tr><td><span class="p11-sw haiku"></span> Haiku 4.5</td><td class="r">0.18M</td><td class="r">3.8%</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="card" data-component="ProjectUsageTable" data-spec="프로젝트별 표" data-note="토큰 내림차순 · 행 클릭 시 해당 프로젝트로 필터(헤더에 필터 칩) · 마지막 사용 시각은 행 hover 툴팁">
+                    <span class="t-headline">프로젝트별</span>
+                    <table class="p11-table">
+                      <thead><tr><th>프로젝트</th><th class="r">대화</th><th class="r">토큰</th><th class="r">추정 비용</th></tr></thead>
+                      <tbody>
+                        <tr><td><span class="row-flex p11-proj"><i data-lucide="folder" class="i14 c-accent"></i>my-app</span></td><td class="r">18</td><td class="r">3.12M</td><td class="r">$24.90</td></tr>
+                        <tr><td><span class="row-flex p11-proj"><i data-lucide="folder" class="i14 c-accent"></i>claude-ade</span></td><td class="r">6</td><td class="r">1.21M</td><td class="r">$9.80</td></tr>
+                        <tr><td><span class="row-flex p11-proj"><i data-lucide="folder" class="i14 c-accent"></i>dotfiles</span></td><td class="r">3</td><td class="r">0.49M</td><td class="r">$3.70</td></tr>
+                      </tbody>
+                      <tfoot><tr><td>합계</td><td class="r">27</td><td class="r">4.82M</td><td class="r">$38.40</td></tr></tfoot>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="p11-foot" data-spec="데이터 출처 각주" data-note="항상 표시 (P5 정직한 상태). 한도 대비 %는 이 화면에 없음">
+                  <i data-lucide="database" class="i12"></i>
+                  <span>출처: 로컬 <span class="mono">~/.claude/projects/**/*.jsonl</span> 집계 (터미널 <span class="mono">claude</span> 사용분 포함). 한도 대비 사용률은 없습니다. 비용은 API 단가 추정치이며 구독 사용자에게는 참고용입니다.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 다크 테마에서 같은 대시보드. 시리즈 색은 토큰이 자동으로 바뀝니다: Opus <code>--accent</code> <code>#E08A6B</code>, Sonnet <code>--info</code> <code>#64D2FF</code>, Haiku <code>--text-tertiary</code>.</p>
+        <ul>
+          <li>카드는 그림자 없이 <code>--separator</code> 1px 테두리와 표면 밝기로 구분합니다.</li>
+          <li>누적 막대 조각 사이 1px 선은 <code>--bg-surface</code>로 그려 두 테마 모두에서 경계가 보입니다.</li>
+          <li>확인 포인트: <code>--text-tertiary</code>(Haiku)가 막대로는 보이지만 정보 전달은 범례·툴팁 텍스트로 보장합니다(3:1 제한).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="11-10 대시보드 · 데이터 없음 / 집계 중" data-prd="US-05" style="width:1440px;height:500px;">
+      <div class="cmp p11-hstack">
+        <div class="p11-mini" data-spec="데이터 없음">
+          <div class="p11-dash">
+            <div class="p11-dash-head">
+              <span class="t-title1">사용량</span>
+              <div class="segmented"><span class="on">7일</span><span>30일</span></div>
+              <span class="spacer"></span>
+            </div>
+            <div class="empty" data-component="EmptyState" data-note="11.18 빈 상태 구조 · 아이콘 32px + 제목 title2 + 한 줄 설명 + 동작 1개">
+              <i data-lucide="chart-column" class="i32"></i>
+              <div class="t-title2">최근 7일 동안 기록된 대화가 없습니다</div>
+              <div class="t-callout">대화를 하면 <span class="mono">~/.claude/projects</span>의 기록으로 사용량을 집계합니다.</div>
+              <button class="btn sm secondary" data-note="30일에도 없으면 버튼 대신 '새 대화 ⌘N' 안내 문구">30일 보기</button>
+            </div>
+          </div>
+        </div>
+        <div class="p11-mini" data-spec="집계 중">
+          <div class="p11-dash">
+            <div class="p11-dash-head">
+              <span class="t-title1">사용량</span>
+              <div class="segmented"><span class="on">7일</span><span>30일</span></div>
+              <span class="spacer"></span>
+              <div class="icon-btn is-disabled" title="집계 중" aria-label="집계 중"><i data-lucide="refresh-cw" class="i14 spin"></i></div>
+            </div>
+            <div class="p11-progress" data-component="AggregateProgress" data-note="처음 집계 또는 캐시 무효화 시 · 파일 수 기준 진행률 · 백그라운드(utility process)에서 실행">
+              <div class="row-flex"><span class="spinner"></span><span class="t-headline">기록 집계 중</span><span class="spacer"></span><span class="t-callout c-secondary num">JSONL 84 / 128개</span></div>
+              <div class="meter lg accent" style="--p:0.66;"><i></i></div>
+              <div class="t-callout c-secondary">처음 한 번만 오래 걸립니다. 이후에는 바뀐 파일만 집계합니다.</div>
+            </div>
+            <div class="p11-cards">
+              <div class="skeleton p11-skel-card"></div><div class="skeleton p11-skel-card"></div><div class="skeleton p11-skel-card"></div><div class="skeleton p11-skel-card"></div>
+            </div>
+            <div class="skeleton p11-skel-chart" data-spec="스켈레톤" data-note="공통 .skeleton (11.26 PR 카드와 같은 반짝임 1.6s) · 모션 줄이기 설정 시 정지 · 카드·차트 자리 크기 고정"></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>왼쪽 · 데이터 없음</b>: 선택한 기간에 JSONL 기록이 없음. 11.18 빈 상태 구조, 동작은 "30일 보기" 1개.</p>
+        <p><b>오른쪽 · 집계 중</b>: 처음 열었거나 캐시가 없음. 진행률은 파일 수 기준(<code>84 / 128개</code>), 카드·차트 자리는 스켈레톤으로 고정해 완료 시 레이아웃이 흔들리지 않게 합니다.</p>
+        <ul>
+          <li>집계 중에도 탭을 닫거나 다른 탭으로 옮겨도 집계는 계속되고, 돌아오면 결과가 보입니다.</li>
+          <li>읽을 수 없는 JSONL(형식 오류)은 건너뛰고 각주에 "파일 2개를 읽지 못했습니다" 한 줄을 추가합니다.</li>
+          <li><b>전이</b>: 완료 → 11-08. 일부 파일만 남았을 때는 기존 캐시 값을 먼저 보여주고 오른쪽 위 스피너만 돌립니다.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

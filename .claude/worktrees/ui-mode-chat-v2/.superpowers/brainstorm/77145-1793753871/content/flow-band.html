@@ -1,0 +1,101 @@
+<style>
+  .cmp { background:#1e1f22; border-radius:10px; padding:12px; font-size:13px; color:#c9cbd0; }
+  .band { display:flex; align-items:center; gap:6px; padding:4px 2px 8px; font-size:12px; color:#8b8e95; flex-wrap:wrap; }
+  .input { background:#2b2d31; border:1px solid #3a3c42; border-radius:8px; padding:10px 12px; color:#6f727a; }
+  .step { padding:2px 8px; border-radius:999px; }
+  .step.on { background:#3b4a6b; color:#dfe7ff; font-weight:600; }
+  .step.done { color:#9aa0a8; }
+  .sep { color:#55585f; }
+  .chip { border:1px solid #44474e; border-radius:6px; padding:2px 8px; color:#dcdde0; background:#26282c; }
+  .chip.main { border-color:#5b7bd5; color:#e6ecff; }
+  .muted { color:#6f727a; }
+  .grow { flex:1; }
+  .panel { background:#191a1d; border-radius:8px; padding:10px; margin-bottom:8px; display:grid; grid-template-columns:repeat(5,1fr); gap:10px; font-size:12px; }
+  .panel h5 { margin:0 0 6px; font-size:12px; color:#9aa0a8; font-weight:600; }
+  .panel h5.on { color:#dfe7ff; }
+  .panel div span { display:block; padding:2px 0; color:#c9cbd0; }
+  .menu { position:relative; }
+  .pop { position:absolute; bottom:24px; left:0; background:#2b2d31; border:1px solid #44474e; border-radius:8px; padding:6px; width:190px; box-shadow:0 6px 20px #0008; }
+  .pop span { display:block; padding:3px 6px; border-radius:4px; }
+  .pop span:first-child { background:#3b4a6b; }
+  .pop small { color:#8b8e95; display:block; padding:0 6px 4px; }
+</style>
+
+<h2>작업 흐름 띠: 어떤 모양이 맞을까요?</h2>
+<p class="subtitle">입력창 바로 위, 지금 ponytail 띠 자리입니다. 예시 상황: 파일을 고친 뒤 → 지금 단계는 "리뷰"</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>단계 표시 + 지금 단계 버튼</h3>
+      <p>단계 이름이 한 줄로 늘 보이고, 오른쪽에 지금 단계에서 쓸 스킬 2~3개가 나옵니다. 단계 이름을 누르면 그 단계의 버튼으로 바뀝니다.</p>
+      <div class="cmp">
+        <div class="band">
+          <span class="step done">구상</span><span class="sep">›</span>
+          <span class="step done">명세</span><span class="sep">›</span>
+          <span class="step done">구현</span><span class="sep">›</span>
+          <span class="step on">리뷰</span><span class="sep">›</span>
+          <span class="step">마무리</span>
+          <span class="grow"></span>
+          <span class="chip main">코드 리뷰</span><span class="chip">구조 개선</span><span class="muted">⌄</span>
+        </div>
+        <div class="input">무엇을 할까요?</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>버튼만 (단계는 작게)</h3>
+      <p>지금 상황에 맞는 버튼만 보입니다. 단계는 앞에 작은 글자로만 표시하고, "모든 스킬"을 누르면 전체 목록이 열립니다. 가장 조용한 안입니다.</p>
+      <div class="cmp">
+        <div class="band">
+          <span class="muted">리뷰 단계</span>
+          <span class="chip main">코드 리뷰</span><span class="chip">구조 개선</span><span class="chip">PR 쓰기</span>
+          <span class="grow"></span>
+          <span class="muted">모든 스킬 ⌄</span>
+        </div>
+        <div class="input">무엇을 할까요?</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>단계마다 메뉴</h3>
+      <p>단계 이름 자체가 메뉴입니다. 누르면 그 단계의 스킬이 위로 열립니다. 지금 단계만 강조합니다. 버튼은 따로 없어서 클릭이 한 번 더 듭니다.</p>
+      <div class="cmp">
+        <div class="band" style="padding-top:150px">
+          <span class="step done">구상 ⌄</span>
+          <span class="step done">명세 ⌄</span>
+          <span class="step done">구현 ⌄</span>
+          <span class="menu"><span class="step on">리뷰 ⌄</span>
+            <span class="pop"><small>리뷰</small><span>코드 리뷰 · /code-review</span><span>구조 개선 · /improve-codebase-architecture</span><span>ponytail 리뷰 · /ponytail-review</span></span>
+          </span>
+          <span class="step">마무리 ⌄</span>
+        </div>
+        <div class="input">무엇을 할까요?</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3 style="margin-top:28px">펼쳤을 때 (세 안 공통)</h3>
+<p class="subtitle">⌄를 누르면 사용자가 직접 부르는 스킬이 단계별로 다 보입니다. 단계 묶음은 제 추측입니다.</p>
+<div class="mockup">
+  <div class="mockup-body">
+    <div class="cmp">
+      <div class="panel">
+        <div><h5>구상</h5><span>grill-me</span><span>grill-with-docs</span><span>prototype</span><span>research</span></div>
+        <div><h5>명세</h5><span>to-spec</span><span>to-tickets</span><span>wayfinder</span></div>
+        <div><h5>구현</h5><span>implement</span><span>tdd</span><span>diagnosing-bugs</span></div>
+        <div><h5 class="on">리뷰</h5><span>code-review</span><span>improve-codebase-architecture</span><span>ponytail-review</span></div>
+        <div><h5>마무리</h5><span>pr</span><span>handoff</span><span>retro</span></div>
+      </div>
+      <div class="input">무엇을 할까요?</div>
+    </div>
+  </div>
+</div>

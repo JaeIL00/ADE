@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>09 통합 터미널 · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    /* ---------- 09 페이지 전용 (.p09-) ---------- */
+    /* 탭 상태 점: 실행 중 / 비정상 종료 */
+    .p09-tabdot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+    .p09-tabdot.run { background: var(--success); }
+    .p09-tabdot.fail { background: var(--danger); }
+    .term-tab .claude-mark { width: 12px; height: 12px; }
+    .term-tab .spinner { width: 10px; height: 10px; }
+    .term-tab.is-hover { background: var(--bg-hover); color: var(--text-primary); }
+    /* 하단 패널 2단 탭: 1단 = 터미널·문제·작업(.active), 2단 = 터미널 세션(.p09-cur) */
+    .term-tab.p09-cur { background: var(--bg-hover); color: var(--text-primary); }
+    .p09-focus .term-tab.p09-cur { background: var(--accent-subtle); }
+    .p09-unfocus .term-body .sel { background: var(--bg-selected-inactive); }
+    .p09-cursor-hollow { background: transparent; box-shadow: inset 0 0 0 1px var(--text-secondary); }
+    .p09-cwd { font: 400 11px/14px var(--font-mono); color: var(--text-tertiary); margin-right: var(--space-3); }
+
+    /* ANSI 배경 배지 (vitest RUN / PASS / FAIL) — 콘텐츠 표현 */
+    .term-body .p09-bg-red { background: var(--ansi-red); color: var(--bg-surface); font-weight: 700; }
+    .term-body .p09-bg-green { background: var(--ansi-green); color: var(--bg-surface); font-weight: 700; }
+    .term-body .p09-bg-cyan { background: var(--ansi-cyan); color: var(--bg-surface); font-weight: 700; }
+    .term-body b { font-weight: 700; }
+    .term-body .p09-rerun { color: var(--text-tertiary); font-style: italic; }
+
+    /* 닫힘 → 열림 주석 */
+    .p09-ghost { position: absolute; border: 1.5px dashed var(--accent); border-radius: var(--radius-sm); background: var(--accent-subtle); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); color: var(--accent); font: 600 13px/18px var(--font-ui); z-index: 8; }
+    .p09-ghost .p09-sub { font: 400 12px/16px var(--font-ui); color: var(--text-secondary); text-align: center; max-width: 100%; padding: 0 var(--space-6); }
+    .p09-timeline { display: flex; align-items: flex-end; gap: var(--space-5); margin-top: var(--space-3); }
+    .p09-step { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); font: 500 11px/14px var(--font-ui); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .p09-step i { display: block; width: 72px; border-radius: 3px 3px 0 0; background: var(--accent); opacity: 0.35; }
+    .p09-step:last-child i { opacity: 0.9; }
+
+    /* 종료 안내 바 (터미널 하단) */
+    .terminal .banner.p09-exitbar { flex: none; }
+
+    /* 떠 있는 버튼 */
+    .p09-float { position: absolute; z-index: 12; display: inline-flex; align-items: center; gap: var(--space-3); height: var(--control-md); padding: 0 var(--space-3) 0 var(--space-4); border-radius: var(--radius-md); font: 500 12px/1 var(--font-ui); white-space: nowrap; }
+    .p09-float svg.lucide { width: 14px; height: 14px; color: var(--accent); }
+
+    /* 근접 프레임 공통 */
+    .p09-flow { display: flex; align-items: center; gap: var(--space-6); flex: 1; min-height: 0; }
+    .p09-arrow { color: var(--text-tertiary); flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); font: 500 11px/14px var(--font-ui); }
+    .p09-caption { font: 600 11px/14px var(--font-ui); color: var(--text-tertiary); letter-spacing: 0.02em; margin-bottom: var(--space-3); }
+    /* 근접 프레임: 하단 패널 카드(.terminal) 자체가 떠 있는 패널 — 래퍼는 위치 기준만 */
+    .p09-panel { position: relative; display: flex; flex-direction: column; }
+    .p09-panel > .terminal { margin-top: 0; flex: 1; min-height: 0; }
+    /* 최대화: 하단 패널이 검토 패널 전체 */
+    .main.p09-max { grid-template-rows: minmax(0, 1fr); }
+    .main.p09-max > .terminal { margin-top: 0; }
+    /* 탭이 3개 이상인 프레임: 검토 패널 640 (대화 492) */
+    .app.p09-wide { --review-w: 640px; }
+    .app.p09-wider { --review-w: 700px; }
+    .term-tab .p09-tname { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* 탭은 줄바꿈·찌그러짐 없이 (넘치면 가로 스크롤) */
+    .term-tabs > :not(.spacer) { flex: none; white-space: nowrap; }
+    .p09-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-7); flex: 1; min-height: 0; }
+    .p09-col { display: flex; flex-direction: column; min-height: 0; }
+    .p09-chatcol { background: var(--bg-surface); border-radius: var(--radius-pane); box-shadow: inset 0 0 0 1px var(--separator); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); }
+    .tool-foot .p09-actions { margin-left: auto; display: flex; gap: var(--space-1); }
+    .tool.is-hover { box-shadow: inset 0 0 0 1px var(--separator-strong); }
+    .p09-errdetail { width: 460px; text-align: left; }
+    .p09-errdetail .code { padding: var(--space-3) var(--space-4); white-space: pre; }
+  </style>
+</head>
+<body>
+<main class="board">
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="09-A 열기 · 시작" data-desc="TM-01 · TM-02 · TM-04. v0.2에서 터미널은 <b>하단 패널의 "터미널" 탭</b>입니다 (탭: 터미널 / 문제 / 작업). 하단 패널은 오른쪽 검토 패널 안, 에디터 카드 아래 6px 간격으로 떠 있는 카드입니다(x 934~1434, y 589~870). 터미널은 xterm.js + node-pty. 작업 디렉터리는 프로젝트 루트, 셸은 사용자 기본 셸을 로그인 셸(-l)로 실행해 PATH 등 로그인 환경을 그대로 불러옵니다. ⌃` 로 열고 닫아도 pty는 유지됩니다.">
+
+    <div class="frame" data-name="09-01 터미널 닫힘 → ⌃` 로 열기" data-prd="TM-04" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar hide-bottom></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main no-term"><x-editor></x-editor></div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        <div class="tooltip" style="left:1334px;top:40px" data-spec="툴팁 / 터미널 토글">터미널 열기<span class="kbd">⌃`</span></div>
+      </div>
+      <div class="p09-ghost" style="left:934px;top:589px;width:500px;height:281px" data-spec="주석 / 열림 영역 (목업 전용)" data-note="실제 UI 아님. 열리면 이 영역을 터미널이 차지">
+        <div class="row-flex" style="gap:var(--space-3);"><i data-lucide="panel-bottom" class="i20"></i>⌃` → 아래에서 slide-up</div>
+        <div class="p09-sub">검토 패널 높이의 35% (287px, 마지막 크기 기억) · <b>--duration-slow 360ms</b> · <b>--ease-standard</b></div>
+        <div class="p09-timeline">
+          <div class="p09-step"><i style="height:8px"></i>0ms</div>
+          <div class="p09-step"><i style="height:26px"></i>120ms</div>
+          <div class="p09-step"><i style="height:44px"></i>240ms</div>
+          <div class="p09-step"><i style="height:52px"></i>360ms</div>
+        </div>
+      </div>
+      <span class="pin" style="left:1308px;top:42px">1</span>
+      <span class="pin" style="left:923px;top:578px">2</span>
+      <div class="notes">
+        <p><b>상황</b>: 터미널이 닫힌 상태에서 <code>⌃`</code>, 타이틀 바의 <code>panel-bottom</code> 토글, 또는 메뉴 보기 › 터미널.</p>
+        <p><span class="pin-ref">1</span>타이틀 바 패널 토글 캡슐 그룹의 <code>panel-bottom</code> (닫힘 = 채움 없음). 툴팁에 단축키.</p>
+        <p><span class="pin-ref">2</span><b>검토 패널 안에서</b> 에디터 카드 높이가 줄고, 6px 아래에 하단 패널 카드가 아래에서 올라옵니다. 가운데 대화 패널은 세로 전체를 유지. 에디터 내용은 위로 밀리지 않고 아래가 가려지는 방식(커서 줄이 가려지면 스크롤 보정).</p>
+        <ul>
+          <li>열기 360ms <code>--ease-standard</code> · 닫기 240ms <code>--ease-exit</code> · 동작 줄이기 = 크로스페이드</li>
+          <li>열리면 포커스가 터미널로 이동. 다시 <code>⌃`</code> = 닫고 이전 포커스(에디터)로 복귀</li>
+          <li>처음 여는 경우 → 09-02 셸 시작 / 이전에 열었던 경우 → 스크롤백·커서 그대로 복원</li>
+          <li><code>⌃`</code>는 하단 패널의 "터미널" 탭으로 엽니다. 타이틀 바 토글은 마지막 탭(터미널/문제/작업)으로 엽니다.</li>
+          <li>검토 패널이 접혀 있으면(대화 집중) 검토 패널을 먼저 마지막 너비로 펼친 뒤 하단 패널을 엽니다.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="09-02 첫 열림 · 셸 시작" data-prd="TM-01, TM-02" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main">
+            <x-editor></x-editor>
+            <section class="terminal" data-component="TerminalPanel" data-note="xterm.js + node-pty · 하단 패널 탭 바 32px (--bar-md) · 본문 SF Mono 12.5/17 · 스크롤백 10,000줄">
+              <div class="term-tabs">
+                <div class="term-tab active" data-spec="하단 패널 탭 / 터미널"><i data-lucide="square-terminal" class="i12"></i>터미널</div><div class="term-tab"><i data-lucide="circle-dot" class="i12"></i>문제 <span class="count-badge muted">0</span></div><div class="term-tab"><i data-lucide="server" class="i12"></i>작업 <span class="count-badge muted">1</span></div><span class="pane-tabs-sep"></span>
+                <div class="term-tab p09-cur" data-spec="터미널 탭 / 활성" data-note="이름 = 실행 중인 전경 프로세스 이름 (zsh → npm 등 자동 변경). 이름 변경 시 고정"><i data-lucide="square-terminal" class="i12"></i>zsh<span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="icon-btn" title="새 터미널 ⌃⇧`" aria-label="새 터미널"><i data-lucide="plus" class="i14"></i></div>
+                <div class="icon-btn" title="셸 선택 · 분할" aria-label="셸 선택 · 분할"><i data-lucide="chevron-down" class="i14"></i></div>
+                <div class="spacer"></div>
+                <div class="icon-btn" title="최대화 ⌘⇧M" aria-label="최대화"><i data-lucide="chevron-up" class="i14"></i></div>
+                <div class="icon-btn" title="하단 패널 닫기 ⌃`" aria-label="하단 패널 닫기"><i data-lucide="x" class="i14"></i></div>
+              </div>
+              <div class="term-body" data-spec="터미널 본문 / 셸 시작 직후"><span class="dim">Last login: Wed Sep 23 10:12:04 on ttys003</span>
+<span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> <span class="dim">(feat/login-form)</span> $ <span class="term-cursor"></span></div>
+            </section>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        <div class="tooltip" style="left:1164px;top:623px" data-spec="탭 툴팁">zsh -l · PID 48213<span class="kbd">~/project/my-app</span></div>
+      </div>
+      <span class="pin" style="left:1188px;top:566px">1</span>
+      <span class="pin" style="left:1392px;top:624px">2</span>
+      <span class="pin" style="left:923px;top:648px">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 프로젝트에서 터미널을 처음 열 때 (09-01에서 이어짐).</p>
+        <p><span class="pin-ref">1</span><b>세션 탭 zsh</b>: <code>$SHELL</code>(zsh)을 <code>-l</code> 로그인 셸로 spawn → <code>~/.zprofile</code>, <code>~/.zshrc</code>의 PATH·nvm·alias가 그대로 적용 (TM-02). 탭 hover 툴팁에 명령·PID.</p>
+        <p><span class="pin-ref">2</span><b>cwd</b>: 프로젝트 루트. 좁은 하단 패널(500px)에서는 탭 바에 두지 않고 세션 탭 툴팁에 표시, 최대화하면 탭 바 오른쪽에 표시(09-04). 셸에서 <code>cd</code>하면 갱신 (OSC 7).</p>
+        <p><span class="pin-ref">3</span>프롬프트는 사용자 셸 설정 그대로 렌더 (앱이 꾸미지 않음). 커서 블록 <code>--accent</code>, 동작 줄이기 시 깜빡임 끔.</p>
+        <ul>
+          <li>셸이 400ms 안에 첫 출력을 내지 않으면 본문 가운데 12px 스피너 + "셸 시작 중…" 표시</li>
+          <li>환경 변수: 로그인 환경 + <code>TERM=xterm-256color</code>, <code>CLAUDE_ADE=1</code> 추가</li>
+          <li>실패 시 → 09-09</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="09-B 탭 · 크기" data-desc="TM-03 · TM-04. 하단 패널 탭 바는 2단입니다: <b>터미널 · 문제 · 작업</b> | 구분 | <b>터미널 세션 탭</b>(zsh, npm run dev…). 하단 패널 높이 120px ~ 검토 패널의 80%, 최대화하면 하단 패널이 검토 패널 전체를 차지합니다. 세션이 3개 이상인 목업은 검토 패널을 640px로 넓혀 표시.">
+
+    <div class="frame" data-name="09-03 여러 탭 · 실행 중 표시 · 우클릭 메뉴" data-prd="TM-03" style="width:1440px;height:900px">
+      <div class="app p09-wide">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main" style="--term-h:300px">
+            <x-editor></x-editor>
+            <section class="terminal" data-component="TerminalPanel">
+              <div class="term-tabs" data-component="TerminalTabs" data-note="탭 높이 22px · --radius-sm · 드래그로 순서 변경 · ⌘⇧[ ] 이동">
+                <div class="term-tab active" data-spec="하단 패널 탭 / 터미널"><i data-lucide="square-terminal" class="i12"></i>터미널</div><div class="term-tab"><i data-lucide="circle-dot" class="i12"></i>문제 <span class="count-badge muted">0</span></div><div class="term-tab"><i data-lucide="server" class="i12"></i>작업 <span class="count-badge muted">1</span></div><span class="pane-tabs-sep"></span>
+                <div class="term-tab"><i data-lucide="square-terminal" class="i12"></i>zsh<span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="term-tab p09-cur" data-spec="터미널 탭 / 실행 중" data-note="장기 실행 프로세스(전경 프로세스가 셸이 아님)면 6px --success 점. 닫을 때 종료 확인"><i data-lucide="square-terminal" class="i12"></i>npm run dev<span class="p09-tabdot run"></span><span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="term-tab is-hover"><i data-lucide="square-terminal" class="i12"></i>zsh (2)<span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="icon-btn" title="새 터미널 ⌃⇧`" aria-label="새 터미널"><i data-lucide="plus" class="i14"></i></div>
+                <div class="icon-btn" title="셸 선택 · 분할" aria-label="셸 선택 · 분할"><i data-lucide="chevron-down" class="i14"></i></div>
+                <div class="spacer"></div>
+                <div class="icon-btn" title="최대화 ⌘⇧M" aria-label="최대화"><i data-lucide="chevron-up" class="i14"></i></div>
+                <div class="icon-btn" title="하단 패널 닫기 ⌃`" aria-label="하단 패널 닫기"><i data-lucide="x" class="i14"></i></div>
+              </div>
+              <div class="term-body"><span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> <span class="dim">(feat/login-form)</span> $ npm run dev
+
+<span class="dim">&gt; my-app@0.1.0 dev</span>
+<span class="dim">&gt; vite</span>
+
+  <span class="green"><b>VITE</b> v7.1.3</span>  <span class="dim">ready in</span> <b>412</b> <span class="dim">ms</span>
+
+  <span class="green">➜</span>  <b>Local</b>:   <span class="cyan">http://localhost:<b>5173</b>/</span>
+  <span class="green">➜</span>  <span class="dim"><b>Network</b>: use --host to expose</span>
+  <span class="green">➜</span>  <span class="dim">press <b>h + enter</b> to show help</span>
+<span class="dim">10:14:22</span> <span class="cyan"><b>[vite]</b></span> <span class="green">hmr update</span> <span class="dim">/src/components/LoginForm.tsx</span>
+<span class="dim">10:14:40</span> <span class="cyan"><b>[vite]</b></span> <span class="green">hmr update</span> <span class="dim">/src/components/LoginForm.tsx</span> <span class="yellow">(x2)</span>
+<span class="term-cursor"></span></div>
+            </section>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        <div class="menu glass-l3" style="left:1096px;top:608px;width:240px" data-component="TerminalTabMenu" data-note="L3 메뉴 · 탭 우클릭 · 등장 --duration-base --ease-spring">
+          <div class="menu-item on"><i data-lucide="pencil" class="i14"></i>이름 변경…</div>
+          <div class="menu-item"><i data-lucide="columns-2" class="i14"></i>오른쪽으로 분할<span class="kbd">⌘\</span></div>
+          <div class="menu-item"><i data-lucide="copy" class="i14"></i>탭 복제</div>
+          <div class="menu-sep"></div>
+          <div class="menu-item"><i data-lucide="paperclip" class="i14"></i>출력을 채팅에 첨부</div>
+          <div class="menu-item"><i data-lucide="eraser" class="i14"></i>출력 지우기</div>
+          <div class="menu-sep"></div>
+          <div class="menu-item danger-item"><i data-lucide="circle-stop" class="i14"></i>프로세스 종료<span class="kbd">⌃C</span></div>
+          <div class="menu-item danger-item"><i data-lucide="x" class="i14"></i>터미널 종료<span class="kbd">⌘W</span></div>
+        </div>
+      </div>
+      <span class="pin" style="left:1180px;top:556px">1</span>
+      <span class="pin" style="left:1262px;top:556px">2</span>
+      <span class="pin" style="left:1343px;top:612px">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 탭 3개 (zsh · <code>npm run dev</code> 실행 중 · zsh (2)). <code>npm run dev</code> 탭을 우클릭.</p>
+        <p><span class="pin-ref">1</span><b>세션 탭 실행 중 점</b> 6px <code>--success</code>: 전경 프로세스가 셸이 아닐 때. 탭 이름은 전경 프로세스 명령으로 자동 변경.</p>
+        <p><span class="pin-ref">2</span>hover 탭: <code>--bg-hover</code>, 닫기 버튼은 항상 표시(작은 탭이라 hover 의존 X).</p>
+        <p><span class="pin-ref">3</span><b>우클릭 메뉴</b>: 이름 변경 · 분할 · 복제 / 첨부 · 지우기 / 프로세스 종료(<code>SIGINT</code>) · 터미널 종료(pty kill).</p>
+        <ul>
+          <li>실행 중 탭을 닫으면 확인: "npm run dev가 실행 중입니다. 종료할까요?" [취소] [종료] (R2, 기본 포커스 취소)</li>
+          <li>새 탭 <code>⌃⇧`</code> · 탭 이동 <code>⌘⇧[ ]</code> · 이름 변경은 탭 더블클릭</li>
+          <li>분할: 한 탭 안에서 좌우 2개까지, 사이 리사이저 1px</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="09-04 터미널 최대화" data-prd="TM-04" style="width:1440px;height:900px">
+      <div class="app p09-wide">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main p09-max" data-spec="검토 패널 / 하단 패널 최대화" data-note="에디터 카드를 숨기고 하단 패널이 검토 패널 전체를 차지. 에디터 상태(스크롤·선택)는 유지">
+            <section class="terminal" data-component="BottomPanel">
+              <div class="term-tabs">
+                <div class="term-tab active" data-spec="하단 패널 탭 / 터미널"><i data-lucide="square-terminal" class="i12"></i>터미널</div><div class="term-tab"><i data-lucide="circle-dot" class="i12"></i>문제 <span class="count-badge muted">0</span></div><div class="term-tab"><i data-lucide="server" class="i12"></i>작업 <span class="count-badge muted">1</span></div><span class="pane-tabs-sep"></span>
+                <div class="term-tab"><i data-lucide="square-terminal" class="i12"></i>zsh<span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="term-tab p09-cur"><i data-lucide="square-terminal" class="i12"></i>npm run dev<span class="p09-tabdot run"></span><span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="icon-btn" title="새 터미널 ⌃⇧`" aria-label="새 터미널"><i data-lucide="plus" class="i14"></i></div>
+                <div class="icon-btn" title="셸 선택 · 분할" aria-label="셸 선택 · 분할"><i data-lucide="chevron-down" class="i14"></i></div>
+                <div class="spacer"></div>
+                <span class="p09-cwd">~/project/my-app</span>
+                <div class="icon-btn is-active" title="복원 ⌘⇧M" aria-label="복원" data-spec="최대화 해제 버튼" data-note="chevron-up → chevron-down. 탭 바 더블클릭으로도 토글"><i data-lucide="chevron-down" class="i14"></i></div>
+                <div class="icon-btn" title="하단 패널 닫기 ⌃`" aria-label="하단 패널 닫기"><i data-lucide="x" class="i14"></i></div>
+              </div>
+              <div class="term-body"><span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> <span class="dim">(feat/login-form)</span> $ npm run dev
+
+<span class="dim">&gt; my-app@0.1.0 dev</span>
+<span class="dim">&gt; vite</span>
+
+  <span class="green"><b>VITE</b> v7.1.3</span>  <span class="dim">ready in</span> <b>412</b> <span class="dim">ms</span>
+
+  <span class="green">➜</span>  <b>Local</b>:   <span class="cyan">http://localhost:<b>5173</b>/</span>
+  <span class="green">➜</span>  <span class="dim"><b>Network</b>: use --host to expose</span>
+  <span class="green">➜</span>  <span class="dim">press <b>h + enter</b> to show help</span>
+<span class="dim">10:14:22</span> <span class="cyan"><b>[vite]</b></span> <span class="green">hmr update</span> <span class="dim">/src/components/LoginForm.tsx</span>
+<span class="dim">10:14:40</span> <span class="cyan"><b>[vite]</b></span> <span class="green">hmr update</span> <span class="dim">/src/components/LoginForm.tsx</span> <span class="yellow">(x2)</span>
+<span class="dim">10:15:03</span> <span class="cyan"><b>[vite]</b></span> <span class="green">hmr update</span> <span class="dim">/src/hooks/useAuth.mts</span>
+<span class="dim">10:16:11</span> <span class="cyan"><b>[vite]</b></span> <span class="yellow">page reload</span> <span class="dim">src/api/auth.mts</span>
+<span class="dim">10:16:12</span> <span class="cyan"><b>[vite]</b></span> <span class="green">hmr update</span> <span class="dim">/src/App.tsx</span>
+<span class="term-cursor"></span></div>
+            </section>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:1380px;top:28px">1</span>
+      <span class="pin" style="left:1100px;top:300px">2</span>
+      <div class="notes">
+        <p><b>상황</b>: 터미널 탭 바의 최대화 버튼, 탭 바 빈 곳 더블클릭, 또는 <code>⌘⇧M</code>. 긴 빌드·테스트 로그를 볼 때.</p>
+        <p><span class="pin-ref">1</span>최대화 버튼이 복원 아이콘(<code>chevron-down</code>)으로 바뀜 · 툴팁 "복원 ⌘⇧M".</p>
+        <p><span class="pin-ref">2</span><b>하단 패널이 검토 패널 전체</b>를 차지 (에디터 카드 자리까지, 위 6px 간격 없음). 가운데 대화·사이드 패널은 그대로. 탭 바에 여유가 생겨 cwd를 표시.</p>
+        <ul>
+          <li>전환 <code>--duration-slow</code> 360ms · xterm <code>fit()</code>은 전환 종료 후 1회 (중간 리플로 방지)</li>
+          <li>최대화 중 파일을 열면(탐색기·대화의 경로·턴 변경 요약 클릭) 자동으로 복원 후 에디터 표시</li>
+          <li>문제·작업 탭도 같은 방식으로 최대화 (하단 패널 단위)</li>
+          <li>복원 시 이전 높이(예: 240px)로 돌아감</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="09-C 채팅과 연결" data-desc="TM-05 · TM-06. Claude의 Bash 호출을 사용자 터미널에서 다시 실행하고, 터미널 출력을 채팅 컨텍스트로 보냅니다.">
+
+    <div class="frame" data-name="09-05 Bash 카드 hover → 터미널에서 다시 실행" data-prd="TM-05, CH-03" style="width:960px;height:560px">
+      <div class="cmp">
+        <div class="p09-cols">
+          <div class="p09-col">
+            <div class="p09-caption">기본</div>
+            <div class="p09-chatcol">
+              <div class="tool r2" data-component="ToolCard" data-spec="도구 카드 / R2 Bash (펼침)">
+                <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm test</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-down" class="chev"></i></div>
+                <div class="tool-body"><div class="bash-out"><span class="c-tertiary">$</span> npm test
+
+ <span class="c-success">✓</span> src/api/auth.test.mts <span class="c-tertiary">(3 tests)</span>
+ <span class="c-success">✓</span> src/hooks/useAuth.test.mts <span class="c-tertiary">(5 tests)</span>
+ <span class="c-success">✓</span> src/components/LoginForm.test.tsx <span class="c-tertiary">(4 tests)</span>
+
+ Tests  <span class="c-success">12 passed</span> (12)</div></div>
+                <div class="tool-foot"><span class="mono">exit 0 · 3.2s</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="p09-col">
+            <div class="p09-caption">hover (또는 카드 포커스)</div>
+            <div class="p09-chatcol">
+              <div class="tool r2 is-hover" data-component="ToolCard" data-spec="도구 카드 / R2 Bash · hover">
+                <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm test</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-down" class="chev"></i></div>
+                <div class="tool-body"><div class="bash-out"><span class="c-tertiary">$</span> npm test
+
+ <span class="c-success">✓</span> src/api/auth.test.mts <span class="c-tertiary">(3 tests)</span>
+ <span class="c-success">✓</span> src/hooks/useAuth.test.mts <span class="c-tertiary">(5 tests)</span>
+ <span class="c-success">✓</span> src/components/LoginForm.test.tsx <span class="c-tertiary">(4 tests)</span>
+
+ Tests  <span class="c-success">12 passed</span> (12)</div></div>
+                <div class="tool-foot"><span class="mono">exit 0 · 3.2s</span>
+                  <div class="p09-actions">
+                    <div class="icon-btn" title="명령 복사 ⌘C" aria-label="명령 복사"><i data-lucide="copy" class="i14"></i></div>
+                    <button class="btn sm plain is-hover" data-spec="터미널에서 다시 실행 (TM-05)" data-note="카드 hover·포커스 시 표시 (--duration-instant 페이드). 키보드: 카드 포커스 후 ⌘⏎"><i data-lucide="square-terminal" class="i14"></i>터미널에서 다시 실행<span class="kbd">⌘⏎</span></button>
+                  </div>
+                </div>
+              </div>
+              <div class="tooltip" style="position:relative;align-self:flex-end" data-spec="툴팁">새 터미널 탭에서 <span class="mono">npm test</span> 실행 · cwd ~/project/my-app</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:820px;top:204px">1</span>
+      <span class="pin" style="left:703px;top:204px">2</span>
+      <div class="notes">
+        <p><b>상황</b>: 채팅의 Bash 도구 카드(완료·실패 모두)에 마우스를 올리거나 키보드로 포커스.</p>
+        <p><span class="pin-ref">1</span><b>터미널에서 다시 실행</b> Plain small · 아이콘 <code>square-terminal</code>. 툴팁에 실제로 실행할 명령과 cwd.</p>
+        <p><span class="pin-ref">2</span>명령 복사 아이콘 버튼. 두 버튼 모두 hover에서만 보이지만 포커스로도 드러나야 함 (마우스 전용 금지).</p>
+        <ul>
+          <li>Claude가 다른 cwd에서 실행한 명령이면 <code>cd &lt;dir&gt; &amp;&amp; </code>를 앞에 붙여 실행</li>
+          <li>실행 중인 카드에서는 비활성 + 툴팁 "Claude가 실행 중입니다."</li>
+          <li>전이: 클릭 → 09-06 (터미널이 닫혀 있으면 열고, 새 탭 생성)</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="09-06 다시 실행 결과 · 새 탭 claude: npm test" data-prd="TM-05" style="width:1440px;height:900px">
+      <div class="app p09-wider no-side">
+        <x-titlebar hide-side></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active=""></x-activitybar>
+          <div class="main" style="--term-h:320px">
+            <x-editor></x-editor>
+            <section class="terminal" data-component="TerminalPanel">
+              <div class="term-tabs">
+                <div class="term-tab active" data-spec="하단 패널 탭 / 터미널"><i data-lucide="square-terminal" class="i12"></i>터미널</div><div class="term-tab"><i data-lucide="circle-dot" class="i12"></i>문제 <span class="count-badge muted">0</span></div><div class="term-tab"><i data-lucide="server" class="i12"></i>작업 <span class="count-badge muted">1</span></div><span class="pane-tabs-sep"></span>
+                <div class="term-tab"><i data-lucide="square-terminal" class="i12"></i>zsh<span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="term-tab"><i data-lucide="square-terminal" class="i12"></i>npm run dev<span class="p09-tabdot run"></span><span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="term-tab p09-cur" data-spec="터미널 탭 / Claude 명령 다시 실행" data-note="아이콘 = Claude 마크 12px · 이름 'claude: {명령}' (24자 넘으면 말줄임) · 실행 중 점"><i class="claude-mark"></i><span class="p09-tname" title="claude: npm test">claude: npm test</span><span class="p09-tabdot run"></span><span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="icon-btn" title="새 터미널 ⌃⇧`" aria-label="새 터미널"><i data-lucide="plus" class="i14"></i></div>
+                <div class="icon-btn" title="셸 선택 · 분할" aria-label="셸 선택 · 분할"><i data-lucide="chevron-down" class="i14"></i></div>
+                <div class="spacer"></div>
+                <div class="icon-btn" title="최대화 ⌘⇧M" aria-label="최대화"><i data-lucide="chevron-up" class="i14"></i></div>
+                <div class="icon-btn" title="하단 패널 닫기 ⌃`" aria-label="하단 패널 닫기"><i data-lucide="x" class="i14"></i></div>
+              </div>
+              <div class="term-body"><span class="p09-rerun"># Claude의 Bash 호출을 다시 실행 · 14:35</span>
+<span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> <span class="dim">(feat/login-form)</span> $ npm test
+
+<span class="dim">&gt; my-app@0.1.0 test</span>
+<span class="dim">&gt; vitest run</span>
+
+ <span class="p09-bg-cyan"> RUN </span> <span class="cyan">v3.2.4</span> <span class="dim">/Users/jay/project/my-app</span>
+
+ <span class="green">✓</span> src/api/auth.test.mts <span class="dim">(3 tests)</span> <span class="yellow">12ms</span>
+ <span class="green">✓</span> src/hooks/useAuth.test.mts <span class="dim">(5 tests)</span> <span class="yellow">41ms</span>
+ <span class="yellow">❯</span> src/components/LoginForm.test.tsx <span class="dim">(4 tests) 실행 중…</span>
+<span class="term-cursor"></span></div>
+            </section>
+          </div>
+          <x-chat>
+            <template class="messages">
+              <div class="msg-user">테스트 돌려봐.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="tool r2" data-component="ToolCard">
+                  <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm test</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-right" class="chev"></i></div>
+                  <div class="tool-foot"><span class="mono">exit 0 · 3.2s</span><span class="spacer"></span><span class="row-flex" style="gap:var(--space-2);" data-spec="다시 실행 표시" data-note="다시 실행한 카드에는 링크 1줄. 클릭하면 해당 터미널 탭으로 이동"><i data-lucide="square-terminal" class="i12"></i><span class="c-link">claude: npm test 탭에서 실행 중</span></span></div>
+                </div>
+                <div class="md"><p>테스트 12개가 모두 통과했습니다.</p></div>
+              </div>
+            </template>
+            <x-composer></x-composer>
+          </x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:1250px;top:534px">1</span>
+      <span class="pin" style="left:723px;top:590px">2</span>
+      <span class="pin" style="left:710px;top:228px">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 09-05에서 [터미널에서 다시 실행] 클릭. 세션 탭이 3개라 사이드 패널을 닫고(⌘B) 검토 패널을 700px로 넓힌 상태 — 가운데 대화는 액티비티 바 옆에서 6px 떠서 시작.</p>
+        <p><span class="pin-ref">1</span>새 세션 탭 <b>claude: npm test</b> 생성 · 현재 세션 · Claude 마크 아이콘 + 실행 중 점. 하단 패널이 닫혀 있었다면 09-01 애니메이션으로 열리고, 문제·작업 탭에 있었다면 터미널 탭으로 전환.</p>
+        <p><span class="pin-ref">2</span>첫 줄에 출처 주석(이탤릭, <code>--text-tertiary</code>). 사용자 셸에서 실행되므로 사용자 환경(PATH·alias) 기준 결과.</p>
+        <p><span class="pin-ref">3</span>가운데 대화의 원래 카드 하단에 "탭에서 실행 중" 링크 → 클릭 시 하단 패널 해당 세션 탭으로 포커스.</p>
+        <ul>
+          <li>포커스는 터미널로 이동하지 않음 (가운데 대화 입력 흐름 유지). 검토 패널이 접혀 있으면 펼쳐서 하단 패널이 보이게 함</li>
+          <li>종료 후: exit 0 → 점 사라짐 / exit ≠ 0 → 09-08 danger 점</li>
+          <li>같은 명령을 다시 누르면 기존 탭을 재사용하지 않고 새 탭 (이력 보존). 5개 초과 시 오래된 종료 탭부터 정리 제안</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="09-07 출력 선택 → 채팅에 첨부" data-prd="TM-06" style="width:1340px;height:580px">
+      <div class="cmp">
+        <div class="p09-flow">
+          <div class="col-flex" style="flex:1.4;align-self:stretch;min-height:0">
+            <div class="p09-caption">① 출력 선택 — 선택을 마치면 떠 있는 버튼</div>
+            <div class="p09-panel" style="flex:1">
+              <section class="terminal">
+                <div class="term-tabs">
+                  <div class="term-tab active" data-spec="하단 패널 탭 / 터미널"><i data-lucide="square-terminal" class="i12"></i>터미널</div><div class="term-tab"><i data-lucide="circle-dot" class="i12"></i>문제 <span class="count-badge muted">0</span></div><div class="term-tab"><i data-lucide="server" class="i12"></i>작업 <span class="count-badge muted">1</span></div><span class="pane-tabs-sep"></span>
+                  <div class="term-tab p09-cur"><i data-lucide="square-terminal" class="i12"></i>npm run typecheck<span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                  <div class="spacer"></div>
+                </div>
+                <div class="term-body"><span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> $ npm run typecheck
+
+<span class="dim">&gt; tsc --noEmit</span>
+
+<span class="sel"><span class="cyan">src/components/LoginForm.tsx</span>:<span class="yellow">20</span>:<span class="yellow">5</span> - <span class="red">error</span> <span class="dim">TS2345:</span> Argument of type 'string | undefined'  </span>
+<span class="sel">  is not assignable to parameter of type 'string'.                      </span>
+<span class="sel">                                                                        </span>
+<span class="sel"><span class="dim">20</span>     user &amp;&amp; onSuccess(user.id);                                   </span>
+<span class="sel">                      <span class="red">~~~~~~~</span>                                        </span>
+<span class="sel">                                                                        </span>
+<span class="sel"><span class="cyan">src/hooks/useAuth.mts</span>:<span class="yellow">22</span>:<span class="yellow">12</span> - <span class="red">error</span> <span class="dim">TS2322:</span> Type 'User | undefined'</span>
+<span class="sel">  is not assignable to type 'User'.                                    </span>
+
+Found <span class="red">2 errors</span> in 2 files.
+<span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> $ <span class="term-cursor"></span></div>
+              </section>
+              <div class="p09-float glass-l3" style="left:300px;top:247px" data-component="SelectionActions" data-spec="떠 있는 버튼 / 채팅에 첨부 (TM-06)" data-note="선택 끝 아래 8px. 선택 해제·스크롤·Esc 시 사라짐. 복사(⌘C)는 xterm 기본 동작 유지">
+                <i data-lucide="paperclip"></i>채팅에 첨부<span class="kbd">⌘L</span>
+              </div>
+            </div>
+          </div>
+          <div class="p09-arrow"><i data-lucide="arrow-right" class="i20"></i>클릭 · ⌘L</div>
+          <div class="col-flex" style="flex:1;align-self:stretch;justify-content:flex-end">
+            <div class="p09-caption">② 결과 — 입력창에 터미널 출력 칩</div>
+            <div class="composer is-focus" data-component="Composer">
+              <div class="chips">
+                <span class="chip" data-component="ContextChip" data-spec="첨부 칩 / 터미널 출력" data-note="아이콘 square-terminal · '터미널 출력 · N줄'. hover 시 내용 미리보기(최대 12줄), ANSI 색 코드는 제거하고 텍스트만 전송"><span class="ficon"><i data-lucide="square-terminal" class="i14"></i></span><span class="cname">터미널 출력 · 24줄</span><span class="x"><i data-lucide="x" class="i12"></i></span></span>
+              </div>
+              <div class="field">이 타입 오류 고쳐줘<span class="caret"></span></div>
+              <div class="composer-actions">
+                <div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip"></i></div>
+                <div class="icon-btn md" title="스킬 (/)" aria-label="스킬"><i data-lucide="slash"></i></div>
+                <div class="spacer"></div>
+                <button class="send-btn"><i data-lucide="arrow-up"></i></button>
+              </div>
+            </div>
+            <div class="t-callout c-tertiary">전송 시 명령(<code class="mono">npm run typecheck</code>)·cwd·선택한 출력 원문이 함께 전달됩니다.</div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:452px;top:302px">1</span>
+      <span class="pin" style="left:964px;top:396px">2</span>
+      <div class="notes">
+        <p><b>상황</b>: 터미널에서 출력을 드래그 선택 (또는 탭 우클릭 › 출력을 채팅에 첨부 = 마지막 명령의 전체 출력).</p>
+        <p><span class="pin-ref">1</span>떠 있는 버튼 L3 · 28px. 에디터(04-09)와 같은 컴포넌트, 라벨만 "채팅에 첨부".</p>
+        <p><span class="pin-ref">2</span>칩 "터미널 출력 · 24줄" — 줄 수는 선택한 실제 줄 수(빈 줄 포함). 2,000줄 초과 시 앞뒤 1,000줄만 + 칩에 warning "잘림".</p>
+        <ul>
+          <li>선택색: 터미널 포커스 시 <code>--accent-subtle</code> (09-10)</li>
+          <li>비밀 값 추정 패턴(<code>sk-…</code>, <code>AKIA…</code>)이 있으면 칩에 warning 아이콘 + 툴팁 "토큰으로 보이는 값이 포함되어 있습니다."</li>
+          <li>전이: 첨부 → 버튼 사라짐, 선택 유지, 입력창 포커스</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="09-D 종료 · 오류" data-desc="프로세스 종료와 셸 시작 실패. 원인 + 다음 행동을 함께 보여줍니다 (DS 13.1).">
+
+    <div class="frame" data-name="09-08 프로세스 종료 (exit 1)" data-prd="TM-03" style="width:1440px;height:900px">
+      <div class="app p09-wide">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main" style="--term-h:300px">
+            <x-editor></x-editor>
+            <section class="terminal" data-component="TerminalPanel">
+              <div class="term-tabs">
+                <div class="term-tab active" data-spec="하단 패널 탭 / 터미널"><i data-lucide="square-terminal" class="i12"></i>터미널</div><div class="term-tab"><i data-lucide="circle-dot" class="i12"></i>문제 <span class="count-badge muted">0</span></div><div class="term-tab"><i data-lucide="server" class="i12"></i>작업 <span class="count-badge muted">1</span></div><span class="pane-tabs-sep"></span>
+                <div class="term-tab"><i data-lucide="square-terminal" class="i12"></i>zsh<span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="term-tab p09-cur" data-spec="터미널 탭 / 비정상 종료" data-note="exit ≠ 0 이면 6px --danger 점. 탭은 자동으로 닫지 않음 (출력 보존)"><i data-lucide="square-terminal" class="i12"></i>npm run dev<span class="p09-tabdot fail"></span><span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="icon-btn" title="새 터미널 ⌃⇧`" aria-label="새 터미널"><i data-lucide="plus" class="i14"></i></div>
+                <div class="icon-btn" title="셸 선택 · 분할" aria-label="셸 선택 · 분할"><i data-lucide="chevron-down" class="i14"></i></div>
+                <div class="spacer"></div>
+                <div class="icon-btn" title="최대화 ⌘⇧M" aria-label="최대화"><i data-lucide="chevron-up" class="i14"></i></div>
+                <div class="icon-btn" title="하단 패널 닫기 ⌃`" aria-label="하단 패널 닫기"><i data-lucide="x" class="i14"></i></div>
+              </div>
+              <div class="term-body">  <span class="green"><b>VITE</b> v7.1.3</span>  <span class="dim">ready in</span> <b>412</b> <span class="dim">ms</span>
+<span class="dim">10:21:05</span> <span class="cyan"><b>[vite]</b></span> <span class="red">Internal server error:</span> Failed to resolve import "../hooks/useAuth.mjs"
+  from "src/components/LoginForm.tsx". Does the file exist?
+  <span class="dim">Plugin: vite:import-analysis</span>
+  <span class="dim">File: /Users/jay/project/my-app/src/components/LoginForm.tsx:3:24</span>
+<span class="red">error</span> when starting dev server:
+Error: listen EADDRINUSE: address already in use :::5173
+
+<span class="dim">[프로세스가 종료되었습니다 · exit 1 · 10:21:07]</span></div>
+              <div class="banner danger p09-exitbar" data-component="TerminalExitBar" data-spec="종료 안내 바" data-note="32px(--bar-md)부터 · 하단 패널 아래 고정 · exit ≠ 0 에서만. exit 0 은 본문 마지막 줄 안내만(바 없음)">
+                <i data-lucide="octagon-alert"></i>
+                <span class="grow"><b>npm run dev</b>가 종료되었습니다 (exit 1). 포트 5173을 다른 프로세스가 사용 중입니다.</span>
+                <button class="btn sm plain" data-spec="출력 첨부"><i data-lucide="paperclip" class="i14"></i>채팅에 첨부</button>
+                <button class="btn sm secondary is-focus" data-spec="다시 시작" data-note="같은 명령·cwd로 재실행. 포커스된 상태에서 ⏎"><i data-lucide="refresh-cw" class="i14"></i>다시 시작</button>
+              </div>
+            </section>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:1200px;top:554px">1</span>
+      <span class="pin" style="left:783px;top:796px">2</span>
+      <span class="pin" style="left:783px;top:836px">3</span>
+      <span class="pin" style="left:1360px;top:812px">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 탭에서 실행하던 프로세스가 0이 아닌 코드로 종료. (셸 자체를 <code>exit</code>하면 탭을 닫고, 마지막 탭이면 패널도 닫힘.)</p>
+        <p><span class="pin-ref">1</span>세션 탭 점이 <code>--success</code> → <code>--danger</code>. 비활성 탭이어도 유지되어 알아챌 수 있음. 작업 탭(11.22)의 해당 행도 실패 점으로 바뀜.</p>
+        <p><span class="pin-ref">2</span>본문 마지막에 dim 안내 줄: 종료 코드 · 시각.</p>
+        <p><span class="pin-ref">3</span>안내 바: 원인 요약은 출력에서 알려진 패턴(EADDRINUSE, ENOENT, command not found)을 찾을 때만 추가, 못 찾으면 "npm run dev가 종료되었습니다 (exit 1)."만.</p>
+        <p><span class="pin-ref">4</span>[다시 시작] Secondary(<code>refresh-cw</code>) · [채팅에 첨부] Plain(<code>paperclip</code>, 마지막 출력 전체 → 09-07 칩).</p>
+        <p>안내 바는 <code>--bar-md</code>(32px)부터, 좁은 하단 패널에서는 2줄로 늘어남. 본문과의 사이에 선을 두지 않음(배경색으로 구분, 6.2).</p>
+        <ul><li>전이: 다시 시작 → 바 사라짐, 점 <code>--success</code>, 본문에 구분선 후 이어서 출력 / 탭 닫기 → 탭 제거</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="09-09 셸 시작 실패" data-prd="TM-01, TM-02" style="width:1000px;height:820px">
+      <div class="cmp">
+        <div>
+          <div class="p09-caption">① 셸 실행 파일을 찾지 못함 — 터미널을 쓸 수 없음</div>
+          <div class="p09-panel" style="height:380px">
+            <section class="terminal">
+              <div class="term-tabs">
+                <div class="term-tab active" data-spec="하단 패널 탭 / 터미널"><i data-lucide="square-terminal" class="i12"></i>터미널</div><div class="term-tab"><i data-lucide="circle-dot" class="i12"></i>문제 <span class="count-badge muted">0</span></div><div class="term-tab"><i data-lucide="server" class="i12"></i>작업 <span class="count-badge muted">1</span></div><span class="pane-tabs-sep"></span>
+                <div class="term-tab p09-cur"><i data-lucide="square-terminal" class="i12"></i>zshh<span class="p09-tabdot fail"></span><span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="spacer"></div>
+                <div class="icon-btn" title="하단 패널 닫기 ⌃`" aria-label="하단 패널 닫기"><i data-lucide="x" class="i14"></i></div>
+              </div>
+              <div class="empty" data-component="TerminalError" data-spec="빈 상태 / 셸 시작 실패" data-note="xterm 대신 빈 상태 컴포넌트. 32px 아이콘 + 제목 + 원인·행동 1문장 + 버튼">
+                <i data-lucide="octagon-alert" class="i32 c-danger"></i>
+                <div class="t-title2">셸을 시작하지 못했습니다</div>
+                <div class="t-callout"><code class="mono">/bin/zshh</code>를 찾을 수 없습니다 (ENOENT). 설정의 셸 경로를 확인하세요.</div>
+                <div class="row-flex" style="margin-top:var(--space-3);">
+                  <button class="btn secondary">설정 열기</button>
+                  <button class="btn plain" data-note="/bin/zsh 로 1회 시도 (설정은 바꾸지 않음)">기본 셸(/bin/zsh)로 시작</button>
+                </div>
+                <div class="codeblock p09-errdetail" style="margin-top:var(--space-4);">
+                  <div class="cb-head"><i data-lucide="chevron-down" class="i12"></i>자세히<span class="spacer"></span><div class="icon-btn" title="복사 ⌘C" aria-label="복사"><i data-lucide="copy" class="i14"></i></div></div>
+                  <div class="code">spawn /bin/zshh ENOENT
+설정 terminal.shell = "/bin/zshh"
+cwd = /Users/jay/project/my-app</div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+        <div>
+          <div class="p09-caption">② 로그인 환경(PATH)을 불러오지 못함 — 기본 PATH로 시작</div>
+          <div class="p09-panel" style="height:230px">
+            <section class="terminal">
+              <div class="term-tabs">
+                <div class="term-tab active" data-spec="하단 패널 탭 / 터미널"><i data-lucide="square-terminal" class="i12"></i>터미널</div><div class="term-tab"><i data-lucide="circle-dot" class="i12"></i>문제 <span class="count-badge muted">0</span></div><div class="term-tab"><i data-lucide="server" class="i12"></i>작업 <span class="count-badge muted">1</span></div><span class="pane-tabs-sep"></span>
+                <div class="term-tab p09-cur"><i data-lucide="square-terminal" class="i12"></i>zsh<span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="spacer"></div>
+                <div class="icon-btn" title="하단 패널 닫기 ⌃`" aria-label="하단 패널 닫기"><i data-lucide="x" class="i14"></i></div>
+              </div>
+              <div class="banner warning" data-spec="배너 / 로그인 환경 경고" data-note="셸은 실행됐지만 -l 초기화가 5초 안에 끝나지 않거나 오류 → 최소 PATH로 폴백">
+                <i data-lucide="triangle-alert"></i>
+                <span class="grow">로그인 환경을 불러오지 못해 기본 PATH로 시작했습니다. <code class="mono">~/.zprofile</code>의 오류를 확인하세요.</span>
+                <button class="btn sm plain">~/.zprofile 열기</button>
+                <button class="btn sm plain">다시 시작</button>
+              </div>
+              <div class="term-body"><span class="red">/Users/jay/.zprofile:12: command not found: brew</span>
+<span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> $ node -v
+<span class="red">zsh: command not found: node</span>
+<span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> $ <span class="term-cursor"></span></div>
+            </section>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:400px;top:175px">1</span>
+      <span class="pin" style="left:259px;top:262px">2</span>
+      <span class="pin" style="left:12px;top:493px">3</span>
+      <div class="notes">
+        <p><b>상황</b>: ① 설정의 셸 경로가 잘못됐거나 실행 권한 없음(EACCES) · ② 셸은 떴지만 로그인 초기화 스크립트가 실패/타임아웃(5초).</p>
+        <p><span class="pin-ref">1</span>제목 = 결과, 설명 = 원인(오류 코드) + 다음 행동. [설정 열기] → 설정 › 터미널 › 셸 경로에 포커스.</p>
+        <p><span class="pin-ref">2</span>"자세히" 코드 블록은 기본 접힘, 복사 버튼 제공 (이슈 보고용).</p>
+        <p><span class="pin-ref">3</span>② 배너는 탭 바 아래 32px(<code>--bar-md</code>) warning. 사용은 가능하므로 막지 않음. 이 상태에서는 Claude의 Bash 결과와 다를 수 있음을 툴팁으로 안내.</p>
+        <ul><li>탭 점: ① danger (프로세스 없음) · ② 없음</li><li>전이: 설정 수정 후 [다시 시작] → 09-02</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="09-E 포커스 · 다크" data-desc="DS 10.3 포커스 영역 표시 규칙과 다크 테마 ANSI 색 확인.">
+
+    <div class="frame" data-name="09-10 포커스 vs 비포커스" data-prd="TM-01, 10.3" style="width:1200px;height:440px">
+      <div class="cmp">
+        <div class="p09-cols">
+          <div class="p09-col">
+            <div class="p09-caption">포커스 — 선택 --accent-subtle · 커서 채움</div>
+            <div class="p09-panel p09-focus" style="flex:1">
+              <section class="terminal">
+                <div class="term-tabs">
+                  <div class="term-tab active" data-spec="하단 패널 탭 / 터미널"><i data-lucide="square-terminal" class="i12"></i>터미널</div><div class="term-tab"><i data-lucide="circle-dot" class="i12"></i>문제 <span class="count-badge muted">0</span></div><div class="term-tab"><i data-lucide="server" class="i12"></i>작업 <span class="count-badge muted">1</span></div><span class="pane-tabs-sep"></span>
+                  <div class="term-tab p09-cur" data-spec="활성 탭 / 포커스" data-note="--accent-subtle"><i data-lucide="square-terminal" class="i12"></i>zsh<span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                  <div class="term-tab"><i data-lucide="square-terminal" class="i12"></i>npm run dev<span class="p09-tabdot run"></span><span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                  <div class="spacer"></div>
+                </div>
+                <div class="term-body"><span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> $ git status --short
+<span class="sel"> <span class="yellow">M</span> src/App.tsx            </span>
+<span class="sel"> <span class="yellow">M</span> src/components/LoginForm.tsx</span>
+<span class="green">A</span>  src/api/auth.mts
+<span class="red">??</span> src/hooks/useAuth.mts
+<span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> $ <span class="term-cursor" data-spec="커서 / 포커스" data-note="블록 · --accent · 깜빡임 1s (동작 줄이기 시 정지)"></span></div>
+              </section>
+            </div>
+          </div>
+          <div class="p09-col">
+            <div class="p09-caption">비포커스 — 선택 --bg-selected-inactive · 커서 테두리</div>
+            <div class="p09-panel p09-unfocus" style="flex:1">
+              <section class="terminal">
+                <div class="term-tabs">
+                  <div class="term-tab active" data-spec="하단 패널 탭 / 터미널"><i data-lucide="square-terminal" class="i12"></i>터미널</div><div class="term-tab"><i data-lucide="circle-dot" class="i12"></i>문제 <span class="count-badge muted">0</span></div><div class="term-tab"><i data-lucide="server" class="i12"></i>작업 <span class="count-badge muted">1</span></div><span class="pane-tabs-sep"></span>
+                  <div class="term-tab p09-cur" data-spec="활성 탭 / 비포커스" data-note="--bg-selected-inactive (기본값)"><i data-lucide="square-terminal" class="i12"></i>zsh<span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                  <div class="term-tab"><i data-lucide="square-terminal" class="i12"></i>npm run dev<span class="p09-tabdot run"></span><span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                  <div class="spacer"></div>
+                </div>
+                <div class="term-body"><span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> $ git status --short
+<span class="sel"> <span class="yellow">M</span> src/App.tsx            </span>
+<span class="sel"> <span class="yellow">M</span> src/components/LoginForm.tsx</span>
+<span class="green">A</span>  src/api/auth.mts
+<span class="red">??</span> src/hooks/useAuth.mts
+<span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> $ <span class="term-cursor p09-cursor-hollow" data-spec="커서 / 비포커스" data-note="1px 테두리 블록 · 깜빡임 없음 (xterm cursorInactiveStyle: outline)"></span></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:232px;top:50px">1</span>
+      <span class="pin" style="left:240px;top:96px">2</span>
+      <span class="pin" style="left:252px;top:160px">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 키보드 포커스가 터미널에 있을 때(왼쪽)와 에디터·채팅으로 옮겨갔을 때(오른쪽). DS 10.3: 포커스 영역은 <b>선택 색</b>으로만 구분하고 테두리·상단 선을 쓰지 않습니다.</p>
+        <p><span class="pin-ref">1</span>현재 세션 탭 배경: 포커스 <code>--accent-subtle</code> / 비포커스 <code>--bg-hover</code>. 1단 탭("터미널")은 항상 <code>--bg-selected-inactive</code>.</p>
+        <p><span class="pin-ref">2</span>텍스트 선택: 같은 규칙 (xterm <code>selectionBackground</code> / <code>selectionInactiveBackground</code>).</p>
+        <p><span class="pin-ref">3</span>커서: 포커스 = 채운 블록 <code>--accent</code> · 비포커스 = 1px 테두리 <code>--text-secondary</code>.</p>
+        <ul><li>창 비활성(<code>data-window-focus="blur"</code>)에서는 accent가 회색이 되므로 포커스 영역도 자동으로 무채색</li><li>포커스 이동: <code>F6</code> 순환, <code>⌃`</code> 토글, 터미널 클릭</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="09-11 터미널 · 다크 (ANSI 색)" data-prd="TM-01, ST-06" data-theme="dark" style="width:1440px;height:900px">
+      <div class="app p09-wider no-side">
+        <x-titlebar hide-side></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active=""></x-activitybar>
+          <div class="main" style="--term-h:490px">
+            <x-editor></x-editor>
+            <section class="terminal" data-component="TerminalPanel" data-note="xterm 테마 = 토큰에서 생성. ANSI 16색은 macOS Terminal Basic 기준 대비 보정 (DS 11.16)">
+              <div class="term-tabs">
+                <div class="term-tab active" data-spec="하단 패널 탭 / 터미널"><i data-lucide="square-terminal" class="i12"></i>터미널</div><div class="term-tab"><i data-lucide="circle-dot" class="i12"></i>문제 <span class="count-badge muted">0</span></div><div class="term-tab"><i data-lucide="server" class="i12"></i>작업 <span class="count-badge muted">1</span></div><span class="pane-tabs-sep"></span>
+                <div class="term-tab"><i data-lucide="square-terminal" class="i12"></i>zsh<span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="term-tab"><i data-lucide="square-terminal" class="i12"></i>npm run dev<span class="p09-tabdot run"></span><span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="term-tab p09-cur"><i class="claude-mark"></i><span class="p09-tname" title="claude: npm test">claude: npm test</span><span class="p09-tabdot fail"></span><span class="x"><i data-lucide="x" class="i12"></i></span></div>
+                <div class="icon-btn" title="새 터미널 ⌃⇧`" aria-label="새 터미널"><i data-lucide="plus" class="i14"></i></div>
+                <div class="icon-btn" title="셸 선택 · 분할" aria-label="셸 선택 · 분할"><i data-lucide="chevron-down" class="i14"></i></div>
+                <div class="spacer"></div>
+                <div class="icon-btn" title="최대화 ⌘⇧M" aria-label="최대화"><i data-lucide="chevron-up" class="i14"></i></div>
+                <div class="icon-btn" title="하단 패널 닫기 ⌃`" aria-label="하단 패널 닫기"><i data-lucide="x" class="i14"></i></div>
+              </div>
+              <div class="term-body" data-spec="ANSI 출력 / vitest"><span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> <span class="dim">(feat/login-form)</span> $ npm test
+
+<span class="dim">&gt; my-app@0.1.0 test</span>
+<span class="dim">&gt; vitest run</span>
+
+ <span class="p09-bg-cyan"> RUN </span> <span class="cyan">v3.2.4</span> <span class="dim">/Users/jay/project/my-app</span>
+
+ <span class="green">✓</span> src/api/auth.test.mts <span class="dim">(3 tests)</span> <span class="yellow">12ms</span>
+ <span class="green">✓</span> src/hooks/useAuth.test.mts <span class="dim">(5 tests)</span> <span class="yellow">41ms</span>
+ <span class="red">❯</span> src/components/LoginForm.test.tsx <span class="dim">(4 tests |</span> <span class="red">1 failed</span><span class="dim">)</span> <span class="yellow">88ms</span>
+   <span class="green">✓</span> 아이디·비밀번호를 입력받는다
+   <span class="green">✓</span> 제출 시 login을 호출한다
+   <span class="red">× 비밀번호가 8자 미만이면 제출 버튼이 비활성화된다</span>
+   <span class="green">✓</span> 오류 메시지를 role=alert로 표시한다
+
+<span class="red">⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</span>
+
+ <span class="p09-bg-red"> FAIL </span> src/components/LoginForm.test.tsx <span class="dim">&gt;</span> 비밀번호가 8자 미만이면 제출 버튼이 비활성화된다
+<span class="red"><b>AssertionError</b>: expected &lt;button&gt; to be disabled</span>
+ <span class="cyan">❯</span> <span class="magenta">src/components/LoginForm.test.tsx</span>:<span class="yellow">42</span>:<span class="yellow">31</span>
+
+ <span class="dim">Test Files</span>  <span class="red"><b>1 failed</b></span> <span class="dim">|</span> <span class="green"><b>2 passed</b></span> <span class="dim">(3)</span>
+      <span class="dim">Tests</span>  <span class="red"><b>1 failed</b></span> <span class="dim">|</span> <span class="green"><b>11 passed</b></span> <span class="dim">(12)</span>
+   <span class="dim">Duration</span>  1.24s
+
+<span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> <span class="dim">(feat/login-form)</span> $ <span class="term-cursor"></span></div>
+            </section>
+          </div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:1250px;top:364px">1</span>
+      <span class="pin" style="left:723px;top:505px">2</span>
+      <span class="pin" style="left:1140px;top:742px">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 다크 테마에서 Claude가 실행했던 <code>npm test</code>를 다시 실행 → 1개 실패. 탭 점 danger. 사이드 패널 닫힘 · 검토 700px · 하단 패널을 검토 패널의 60%로 키운 상태.</p>
+        <p><span class="pin-ref">1</span>세션 탭: Claude 마크 + danger 점 (exit 1). 안내 바는 이 목업에서 생략 (09-08 참고).</p>
+        <p><span class="pin-ref">2</span>반전 배지(<code>RUN</code>, <code>FAIL</code>): ANSI 배경색 위 글자는 <code>--bg-surface</code>로 반전, 굵게.</p>
+        <p><span class="pin-ref">3</span>파일 경로:줄:열 출력은 링크로 인식 → <code>⌘클릭</code> 시 에디터에서 해당 줄 열기 (04-12와 같은 flash).</p>
+        <ul>
+          <li>다크 ANSI: green <code>#73C991</code> · red <code>#F14C4C</code> · yellow <code>#E2C08D</code> · blue <code>#4FC1FF</code> · magenta <code>#D2A8FF</code> · cyan <code>#56D4DD</code> (토큰)</li>
+          <li>xterm <code>minimumContrastRatio: 4.5</code>로 사용자 셸 테마가 배경과 겹쳐도 가독성 보장</li>
+          <li>배경 <code>--bg-surface</code>(23), dim = <code>--text-tertiary</code></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>07 입력창 · 설정 바 · 스킬 · 첨부 · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+/* 07 페이지 전용 — 토큰만 사용 */
+.p07-stack { display: flex; flex-direction: column; gap: var(--space-2); }
+/* 근접 프레임: 떠 있지 않은 입력창은 프레임 여백에 바로 붙이고, 캡션은 입력 글자 시작선(12)에 맞춤 */
+.cmp .composer-wrap.static { padding-left: 0; padding-right: 0; }
+.p07-cap { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-5); font: 500 11px/14px var(--font-ui); color: var(--text-tertiary); }
+.p07-cap b { color: var(--text-secondary); font-weight: 600; }
+.p07-end { justify-content: flex-end; }
+.p07-anchor { position: relative; }
+.p07-disabled .composer { background: var(--bg-surface-sunken); box-shadow: inset 0 0 0 1px var(--separator); }
+.p07-disabled .field { color: var(--text-tertiary); }
+.p07-csize { color: var(--text-tertiary); font: 500 11px/14px var(--font-ui); font-variant-numeric: tabular-nums; }
+.p07-x-hover { background: var(--bg-hover); color: var(--text-primary) !important; }
+.p07-chip-hover { background: var(--bg-hover); }
+/* 팔레트 도움말 줄: 24px(--bar-sm), 목록과는 여백으로 구분 (6.2) */
+.p07-pfoot { display: flex; align-items: center; gap: var(--space-5); height: var(--bar-sm); margin-top: var(--space-2); padding: 0 var(--space-4); font: 400 11px/14px var(--font-ui); color: var(--text-tertiary); }
+.p07-term-only { display: inline-flex; align-items: center; gap: var(--space-2); font: 500 11px/14px var(--font-ui); color: var(--text-tertiary); white-space: nowrap; }
+.p07-pempty { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-6) var(--space-5); text-align: center; color: var(--text-secondary); font-size: 12px; }
+.p07-pempty svg.lucide { color: var(--text-tertiary); }
+.p07-pempty b { color: var(--text-primary); font-weight: 600; }
+.p07-fname { font: 500 12.5px/1 var(--font-mono); white-space: nowrap; }
+.p07-fname b { color: var(--accent); font-weight: 700; }
+.p07-dir { color: var(--text-tertiary); font: 400 11.5px/1 var(--font-mono); flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.p07-typing { color: var(--text-link); font-family: var(--font-mono); font-size: 13px; border-bottom: 1px dashed var(--text-link); }
+/* 인자 힌트: 같은 .composer-wrap 첫 줄, 입력창 위 8px · 반경 = 입력창(20) − 여백(8) = 12 동심원 */
+.p07-arghint { border-radius: var(--radius-lg); padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.p07-arghint .cmd { font: 600 12.5px/16px var(--font-mono); color: var(--accent); }
+.p07-arg { font: 500 12px/16px var(--font-mono); background: var(--bg-hover); border-radius: var(--radius-xs); padding: 0 var(--space-2); }
+.p07-mcol { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.p07-mname { font: 500 13px/18px var(--font-ui); display: flex; align-items: center; gap: var(--space-3); }
+.p07-mi-ico { margin-top: 1px; }
+.menu-item.on .p07-mi-ico, .menu-item.on .src-badge { color: inherit; }
+.menu-item.on .src-badge { background: var(--bg-hover); }
+.p07-menu-foot { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-2); font: 400 11px/14px var(--font-ui); color: var(--text-tertiary); }
+.p07-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: var(--space-5); }
+.p07-row .configbar { padding: var(--space-2); border-radius: var(--radius-md); background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--separator); }
+.p07-label { font: 600 12px/16px var(--font-ui); color: var(--text-primary); display: flex; flex-direction: column; gap: 2px; }
+.p07-label span { font: 400 11px/14px var(--font-ui); color: var(--text-tertiary); }
+.p07-bypass { background: var(--danger-subtle); }
+.p07-think-off svg.lucide { color: var(--text-tertiary); }
+.p07-think-on > svg.lucide { color: var(--accent); }
+.p07-think-locked { opacity: 0.4; }
+.p07-ctx-row { display: flex; align-items: center; gap: var(--space-4); font: 400 12px/18px var(--font-ui); }
+.p07-ctx-row .num { margin-left: auto; color: var(--text-secondary); }
+.p07-swatch { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.p07-compact { height: 18px; padding: 0 var(--space-3); border-radius: var(--radius-full); background: var(--danger-subtle); color: var(--danger); font: 600 11px/18px var(--font-mono); }
+.p07-drag-ghost { position: absolute; z-index: 16; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--bg-surface-raised); box-shadow: var(--glass-edge), var(--shadow-lg); font-size: 12px; transform: rotate(-3deg); }
+.p07-drag-ghost .count-badge { position: absolute; top: -6px; right: -6px; }
+.p07-cursor { position: absolute; z-index: 17; color: var(--text-primary); }
+.p07-drop-solid { background: linear-gradient(var(--accent-subtle), var(--accent-subtle)), var(--bg-surface); }
+.p07-drop-sub { font: 400 12px/16px var(--font-ui); color: var(--text-secondary); }
+.p07-drop-types { display: flex; gap: var(--space-3); margin-top: var(--space-3); }
+</style>
+</head>
+<body>
+<main class="board">
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="07-A 입력창" data-desc="11.10 채팅 입력창. 1줄 44px에서 자동 확장, 첨부 칩·슬래시·@ 멘션을 한 필드에서 처리합니다. 입력창 아래 설정 바는 07-C에서 다룹니다.">
+
+    <div class="frame" data-name="07-01 입력창 상태" data-prd="CH-01, CH-05, CH-06" style="width:560px;height:1064px">
+      
+      <div class="cmp surface" style="gap:var(--space-6);">
+        <div class="p07-stack">
+          <div class="p07-cap"><b>① 빈 기본</b> · 전송 비활성</div>
+          <x-composer static></x-composer>
+        </div>
+        <div class="p07-stack">
+          <div class="p07-cap"><b>② 포커스</b> · ⌘L · 테두리 accent + 3px 링</div>
+          <x-composer static focus empty><div class="field"><span class="caret"></span><span class="ph">메시지를 입력하세요. <span class="mono">/</span> 스킬, <span class="mono">@</span> 파일</span></div></x-composer>
+        </div>
+        <div class="p07-stack">
+          <div class="p07-cap"><b>③ 입력 중</b> · 전송 활성 (⏎)</div>
+          <x-composer static focus><div class="field">에러 메시지 아래에 비밀번호 표시 토글도 추가해줘<span class="caret"></span></div></x-composer>
+        </div>
+        <div class="p07-stack">
+          <div class="p07-cap"><b>④ 여러 줄 확장</b> · ⇧⏎ 줄바꿈 · 최대 창 높이 40%</div>
+          <x-composer static focus><div class="field" data-spec="입력 필드 / 4줄" data-note="줄당 22px · 44px에서 시작해 내용만큼 늘어남 · 최대 창 높이 40%(900px 창 = 360px) 이후 내부 스크롤">아래 순서로 진행해줘.<br>1. <span class="mention">@src/hooks/useAuth.mts</span> 에 401 응답 처리 추가<br>2. LoginForm에서 에러 문구를 role="alert"로 표시<br>3. 타입 검사 후 결과 알려줘<span class="caret"></span></div></x-composer>
+        </div>
+        <div class="p07-stack">
+          <div class="p07-cap"><b>⑤ 실행 중</b> · 중단 버튼 · 입력은 큐에 대기 (CH-06)</div>
+          <x-composer static state="running" focus><div class="field">테스트 코드도 같이 작성해줘<span class="caret"></span></div></x-composer>
+        </div>
+        <div class="p07-stack">
+          <div class="p07-cap"><b>⑥ 비활성</b> · 5시간 한도 도달</div>
+          <div class="composer-wrap static p07-disabled" data-component="Composer" data-spec="입력창 / 비활성 (한도 도달)" data-note="US-01 한도 도달 시. 입력 불가, 첨부·스킬 버튼 비활성. 초기화 시각이 지나면 자동으로 기본 상태 복귀">
+            <div class="composer">
+              <div class="field"><span class="ph">5시간 한도에 도달했습니다. 14:30에 다시 보낼 수 있습니다.</span></div>
+              <div class="composer-actions">
+                <div class="icon-btn md is-disabled" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip"></i></div>
+                <div class="icon-btn md is-disabled" title="스킬 (/)" aria-label="스킬"><i data-lucide="slash"></i></div><div class="icon-btn md is-disabled" title="파일 멘션 (@)" aria-label="파일 멘션"><i data-lucide="at-sign"></i></div>
+                <div class="spacer"></div>
+                <button class="send-btn is-disabled" title="전송 ⏎" aria-label="전송" data-spec="전송 버튼 / 비활성"><i data-lucide="arrow-up"></i></button>
+              </div>
+            </div>
+            <div class="configbar">
+              <span class="cfg is-disabled"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+              <span class="cfg is-disabled"><i data-lucide="signal"></i>high<i data-lucide="chevron-down"></i></span>
+              <span class="cfg is-disabled"><i data-lucide="brain"></i>Thinking<i data-lucide="lock"></i></span>
+              <span class="cfg-sep"></span>
+              <span class="cfg is-disabled"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+              <span class="spacer"></span>
+              <span class="cfg"><span class="ctx-gauge" style="--p:0.42"></span>ctx 42%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:525px;top:499px">1</span>
+      <span class="pin" style="left:525px;top:740px">2</span>
+      <span class="pin" style="left:525px;top:896px">3</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 대화 패널 바닥에 떠 있는 입력창의 6가지 상태. 입력창 포커스 단축키 <code>⌘L</code>.</p>
+        <ul>
+          <li><b>① → ②</b>: 클릭 또는 <code>⌘L</code>. 테두리 <code>--accent</code> 1px + <code>--accent-subtle</code> 3px 링.</li>
+          <li><b>② → ③</b>: 공백 외 글자가 1개 이상이면 전송 버튼 활성 (28px 원형 <code>--accent</code>). <code>⏎</code> 전송, <code>⇧⏎</code> 줄바꿈, 한글 조합 중 <code>⏎</code>는 조합 확정만.</li>
+        </ul>
+        <p><span class="pin-ref">1</span><b>여러 줄</b>: 1줄 44px에서 줄당 22px씩 늘어나고, 창 높이의 40%에서 멈춘 뒤 내부 스크롤. 채팅 메시지 영역이 그만큼 줄어듭니다.</p>
+        <p><span class="pin-ref">2</span><b>실행 중</b>: 진행 상태 줄(24px, <code>--bar-sm</code>)이 입력창 위에 붙고 전송 버튼이 <b>중단(■)</b>으로 바뀝니다 — 원형은 유지하고 아이콘 크로스페이드 + 배경색 전환(8.4, <code>--duration-fast</code>) (<code>Esc</code>). 입력은 계속 가능하며, 이때 <code>⏎</code>를 누르면 큐에 넣고 "대기 1"을 표시했다가 턴이 끝나면 자동 전송합니다 (CH-06).</p>
+        <p><span class="pin-ref">3</span><b>비활성</b>: 한도 도달(US-01) 또는 CLI 연결 끊김(ST-01). 안내 문구는 원인 + 다음 행동. ctx 게이지는 정보이므로 비활성하지 않습니다.</p>
+              <p><b>근접 프레임</b>: 입력창만 떼어 보기 위해 <code>&lt;x-composer static&gt;</code>(떠 있지 않음)로 그렸습니다. 실제 앱에서는 대화 패널 바닥에서 12px 떠 있는 L3 캡슐(반경 20, <code>--glass-edge</code> + <code>--glass-highlight</code> + <code>--shadow-lg</code>)이고 메시지가 그 아래로 흐릅니다(05-11). 설정 바 아이콘: 모델 <code>cpu</code>, effort <code>signal</code>.</p>
+              <p><b>좁은 폭</b>: 대화 패널이 최소 420px이면 입력창은 388px — 설정 바가 한 줄에 들어가지 않으므로 effort·Thinking·권한 모드는 아이콘만 남기고 라벨을 툴팁으로 옮깁니다(모델명과 ctx는 유지).</p>
+      </div>
+    </div>
+    <div class="frame" data-name="07-02 첨부 칩" data-prd="UP-02, UP-03, UP-04, UP-05, UP-06" style="width:480px;height:460px">
+      
+      <div class="cmp surface">
+        <div class="p07-stack">
+          <div class="p07-cap"><b>칩 6종</b> · 이미지 / 텍스트 / PDF / 프로젝트 파일 참조 / 업로드 중 / 크기 초과</div>
+          <div class="composer-wrap static" data-component="Composer">
+            <div class="composer is-focus">
+              <div class="chips" data-component="AttachmentChips" data-note="gap 6px · 여러 줄로 줄바꿈 · 칩 최대 너비 200px(이름 말줄임)">
+                <span class="chip" data-component="AttachmentChip" data-spec="칩 / 이미지 (UP-02)" data-note="32px 높이 · 24px 썸네일 · base64 image block으로 전송"><span class="thumb"></span><span class="cname">login-design.png</span><span class="x"><i data-lucide="x" class="i12"></i></span></span>
+                <span class="chip" data-spec="칩 / 텍스트 파일 (UP-03)" data-note="대화별 업로드 폴더로 복사 후 경로 참조 + additionalDirectories"><span class="ficon"><i data-lucide="file-text" class="i14"></i></span><span class="cname">error.log</span><span class="x"><i data-lucide="x" class="i12"></i></span></span>
+                <span class="chip" data-spec="칩 / PDF (UP-03)"><span class="ficon"><i data-lucide="file" class="i14"></i></span><span class="cname">auth-spec.pdf</span><span class="x"><i data-lucide="x" class="i12"></i></span></span>
+                <span class="chip ref" data-spec="칩 / 프로젝트 파일 참조 (UP-04)" data-note="24px 높이 · mono · --text-link. 복사하지 않고 @상대경로로 메시지에 삽입">@src/api/auth.mts<span class="x"><i data-lucide="x" class="i12"></i></span></span>
+                <span class="chip uploading" data-spec="칩 / 업로드 중" data-note="복사·인코딩 중 opacity 0.7 + 12px 스피너. 완료 전 전송 버튼 비활성"><span class="ficon"><span class="spinner"></span></span><span class="cname">server.log</span><span class="p07-csize">38%</span><span class="x"><i data-lucide="x" class="i12"></i></span></span>
+                <span style="position:relative;display:inline-flex">
+                  <span class="chip error" data-spec="칩 / 크기 초과 (UP-06)" data-note="--danger 1px 테두리. 전송에 포함되지 않음. hover·포커스 시 툴팁"><span class="thumb"></span><span class="cname">screenshot-full.png</span><span class="x c-danger"><i data-lucide="triangle-alert" class="i12"></i></span></span>
+                  <span class="tooltip" style="top:calc(100% + 6px);left:0" data-spec="툴팁 / 크기 초과"><i data-lucide="triangle-alert" class="i12 c-danger"></i>이미지는 5MB까지 첨부할 수 있습니다 <span class="c-tertiary">(7.8MB)</span></span>
+                </span>
+              </div>
+              <div class="field" style="padding-top:var(--space-8);">디자인 시안과 에러 로그 보고 로그인 실패 원인 찾아줘<span class="caret"></span></div>
+              <div class="composer-actions">
+                <div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip"></i></div>
+                <div class="icon-btn md" title="스킬 (/)" aria-label="스킬"><i data-lucide="slash"></i></div><div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션"><i data-lucide="at-sign"></i></div>
+                <div class="spacer"></div>
+                <span class="queue">업로드 중 1</span>
+                <button class="send-btn is-disabled" title="전송 ⏎" aria-label="전송" data-spec="전송 버튼 / 업로드 대기"><i data-lucide="arrow-up"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="p07-stack">
+          <div class="p07-cap"><b>칩 상호작용</b> · 기본 / hover (× 강조) / 키보드 포커스</div>
+          <div class="row-flex" style="padding:0 var(--space-4);">
+            <span class="chip"><span class="thumb"></span><span class="cname">login-design.png</span><span class="x"><i data-lucide="x" class="i12"></i></span></span>
+            <span class="chip p07-chip-hover" data-spec="칩 / hover"><span class="thumb"></span><span class="cname">login-design.png</span><span class="x p07-x-hover"><i data-lucide="x" class="i12"></i></span></span>
+            <span class="chip is-focus" data-spec="칩 / 포커스" data-note="입력 맨 앞에서 ← 로 칩 포커스 이동, ⌫ 로 제거"><span class="ficon"><i data-lucide="file-text" class="i14"></i></span><span class="cname">error.log</span><span class="x"><i data-lucide="x" class="i12"></i></span></span>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:353px;top:115px">1</span>
+      <span class="pin" style="left:463px;top:289px">2</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 클립 버튼·드래그 앤 드롭·<code>⌘V</code>로 파일을 첨부한 직후. 칩은 입력 필드 위에 쌓이고 전송 전에 제거할 수 있습니다 (UP-05).</p>
+        <ul>
+          <li><b>이미지</b> (png·jpg·gif·webp): 24px 썸네일, 클릭 시 Quick Look 미리보기.</li>
+          <li><b>텍스트·PDF·로그</b>: 파일 아이콘 + 이름. 앱 데이터 폴더의 대화별 업로드 폴더로 복사.</li>
+          <li><b>프로젝트 파일</b>: 복사하지 않고 <code>@src/api/auth.mts</code> 참조 칩(24px, mono, <code>--text-link</code>).</li>
+          <li><b>업로드 중</b>: 스피너 + 진행률. 완료 전에는 전송 버튼 비활성 + "업로드 중 1".</li>
+        </ul>
+        <p><span class="pin-ref">1</span><b>크기 초과</b>: 이미지 5MB, 기타 20MB. 칩은 <code>--danger</code> 테두리 + <code>triangle-alert</code>(되돌릴 수 있는 문제, 9.3)로 남겨서 무엇이 빠졌는지 보여주고, 전송 시 제외합니다. 툴팁은 원인 + 실제 크기.</p>
+        <p><span class="pin-ref">2</span><b>키보드</b>: 필드 맨 앞에서 <code>←</code> 로 마지막 칩에 포커스, <code>⌫</code> 제거, <code>Space</code> 미리보기.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="07-B 첨부 방법" data-desc="UP-01: 클립 버튼 · 드래그 앤 드롭 · 클립보드 붙여넣기. 어떤 방법이든 결과는 같은 칩(07-02)입니다.">
+
+    <div class="frame" data-name="07-03 파일 드래그 앤 드롭" data-prd="UP-01" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="explorer"></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+        <div class="drop-overlay p07-drop-solid" style="inset:auto;left:296px;top:50px;width:632px;height:820px;border-radius:var(--radius-pane)" data-component="DropOverlay" data-spec="드롭 영역 (UP-01)" data-note="가운데 대화 패널 전체(x 296~928)가 드롭 영역 · 패널과 같은 반경 12 · 2px dashed --accent · --accent-subtle · backdrop blur 4px · 진입/이탈 --duration-fast 페이드">
+          <i data-lucide="file-up" class="i32"></i>
+          <span>놓아서 첨부</span>
+          <span class="p07-drop-sub">파일 3개 · 이미지 5MB, 기타 20MB까지</span>
+          <div class="p07-drop-types"><span class="pill accent"><i data-lucide="image" class="i12"></i>이미지 1</span><span class="pill accent"><i data-lucide="file-text" class="i12"></i>파일 2</span></div>
+        </div>
+        <div class="p07-drag-ghost" style="left:548px;top:520px" data-spec="드래그 고스트 (시스템)"><span class="chip"><span class="thumb"></span><span class="cname">login-design.png</span></span><span class="count-badge">3</span></div>
+        <i data-lucide="mouse-pointer-2" class="p07-cursor" style="left:568px;top:560px"></i>
+      </div>
+      <span class="pin" style="left:285px;top:39px">1</span>
+      <span class="pin" style="left:669px;top:495px">2</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: Finder에서 파일 3개(이미지 1, 텍스트 2)를 끌어 채팅 패널 위로 가져온 순간.</p>
+        <p><span class="pin-ref">1</span><b>드롭 영역</b>은 입력창이 아니라 <b>가운데 대화 패널 전체</b>(x 296~928, 11.10) — 패널과 같은 반경 12로 패널 모양을 그대로 덮음. 에디터·탐색기 위로 끌면 오버레이는 사라지고, 에디터에 놓으면 파일 열기, 탐색기에 놓으면 프로젝트로 복사(FM)입니다.</p>
+        <p><span class="pin-ref">2</span>오버레이 안에 끌고 온 파일 수와 종류를 요약합니다. 크기 초과 파일이 섞여 있으면 요약 옆에 <code>--danger</code> 캡슐 "5MB 초과 1"을 추가합니다.</p>
+        <ul><li>놓으면 칩이 입력창에 추가되고 입력창에 포커스 (07-02).</li><li>프로젝트 내부 파일은 <code>@경로</code> 참조 칩으로 변환 (UP-04).</li><li><code>Esc</code> 또는 패널 밖으로 나가면 취소.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="07-04 클립보드 이미지 붙여넣기" data-prd="UP-01, UP-02" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="explorer"></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat>
+            <x-composer focus><div class="chips"><span class="chip" data-spec="칩 / 붙여넣은 이미지" data-note="클립보드 이미지는 '붙여넣은 이미지 N.png'로 이름 지정, PNG 인코딩"><span class="thumb"></span><span class="cname">붙여넣은 이미지 1.png</span><span class="x"><i data-lucide="x" class="i12"></i></span></span></div><div class="field"><span class="caret"></span><span class="ph">메시지를 입력하세요. <span class="mono">/</span> 스킬, <span class="mono">@</span> 파일</span></div></x-composer>
+          </x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+        <div class="toast glass-l3" data-component="Toast" data-spec="토스트 / 붙여넣기" data-note="기본 위치(창 오른쪽 아래, 상태 바 위 16px) = 검토 패널의 하단 패널 위라 가운데 입력창을 가리지 않음 · 4초 후 사라짐 · hover 시 유지">
+          <i data-lucide="clipboard-paste" class="c-secondary"></i><span>이미지 1개를 붙여넣었습니다</span><span class="spacer"></span><button class="btn sm plain">실행 취소</button><span class="kbd">⌘Z</span>
+        </div>
+      </div>
+      <span class="pin" style="left:313px;top:721px">1</span>
+      <span class="pin" style="left:1110px;top:811px">2</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 스크린샷을 복사한 뒤 입력창에서 <code>⌘V</code>. 클립보드에 이미지가 있으면 텍스트 대신 이미지 칩을 추가합니다.</p>
+        <p><span class="pin-ref">1</span>칩 이름은 "붙여넣은 이미지 1.png"(순번 증가). 클립보드에 이미지와 텍스트가 함께 있으면 <b>이미지 우선</b>, 텍스트만 있으면 일반 붙여넣기.</p>
+        <p><span class="pin-ref">2</span><b>토스트</b>: "이미지 1개를 붙여넣었습니다" + 실행 취소(<code>⌘Z</code>). 4초 후 사라지고 hover 중에는 유지. v0.2에서는 기본 위치(창 오른쪽 아래, 상태 바 위 16px = 검토 패널의 하단 패널 위)가 가운데 입력창과 겹치지 않으므로 옮기지 않습니다.</p>
+        <ul><li>5MB를 넘는 이미지는 칩을 <code>.chip.error</code>로 추가하고 토스트 대신 칩 툴팁으로 안내 (07-02).</li><li>여러 이미지를 한 번에 붙여넣으면 "이미지 3개를 붙여넣었습니다".</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="07-C 스킬 · 파일 멘션" data-desc="11.12 슬래시 명령 팔레트. <code>/</code>는 스킬·명령, <code>@</code>는 프로젝트 파일. 두 팔레트는 같은 L3 컨테이너와 키보드 규칙(↑↓ ⏎ Tab Esc)을 공유합니다.">
+
+    <div class="frame" data-name="07-05 / 입력 → 스킬 팔레트" data-prd="SK-01, SK-03, SK-04" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="explorer"></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <section class="chat " data-component="ChatPanel" data-note="가운데 떠 있는 패널 · 남는 너비 전부 (최소 420px) · 본문 최대 760px 가운데 정렬 · 작업 중 Claude Glow"><div class="chat-header"><span class="title">로그인 폼 컴포넌트 구현</span><span class="pill" data-spec="MCP 상태 캡슐 (CH-17)"><i data-lucide="plug" class="i12"></i>MCP 2</span><div class="tb-group" data-spec="대화 헤더 캡슐 그룹"><div class="icon-btn" title="대화 목록 ⌘⇧H" aria-label="대화 목록"><i data-lucide="messages-square" class="i14"></i></div><div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div></div></div><div class="todo-strip" data-component="TodoList" data-spec="작업 목록 / 접힘 (CH-11)" data-note="대화 헤더 아래 고정 · 스크롤해도 남음 · 클릭하면 펼침"><div class="todo-head"><i data-lucide="list-todo" class="i14"></i><b>작업 5/5</b><span class="t-now">· 모두 완료</span><span class="meter " style="--p:1"><i></i></span><i data-lucide="chevron-down" class="i12 c-tertiary"></i></div></div><div class="messages "><div class="msg-user" data-spec="사용자 메시지" data-note="말풍선 금지 · --bg-surface-sunken 블록 · --radius-lg"><div class="attach-row"><span class="chip"><span class="thumb"></span><span class="cname">login-design.png</span></span></div> 디자인 시안대로 로그인 폼 컴포넌트 만들어줘. 에러 메시지도 보여주고. </div><div class="msg-claude" data-component="AssistantTurn"><div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div><div class="thinking" data-component="ThinkingBlock"><div class="thinking-head"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="brain" class="i14"></i>8초 동안 생각함</div></div><div class="md"><p>시안을 확인했습니다. 기존 <code>Button</code> 컴포넌트와 인증 훅 구조를 먼저 살펴보겠습니다.</p></div><div class="tool-line" data-spec="R0 조회 묶음" data-note="Read/Grep 3개 이상 연속 → 한 줄로 묶음 (P3)"><i data-lucide="file-search" class=""></i>파일 4개 읽음 · <span class="mono">Button.tsx, App.tsx, …</span><i data-lucide="chevron-right" class="i12"></i></div><div class="tool r1" data-component="ToolCard" data-spec="도구 카드 / R1 Write"><div class="tool-head"><i data-lucide="file-plus" class="i14"></i><span class="tname">Write</span><span class="target">src/components/LoginForm.tsx</span><span class="stat"><span class="c-success">+31</span> <span class="c-danger">−0</span></span><i data-lucide="chevron-down" class="chev"></i></div></div><div class="hook-line" data-component="HookLine" data-spec="hook 결과 줄 (CH-15)"><i data-lucide="webhook" class=""></i>PostToolUse · <span class="mono">format.sh</span><span class="c-success"><i data-lucide="circle-check" class=""></i></span>0.3초</div><div class="tool r2" data-component="ToolCard" data-spec="도구 카드 / R2 Bash"><div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm run typecheck</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-right" class="chev"></i></div></div><div class="md"><p><code class="path">src/components/LoginForm.tsx</code>를 만들었습니다.</p><ul><li>아이디·비밀번호 입력과 제출 처리</li><li><code>useAuth</code>의 <code>error</code>를 <code>role="alert"</code>로 표시</li><li>타입 검사 통과</li></ul></div><div class="turn-summary" data-component="TurnChangeSummary" data-spec="턴 변경 요약 (CH-12)" data-note="턴 종료 시 진행 상태 줄이 이 카드로 펼쳐짐 (8.4). 행 클릭 → 검토 패널 diff"><div class="turn-head"><i data-lucide="git-compare" class="i14"></i><span class="ttl">이 턴에서 파일 3개 변경</span><span class="stat"><span class="c-success">+42</span> <span class="c-danger">−8</span></span><span class="spacer"></span><span class="t-caption c-tertiary">체크포인트 14:02</span></div><div class="turn-files"><div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">LoginForm.tsx</span><span class="fpath">src/components</span><span class="stat c-success">+31</span><span class="gbadge a">A</span></div><div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">useAuth.mts</span><span class="fpath">src/hooks</span><span class="stat"><span class="c-success">+9</span> <span class="c-danger">−6</span></span><span class="gbadge m">M</span></div><div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">App.tsx</span><span class="fpath">src</span><span class="stat"><span class="c-success">+2</span> <span class="c-danger">−2</span></span><span class="gbadge m">M</span></div></div><div class="turn-actions"><button class="btn sm secondary"><i data-lucide="git-compare" class="i12"></i>모두 검토</button><button class="btn sm plain"><i data-lucide="plus" class="i12"></i>모두 stage</button><span class="spacer"></span><button class="btn sm destructive-plain"><i data-lucide="history" class="i12"></i>이 턴 되돌리기</button></div></div></div></div><div class="composer-wrap" data-component="Composer"><div class="palette glass-l3" data-component="SkillPalette" data-spec="슬래시 팔레트 (SK-01)" style="left:var(--inset-content);right:var(--inset-content);bottom:calc(100% - var(--space-8) + var(--space-2))" data-note="L3 · --radius-lg · 최대 높이 320px · .composer-wrap 기준 · 입력창 캡슐 윗면 4px 위 · 등장: 캡슐 윗면에서 자라남(scaleY 0.96→1, --duration-base · --ease-spring) · 행 32px · 퍼지 검색"><div class="menu-label">스킬 · 명령</div><div class="palette-row on" data-spec="팔레트 행 / 선택"><span class="cmd">/commit-push-pr</span><span class="desc">변경 사항을 커밋하고 푸시한 뒤 PR을 만듭니다</span><span class="src-badge">플러그인</span></div><div class="palette-row"><span class="cmd">/code-review</span><span class="desc">현재 diff의 버그와 보안 문제를 검토합니다</span><span class="src-badge">플러그인</span></div><div class="palette-row"><span class="cmd">/review</span><span class="desc">팀 리뷰 체크리스트로 PR을 점검합니다</span><span class="src-badge">프로젝트</span></div><div class="palette-row"><span class="cmd">/simplify</span><span class="desc">변경한 코드의 중복과 복잡도를 줄입니다</span><span class="src-badge">사용자</span></div><div class="palette-row"><span class="cmd">/compact</span><span class="desc">대화를 요약해 컨텍스트를 확보합니다</span><span class="src-badge">내장</span></div><div class="palette-row"><span class="cmd">/init</span><span class="desc">CLAUDE.md를 만들어 프로젝트를 소개합니다</span><span class="src-badge">내장</span></div><div class="menu-label">터미널 전용</div><div class="palette-row is-disabled" data-spec="팔레트 행 / 터미널 전용 (SK-04)" data-note="SK-04: 대화형 TTY가 필요한 내장 명령. 선택 불가, ⏎ 무시"><span class="cmd">/login</span><span class="desc">계정 로그인</span><span class="p07-term-only"><i data-lucide="square-terminal" class="i12"></i>터미널에서만 사용 가능</span></div><div class="p07-pfoot"><span>↑↓ 이동</span><span>⏎ 삽입</span><span>Tab 완성</span><span>Esc 닫기</span></div></div><div class="composer is-focus " data-note="떠 있는 L3 캡슐 · --radius-composer 20 · 패널 바닥에서 12px · 1줄 44px부터 자동 확장, 최대 창 높이 40%"><div class="field"><span class="slash">/</span><span class="caret"></span></div><div class="composer-actions"><div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip" class=""></i></div><div class="icon-btn md" title="스킬 (/)" aria-label="스킬"><i data-lucide="slash" class=""></i></div><div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션"><i data-lucide="at-sign" class=""></i></div><div class="spacer"></div><button class="send-btn" title="전송 ⏎" aria-label="전송" data-spec="전송 버튼"><i data-lucide="arrow-up" class=""></i></button></div></div><div class="configbar" data-component="ConfigBar" data-note="한 번의 클릭으로 모델·effort·thinking·권한 모드 전환 (G4)"><span class="cfg" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu" class=""></i>Opus 5.5<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal" class=""></i>high<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain" class=""></i>Thinking<i data-lucide="lock" class=""></i></span><span class="cfg-sep"></span><span class="cfg " data-spec="권한 모드 (CF-04)"><i data-lucide="shield" class=""></i>기본 모드<i data-lucide="chevron-down" class=""></i></span><span class="spacer"></span><span class="cfg" data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge" style="--p:0.18"></span>ctx 18%</span></div></div></section>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+      </div>
+      <span class="pin" style="left:301px;top:469px">1</span>
+      <span class="pin" style="left:889px;top:469px">2</span>
+      <span class="pin" style="left:301px;top:685px">3</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 빈 입력창 맨 앞(또는 공백 뒤)에서 <code>/</code> 입력, 또는 입력창의 <code>/</code> 버튼 클릭. 팔레트가 입력창 위로 열립니다 — <code>.composer-wrap</code> 기준, 입력창 캡슐 윗면 4px 위, 폭은 입력창과 같음.</p>
+        <p><span class="pin-ref">1</span><b>행</b>: 이름(mono 12.5px) + 설명(<code>--text-secondary</code>, 한 줄 말줄임) + 출처 배지. 선택 행은 <code>--accent-subtle</code>. 정렬: 최근 사용 → 프로젝트 → 사용자 → 플러그인 → 내장.</p>
+        <p><span class="pin-ref">2</span><b>출처 배지</b>: 사용자(<code>~/.claude/skills</code>) · 프로젝트(<code>.claude/skills</code>) · 플러그인 · 내장. 목록은 <code>system/init</code>·<code>supportedCommands()</code>, 세션 시작 전에는 폴더 스캔(SK-03).</p>
+        <p><span class="pin-ref">3</span><b>터미널 전용</b>(<code>/login</code>, <code>/doctor</code> 등, 스크롤 아래에 계속)은 맨 아래 별도 구역, opacity 0.45 + "터미널에서만 사용 가능". 방향키로 건너뜁니다 (SK-04).</p>
+        <ul><li><code>↑↓</code> 이동 · <code>⏎</code>/<code>Tab</code> 삽입 → 07-07 · <code>Esc</code> 닫기(입력한 <code>/</code>는 유지).</li><li>최대 높이 320px, 넘치면 내부 스크롤 + 하단 도움말 줄 고정.</li></ul>
+              <p><b>변형 전환 (8.4)</b>: 팔레트는 입력창 캡슐 윗면에서 자라나듯 등장(scaleY 0.96→1 + 페이드, <code>--duration-base</code> · <code>--ease-spring</code>), 닫힐 때는 역방향 <code>--ease-exit</code>. L3 유리라 뒤 메시지는 흐리게 비침.</p>
+      </div>
+    </div>
+    <div class="frame" data-name="07-06a /com 필터링" data-prd="SK-01" style="width:560px;height:420px">
+      
+      <div class="cmp surface p07-end">
+        <div class="composer-wrap static" data-component="Composer"><div class="palette glass-l3" data-component="SkillPalette" data-spec="팔레트 / 필터링" style="left:0;right:0;bottom:calc(100% + var(--space-2))" data-note="퍼지 매칭 · 일치 글자 --accent 700 · 연속 일치·접두 일치 우선 정렬"><div class="menu-label">일치 4개</div><div class="palette-row on"><span class="cmd">/<b>com</b>mit</span><span class="desc">변경 사항을 커밋합니다</span><span class="src-badge">플러그인</span></div><div class="palette-row"><span class="cmd">/<b>com</b>mit-push-pr</span><span class="desc">커밋, 푸시 후 PR을 만듭니다</span><span class="src-badge">플러그인</span></div><div class="palette-row"><span class="cmd">/<b>com</b>pact</span><span class="desc">대화를 요약해 컨텍스트를 확보합니다</span><span class="src-badge">내장</span></div><div class="palette-row"><span class="cmd">/<b>c</b>reate-c<b>om</b>ponent</span><span class="desc">디자인 시스템 규칙으로 컴포넌트 생성</span><span class="src-badge">프로젝트</span></div><div class="p07-pfoot"><span>⏎ 삽입</span><span>Tab 완성</span><span>Esc 닫기</span></div></div><div class="composer is-focus " data-note="떠 있는 L3 캡슐 · --radius-composer 20 · 패널 바닥에서 12px · 1줄 44px부터 자동 확장, 최대 창 높이 40%"><div class="field"><span class="slash">/com</span><span class="caret"></span></div><div class="composer-actions"><div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip" class=""></i></div><div class="icon-btn md" title="스킬 (/)" aria-label="스킬"><i data-lucide="slash" class=""></i></div><div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션"><i data-lucide="at-sign" class=""></i></div><div class="spacer"></div><button class="send-btn" title="전송 ⏎" aria-label="전송" data-spec="전송 버튼"><i data-lucide="arrow-up" class=""></i></button></div></div><div class="configbar" data-component="ConfigBar" data-note="한 번의 클릭으로 모델·effort·thinking·권한 모드 전환 (G4)"><span class="cfg" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu" class=""></i>Opus 5.5<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal" class=""></i>high<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain" class=""></i>Thinking<i data-lucide="lock" class=""></i></span><span class="cfg-sep"></span><span class="cfg " data-spec="권한 모드 (CF-04)"><i data-lucide="shield" class=""></i>기본 모드<i data-lucide="chevron-down" class=""></i></span><span class="spacer"></span><span class="cfg" data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge" style="--p:0.18"></span>ctx 18%</span></div></div>
+      </div>
+      <div class="notes">
+        
+        <p><b>상황</b>: <code>/</code> 뒤에 글자를 이어 입력. 입력할 때마다(디바운스 없음, 목록은 메모리) 퍼지 필터링합니다.</p>
+        <ul><li>일치 글자는 <code>--accent</code> 굵게. 접두 일치 → 연속 일치 → 흩어진 일치 순 정렬.</li><li><code>/create-component</code>처럼 흩어진 일치도 표시 (c · om).</li><li>첫 행이 자동 선택되어 <code>⏎</code>로 바로 삽입.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="07-06b 결과 없음" data-prd="SK-01" style="width:560px;height:320px">
+      
+      <div class="cmp surface p07-end">
+        <div class="composer-wrap static" data-component="Composer"><div class="palette glass-l3" data-spec="팔레트 / 결과 없음" style="left:0;right:0;bottom:calc(100% + var(--space-2))"><div class="p07-pempty"><i data-lucide="search-x" class="i20"></i><b>‘deplyo’와 일치하는 스킬이 없습니다</b><span>이름을 확인하세요. Esc를 누르면 일반 텍스트로 입력합니다.</span></div></div><div class="composer is-focus " data-note="떠 있는 L3 캡슐 · --radius-composer 20 · 패널 바닥에서 12px · 1줄 44px부터 자동 확장, 최대 창 높이 40%"><div class="field"><span class="slash">/deplyo</span><span class="caret"></span></div><div class="composer-actions"><div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip" class=""></i></div><div class="icon-btn md" title="스킬 (/)" aria-label="스킬"><i data-lucide="slash" class=""></i></div><div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션"><i data-lucide="at-sign" class=""></i></div><div class="spacer"></div><button class="send-btn is-disabled" title="전송 ⏎" aria-label="전송" data-spec="전송 버튼"><i data-lucide="arrow-up" class=""></i></button></div></div><div class="configbar" data-component="ConfigBar" data-note="한 번의 클릭으로 모델·effort·thinking·권한 모드 전환 (G4)"><span class="cfg" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu" class=""></i>Opus 5.5<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal" class=""></i>high<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain" class=""></i>Thinking<i data-lucide="lock" class=""></i></span><span class="cfg-sep"></span><span class="cfg " data-spec="권한 모드 (CF-04)"><i data-lucide="shield" class=""></i>기본 모드<i data-lucide="chevron-down" class=""></i></span><span class="spacer"></span><span class="cfg" data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge" style="--p:0.18"></span>ctx 18%</span></div></div>
+      </div>
+      <div class="notes">
+        
+        <p><b>상황</b>: 입력한 이름과 일치하는 스킬이 없음. 팔레트를 닫지 않고 빈 상태를 보여줘서 오타임을 알립니다.</p>
+        <ul><li>빈 상태에서 <code>⏎</code>: 일반 텍스트 메시지로 전송하지 않고 무시(실수 방지). <code>Esc</code>로 팔레트를 닫으면 일반 텍스트로 취급.</li><li>글자를 지워 일치가 생기면 즉시 목록으로 복귀.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="07-07 스킬 선택 후 인자 입력" data-prd="SK-02" style="width:560px;height:340px">
+      
+      <div class="cmp surface p07-end">
+        <div class="composer-wrap static" data-component="Composer"><div class="p07-arghint glass-l3" data-component="SkillArgHint" data-spec="스킬 인자 힌트" data-note="SKILL.md frontmatter의 description · argument-hint 사용. 인자를 입력하기 시작하면 설명은 숨기고 인자 줄만 유지"><div class="row-flex"><span class="cmd">/commit-push-pr</span><span class="src-badge">플러그인</span><span class="spacer"></span><span class="t-caption c-tertiary">commit-commands</span></div><div class="t-callout c-secondary">변경 사항을 커밋하고 푸시한 뒤 PR을 만듭니다.</div><div class="row-flex t-callout"><span class="c-tertiary">인자</span><span class="p07-arg">[PR 제목]</span><span class="c-tertiary">선택 사항 · 비우면 Claude가 작성</span></div></div><div class="composer is-focus " data-note="떠 있는 L3 캡슐 · --radius-composer 20 · 패널 바닥에서 12px · 1줄 44px부터 자동 확장, 최대 창 높이 40%"><div class="field" data-spec="필드 / 스킬 삽입됨" data-note="스킬 토큰은 --accent mono. 토큰 바로 뒤에서 ⌫ 한 번에 토큰 전체 삭제"><span class="slash">/commit-push-pr</span>&nbsp;<span class="caret"></span><span class="ph">[PR 제목]</span></div><div class="composer-actions"><div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip" class=""></i></div><div class="icon-btn md" title="스킬 (/)" aria-label="스킬"><i data-lucide="slash" class=""></i></div><div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션"><i data-lucide="at-sign" class=""></i></div><div class="spacer"></div><button class="send-btn" title="전송 ⏎" aria-label="전송" data-spec="전송 버튼"><i data-lucide="arrow-up" class=""></i></button></div></div><div class="configbar" data-component="ConfigBar" data-note="한 번의 클릭으로 모델·effort·thinking·권한 모드 전환 (G4)"><span class="cfg" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu" class=""></i>Opus 5.5<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal" class=""></i>high<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain" class=""></i>Thinking<i data-lucide="lock" class=""></i></span><span class="cfg-sep"></span><span class="cfg " data-spec="권한 모드 (CF-04)"><i data-lucide="shield" class=""></i>기본 모드<i data-lucide="chevron-down" class=""></i></span><span class="spacer"></span><span class="cfg" data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge" style="--p:0.18"></span>ctx 18%</span></div></div>
+      </div>
+      <div class="notes">
+        
+        <p><b>상황</b>: 팔레트에서 <code>/commit-push-pr</code>를 <code>⏎</code>로 선택. 입력창에 <code>/commit-push-pr </code>(뒤에 공백)을 삽입하고 커서를 뒤에 둡니다 (SK-02).</p>
+        <ul><li>인자 자리에 <code>argument-hint</code>를 placeholder로 표시. 인자가 없는 스킬은 힌트 카드 없이 바로 전송 가능.</li><li>힌트 카드는 L3, 입력창 위 8px. 인자 입력을 시작하면 설명 줄을 접어 높이를 줄입니다.</li><li><code>⏎</code> 전송(인자 없이도 가능), 토큰 뒤 <code>⌫</code>는 토큰 전체 삭제 후 팔레트 다시 열기.</li></ul>
+              <p>힌트 카드는 입력창과 <b>같은 <code>.composer-wrap</code></b>의 첫 줄에 붙어 함께 움직이며, 반경 12(= 입력창 20 − 간격 8, 동심원).</p>
+      </div>
+    </div>
+    <div class="frame" data-name="07-08 @ 파일 멘션 자동완성" data-prd="UP-04" style="width:560px;height:420px">
+      
+      <div class="cmp surface p07-end">
+        <div class="composer-wrap static" data-component="Composer"><div class="palette glass-l3" data-component="MentionPalette" data-spec="@ 파일 멘션 목록" style="left:0;right:0;bottom:calc(100% + var(--space-2))" data-note="프로젝트 파일 퍼지 검색 (.gitignore 제외) · 최대 8행 · 최근 연 파일 가중치"><div class="menu-label">파일 · 폴더</div><div class="palette-row on"><i data-lucide="file-code" class="i14"></i><span class="p07-fname"><b>LoginF</b>orm.tsx</span><span class="p07-dir">src/components/</span></div><div class="palette-row"><i data-lucide="file-code" class="i14 c-secondary"></i><span class="p07-fname"><b>LoginF</b>orm.test.tsx</span><span class="p07-dir">src/components/__tests__/</span></div><div class="palette-row"><i data-lucide="file-code" class="i14 c-secondary"></i><span class="p07-fname">use<b>Login</b><b>F</b>low.mts</span><span class="p07-dir">src/hooks/</span></div><div class="palette-row"><i data-lucide="folder" class="i14 c-secondary"></i><span class="p07-fname"><b>login</b>-<b>f</b>ixtures/</span><span class="p07-dir">tests/</span></div><div class="palette-row"><i data-lucide="file-text" class="i14 c-secondary"></i><span class="p07-fname"><b>login</b>-<b>f</b>orm.md</span><span class="p07-dir">docs/specs/</span></div><div class="p07-pfoot"><span>⏎ 참조 삽입</span><span>Tab 폴더 열기</span><span class="spacer"></span><span>복사하지 않고 @경로로 참조</span></div></div><div class="composer is-focus " data-note="떠 있는 L3 캡슐 · --radius-composer 20 · 패널 바닥에서 12px · 1줄 44px부터 자동 확장, 최대 창 높이 40%"><div class="field"><span class="mention">@src/api/auth.mts</span> 참고해서 <span class="p07-typing" data-spec="입력 중인 멘션 토큰">@LoginF</span><span class="caret"></span> 에러 처리도 맞춰줘</div><div class="composer-actions"><div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip" class=""></i></div><div class="icon-btn md" title="스킬 (/)" aria-label="스킬"><i data-lucide="slash" class=""></i></div><div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션"><i data-lucide="at-sign" class=""></i></div><div class="spacer"></div><button class="send-btn" title="전송 ⏎" aria-label="전송" data-spec="전송 버튼"><i data-lucide="arrow-up" class=""></i></button></div></div><div class="configbar" data-component="ConfigBar" data-note="한 번의 클릭으로 모델·effort·thinking·권한 모드 전환 (G4)"><span class="cfg" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu" class=""></i>Opus 5.5<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal" class=""></i>high<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain" class=""></i>Thinking<i data-lucide="lock" class=""></i></span><span class="cfg-sep"></span><span class="cfg " data-spec="권한 모드 (CF-04)"><i data-lucide="shield" class=""></i>기본 모드<i data-lucide="chevron-down" class=""></i></span><span class="spacer"></span><span class="cfg" data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge" style="--p:0.18"></span>ctx 18%</span></div></div>
+      </div>
+      <div class="notes">
+        
+        <p><b>상황</b>: 입력 중 <code>@</code> 입력(단어 시작 위치). 프로젝트 파일 경로를 퍼지 검색해 입력창 위에 목록을 엽니다.</p>
+        <ul><li>행: 아이콘 + 파일명(일치 글자 <code>--accent</code>) + 상위 경로(<code>--text-tertiary</code>, 앞쪽부터 말줄임).</li><li><code>⏎</code> 선택 시 <code>@src/components/LoginForm.tsx</code> 토큰으로 확정(<code>--info-subtle</code> 배경). 폴더는 <code>Tab</code>으로 하위 탐색.</li><li>파일 인덱스는 탐색기 트리 캐시를 재사용, <code>.gitignore</code> 대상과 <code>node_modules</code> 제외.</li><li>일치 없음: "일치하는 파일이 없습니다" 한 줄 + <code>Esc</code> 안내.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="07-D 설정 바" data-desc="11.11 설정 바. 모델 · effort · Thinking · 권한 모드 · 컨텍스트를 입력창 바로 아래 한 줄에서 한 번의 클릭으로 바꿉니다(G4). 단축키: <code>⌘⇧M</code> 모델, <code>⌘⇧.</code> effort, <code>⇧Tab</code> 권한 모드.">
+
+    <div class="frame" data-name="07-09 모델 메뉴" data-prd="CF-01, CF-07" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="explorer"></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <section class="chat " data-component="ChatPanel" data-note="가운데 떠 있는 패널 · 남는 너비 전부 (최소 420px) · 본문 최대 760px 가운데 정렬 · 작업 중 Claude Glow"><div class="chat-header"><span class="title">로그인 폼 컴포넌트 구현</span><span class="pill" data-spec="MCP 상태 캡슐 (CH-17)"><i data-lucide="plug" class="i12"></i>MCP 2</span><div class="tb-group" data-spec="대화 헤더 캡슐 그룹"><div class="icon-btn" title="대화 목록 ⌘⇧H" aria-label="대화 목록"><i data-lucide="messages-square" class="i14"></i></div><div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div></div></div><div class="todo-strip" data-component="TodoList" data-spec="작업 목록 / 접힘 (CH-11)" data-note="대화 헤더 아래 고정 · 스크롤해도 남음 · 클릭하면 펼침"><div class="todo-head"><i data-lucide="list-todo" class="i14"></i><b>작업 5/5</b><span class="t-now">· 모두 완료</span><span class="meter " style="--p:1"><i></i></span><i data-lucide="chevron-down" class="i12 c-tertiary"></i></div></div><div class="messages "><div class="msg-user" data-spec="사용자 메시지" data-note="말풍선 금지 · --bg-surface-sunken 블록 · --radius-lg"><div class="attach-row"><span class="chip"><span class="thumb"></span><span class="cname">login-design.png</span></span></div> 디자인 시안대로 로그인 폼 컴포넌트 만들어줘. 에러 메시지도 보여주고. </div><div class="msg-claude" data-component="AssistantTurn"><div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div><div class="thinking" data-component="ThinkingBlock"><div class="thinking-head"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="brain" class="i14"></i>8초 동안 생각함</div></div><div class="md"><p>시안을 확인했습니다. 기존 <code>Button</code> 컴포넌트와 인증 훅 구조를 먼저 살펴보겠습니다.</p></div><div class="tool-line" data-spec="R0 조회 묶음" data-note="Read/Grep 3개 이상 연속 → 한 줄로 묶음 (P3)"><i data-lucide="file-search" class=""></i>파일 4개 읽음 · <span class="mono">Button.tsx, App.tsx, …</span><i data-lucide="chevron-right" class="i12"></i></div><div class="tool r1" data-component="ToolCard" data-spec="도구 카드 / R1 Write"><div class="tool-head"><i data-lucide="file-plus" class="i14"></i><span class="tname">Write</span><span class="target">src/components/LoginForm.tsx</span><span class="stat"><span class="c-success">+31</span> <span class="c-danger">−0</span></span><i data-lucide="chevron-down" class="chev"></i></div></div><div class="hook-line" data-component="HookLine" data-spec="hook 결과 줄 (CH-15)"><i data-lucide="webhook" class=""></i>PostToolUse · <span class="mono">format.sh</span><span class="c-success"><i data-lucide="circle-check" class=""></i></span>0.3초</div><div class="tool r2" data-component="ToolCard" data-spec="도구 카드 / R2 Bash"><div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm run typecheck</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-right" class="chev"></i></div></div><div class="md"><p><code class="path">src/components/LoginForm.tsx</code>를 만들었습니다.</p><ul><li>아이디·비밀번호 입력과 제출 처리</li><li><code>useAuth</code>의 <code>error</code>를 <code>role="alert"</code>로 표시</li><li>타입 검사 통과</li></ul></div><div class="turn-summary" data-component="TurnChangeSummary" data-spec="턴 변경 요약 (CH-12)" data-note="턴 종료 시 진행 상태 줄이 이 카드로 펼쳐짐 (8.4). 행 클릭 → 검토 패널 diff"><div class="turn-head"><i data-lucide="git-compare" class="i14"></i><span class="ttl">이 턴에서 파일 3개 변경</span><span class="stat"><span class="c-success">+42</span> <span class="c-danger">−8</span></span><span class="spacer"></span><span class="t-caption c-tertiary">체크포인트 14:02</span></div><div class="turn-files"><div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">LoginForm.tsx</span><span class="fpath">src/components</span><span class="stat c-success">+31</span><span class="gbadge a">A</span></div><div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">useAuth.mts</span><span class="fpath">src/hooks</span><span class="stat"><span class="c-success">+9</span> <span class="c-danger">−6</span></span><span class="gbadge m">M</span></div><div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">App.tsx</span><span class="fpath">src</span><span class="stat"><span class="c-success">+2</span> <span class="c-danger">−2</span></span><span class="gbadge m">M</span></div></div><div class="turn-actions"><button class="btn sm secondary"><i data-lucide="git-compare" class="i12"></i>모두 검토</button><button class="btn sm plain"><i data-lucide="plus" class="i12"></i>모두 stage</button><span class="spacer"></span><button class="btn sm destructive-plain"><i data-lucide="history" class="i12"></i>이 턴 되돌리기</button></div></div></div></div><div class="composer-wrap" data-component="Composer"><div class="menu glass-l3" style="left:calc(var(--inset-content) + var(--space-3));bottom:calc(var(--space-5) + var(--control-sm) + var(--space-2));width:300px;margin:0;" data-component="ModelMenu" data-spec="모델 메뉴 (CF-01)" data-note="L3 · --radius-lg · 모델 버튼 위 4px로 열림 · 목록은 system/init·모델 조회로 갱신 (하드코딩 금지)">
+          <div class="menu-label">모델</div>
+          <div class="menu-item tall"><span class="tick"></span><div class="p07-mcol"><div class="p07-mname">Default</div><div class="desc">계정 기본 모델 · 현재 Opus 5.5</div></div></div>
+          <div class="menu-item tall"><span class="tick"></span><div class="p07-mcol"><div class="p07-mname">Fable 5.1</div><div class="desc">가장 높은 성능, 길고 복잡한 작업용</div></div></div>
+          <div class="menu-item tall"><span class="tick"><i data-lucide="check" class="i14"></i></span><div class="p07-mcol"><div class="p07-mname">Opus 5.5</div><div class="desc">복잡한 추론용</div></div></div>
+          <div class="menu-item tall on"><span class="tick"></span><div class="p07-mcol"><div class="p07-mname">Sonnet 5</div><div class="desc">일상적인 코딩 작업용</div></div></div>
+          <div class="menu-item tall"><span class="tick"></span><div class="p07-mcol"><div class="p07-mname">Haiku 4.5</div><div class="desc">빠르고 가벼운 작업용</div></div></div>
+          <div class="menu-item tall"><span class="tick"></span><div class="p07-mcol"><div class="p07-mname">Opus Plan</div><div class="desc">계획은 Opus, 실행은 Sonnet</div></div></div>
+          <div class="menu-sep"></div>
+          <div class="menu-item tall" data-spec="1M 컨텍스트 토글 (CF-07)" data-note="모델 값에 [1m] 접미사. 미지원 모델 선택 시 토글 비활성 + 이유"><span class="tick"></span><div class="p07-mcol"><div class="p07-mname">1M 컨텍스트</div><div class="desc">긴 대화·큰 코드베이스용. 한도를 더 빨리 사용합니다.</div></div><span class="toggle" style="margin-top:2px;"></span></div>
+          <div class="menu-sep"></div>
+          <div class="p07-menu-foot"><span class="kbd">⌘⇧M</span>메뉴 열기<span class="spacer"></span>새 대화 기본값은 설정에서</div>
+        </div><div class="composer " data-note="떠 있는 L3 캡슐 · --radius-composer 20 · 패널 바닥에서 12px · 1줄 44px부터 자동 확장, 최대 창 높이 40%"><div class="field"><span class="ph">메시지를 입력하세요. <span class="mono">/</span> 스킬, <span class="mono">@</span> 파일</span></div><div class="composer-actions"><div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip" class=""></i></div><div class="icon-btn md" title="스킬 (/)" aria-label="스킬"><i data-lucide="slash" class=""></i></div><div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션"><i data-lucide="at-sign" class=""></i></div><div class="spacer"></div><button class="send-btn is-disabled" title="전송 ⏎" aria-label="전송" data-spec="전송 버튼"><i data-lucide="arrow-up" class=""></i></button></div></div><div class="configbar" data-component="ConfigBar" data-note="한 번의 클릭으로 모델·effort·thinking·권한 모드 전환 (G4)"><span class="cfg is-active" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu" class=""></i>Opus 5.5<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal" class=""></i>high<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain" class=""></i>Thinking<i data-lucide="lock" class=""></i></span><span class="cfg-sep"></span><span class="cfg " data-spec="권한 모드 (CF-04)"><i data-lucide="shield" class=""></i>기본 모드<i data-lucide="chevron-down" class=""></i></span><span class="spacer"></span><span class="cfg" data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge" style="--p:0.18"></span>ctx 18%</span></div></div></section>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:603px;top:602px">1</span>
+      <span class="pin" style="left:603px;top:753px">2</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 설정 바의 모델 버튼 클릭 또는 <code>⌘⇧M</code>. 메뉴는 버튼 위로 열리며 입력창을 덮습니다. 위치는 <code>.composer-wrap</code> 기준 — 모델 버튼 왼쪽 끝, 버튼 윗면 4px 위(wrap 아래 여백 12 + 버튼 22 + 4). 메뉴가 열린 동안 버튼은 눌린 상태(<code>.is-active</code>).</p>
+        <p><span class="pin-ref">1</span><b>항목</b>: 모델명 + 한 줄 설명(PRD 5.4.3 표). 현재 모델은 왼쪽 체크, hover/키보드 선택 행은 채워진 <code>--accent</code>(macOS 메뉴 규칙).</p>
+        <p><span class="pin-ref">2</span><b>1M 컨텍스트</b>(CF-07): 미니 토글. 켜면 모델 값에 <code>[1m]</code>을 붙이고 ctx 게이지 분모가 1M으로 바뀝니다. 지원하지 않는 모델에서는 비활성 + "Haiku 4.5는 1M 컨텍스트를 지원하지 않습니다."</p>
+        <ul><li>선택 즉시 메뉴 닫힘 → 대화 중이면 <code>setModel()</code> + 토스트(07-09b). 새 대화에서는 토스트 없음.</li><li><code>↑↓</code> 이동 · <code>⏎</code> 선택 · <code>Esc</code> 닫기.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="07-09b 모델 변경 토스트" data-prd="CF-01" style="width:560px;height:230px">
+      
+      <div class="cmp surface p07-end">
+        <div class="toast glass-l3 static" data-spec="토스트 / 모델 변경" data-note="4초 후 사라짐 · 실행 중 턴은 이전 모델로 끝까지 진행"><i data-lucide="cpu" class="c-accent"></i><span>Sonnet 5는 다음 턴부터 적용됩니다</span></div>
+        <x-composer static model="Sonnet 5" effort="high"></x-composer>
+      </div>
+      <div class="notes">
+        
+        <p><b>상황</b>: 대화 중 모델을 Sonnet 5로 변경. 설정 바의 모델명은 즉시 바뀌고, 토스트로 적용 시점을 알립니다.</p>
+        <ul><li>실행 중이면 현재 턴은 이전 모델로 끝나고 다음 턴부터 적용(<code>setModel()</code>).</li><li>바뀐 모델이 현재 effort를 지원하지 않으면 가장 가까운 지원 레벨로 내리고 토스트 문구를 "Sonnet 5는 다음 턴부터 적용됩니다. effort를 high로 바꿨습니다."로.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="07-10 effort 메뉴" data-prd="CF-02" style="width:560px;height:470px">
+      
+      <div class="cmp surface p07-end">
+        <div class="p07-anchor" style="left:107px" data-note="effort 버튼 왼쪽 끝에 맞춰 버튼 위 4px로 열림">
+          <div class="menu glass-l3 static" style="width:300px" data-component="EffortMenu" data-spec="effort 메뉴 (CF-02)" data-note="5단계 · 모델이 지원하지 않는 레벨은 비활성 + 이유를 설명 줄에 직접 표시">
+            <div class="menu-label">effort · Haiku 4.5</div>
+            <div class="menu-item tall"><span class="tick"></span><div class="p07-mcol"><div class="p07-mname mono">low</div><div class="desc">빠른 응답, 간단한 수정</div></div></div>
+            <div class="menu-item tall"><span class="tick"><i data-lucide="check" class="i14"></i></span><div class="p07-mcol"><div class="p07-mname mono">medium</div><div class="desc">대부분의 작업에 적합</div></div></div>
+            <div class="menu-item tall on"><span class="tick"></span><div class="p07-mcol"><div class="p07-mname mono">high</div><div class="desc">더 깊이 검토하고 검증합니다</div></div></div>
+            <div class="menu-item tall is-disabled"><span class="tick"></span><div class="p07-mcol"><div class="p07-mname mono">xhigh</div><div class="desc">Haiku 4.5는 xhigh를 지원하지 않습니다</div></div></div>
+            <div class="menu-item tall is-disabled"><span class="tick"></span><div class="p07-mcol"><div class="p07-mname mono">max</div><div class="desc">Haiku 4.5는 max를 지원하지 않습니다</div></div></div>
+            <div class="menu-sep"></div>
+            <div class="p07-menu-foot"><span class="kbd">⌘⇧.</span>지원 레벨만 순환</div>
+          </div>
+          <span class="tooltip" style="left:120px;top:226px" data-spec="툴팁 / 비활성 이유"><i data-lucide="info" class="i12 c-info"></i>Fable 5.1·Opus 5.5에서 사용할 수 있습니다</span>
+        </div>
+        <x-composer static model="Haiku 4.5" effort="medium"></x-composer>
+      </div>
+      <span class="pin" style="left:124px;top:191px">1</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 설정 바의 effort 버튼 클릭. 현재 모델 Haiku 4.5.</p>
+        <p><span class="pin-ref">1</span><b>미지원 레벨</b>: opacity 0.4, 선택 불가. 이유를 설명 줄에 바로 적고("Haiku 4.5는 xhigh를 지원하지 않습니다"), hover 툴팁으로 지원 모델을 안내합니다.</p>
+        <ul><li><code>⌘⇧.</code>: 지원 레벨만 순환 (low → medium → high → low). 순환 시 설정 바 버튼이 150ms 동안 <code>--bg-hover</code>로 깜빡.</li><li>지원 레벨 정보는 모델 조회 결과를 따름 (하드코딩 금지).</li></ul>
+              <p>메뉴는 effort 버튼(<code>signal</code>) 왼쪽 끝에 맞춰 버튼 위 4px로 열립니다(07-09와 같은 규칙).</p>
+      </div>
+    </div>
+    <div class="frame" data-name="07-11 Thinking 토글 상태" data-prd="CF-03" style="width:560px;height:380px">
+      
+      <div class="cmp surface">
+        <div class="p07-row"><div class="p07-label">켜짐<span>클릭으로 끄기</span></div>
+          <div class="configbar"><span class="cfg p07-think-on" data-spec="thinking / 켜짐" data-note="미니 토글 26×15 · 켜짐 --accent · 아이콘 --accent"><i data-lucide="brain"></i>Thinking<span class="toggle on"></span></span></div></div>
+        <div class="p07-row"><div class="p07-label">꺼짐<span>Sonnet 5 · Haiku 4.5</span></div>
+          <div class="configbar"><span class="cfg p07-think-off" data-spec="thinking / 꺼짐"><i data-lucide="brain"></i>Thinking<span class="toggle"></span></span></div></div>
+        <div class="p07-row"><div class="p07-label">잠김<span>Opus 5.5 · Fable 계열</span></div>
+          <div class="p07-anchor">
+            <div class="configbar"><span class="cfg p07-think-locked" data-spec="thinking / 잠김" data-note="켜진 상태로 비활성 + 자물쇠. hover 시 이유 툴팁"><i data-lucide="brain"></i>Thinking<span class="toggle on"></span><i data-lucide="lock"></i></span></div>
+            <span class="tooltip" style="left:0;top:calc(100% + 4px)" data-spec="툴팁 / 끌 수 없음"><i data-lucide="lock" class="i12 c-tertiary"></i>Opus 5.5는 thinking을 끌 수 없습니다.</span>
+          </div></div>
+        <div class="p07-row" style="align-items:flex-start;margin-top:var(--space-6);"><div class="p07-label">표시 옵션<span>우클릭 또는 ⌥클릭</span></div>
+          <div class="menu glass-l3 static" style="width:300px" data-component="ThinkingMenu" data-spec="thinking 메뉴">
+            <div class="menu-item"><span class="tick"></span>Thinking 사용<span class="spacer"></span><span class="toggle on"></span></div>
+            <div class="menu-sep"></div>
+            <div class="menu-label">채팅에 표시</div>
+            <div class="menu-item tall on"><span class="tick"><i data-lucide="check" class="i14"></i></span><div class="p07-mcol"><div class="p07-mname">요약 표시</div><div class="desc">접힌 블록에 한 줄 요약, 펼치면 전체</div></div></div>
+            <div class="menu-item tall"><span class="tick"></span><div class="p07-mcol"><div class="p07-mname">시간만 표시</div><div class="desc">‘8초 동안 생각함’만 보여줍니다</div></div></div>
+          </div></div>
+      </div>
+      <span class="pin" style="left:273px;top:114px">1</span>
+      <span class="pin" style="left:145px;top:173px">2</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 설정 바의 Thinking 컨트롤(CF-03). <b>클릭 = 켜기/끄기</b>, 우클릭 또는 <code>⌥</code>클릭 = 표시 옵션 메뉴.</p>
+        <p><span class="pin-ref">1</span><b>잠김</b>: thinking을 끌 수 없는 모델(Opus 5.5, Fable 계열)에서는 켜진 상태로 opacity 0.4 + 자물쇠. 툴팁 문구는 13.2 예시 그대로 "Opus 5.5는 thinking을 끌 수 없습니다."</p>
+        <p><span class="pin-ref">2</span><b>표시 옵션</b>: thinking 요약 표시 여부. "시간만 표시"를 고르면 Thinking 블록(11.7)을 펼칠 수 없고 헤더만 남습니다. 기본값은 설정 화면(CF-06).</p>
+        <ul><li>대화 중 변경은 다음 턴부터 적용. 토스트 없이 토글 애니메이션(<code>--duration-fast</code>)만.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="07-12 권한 모드 메뉴" data-prd="CF-04, CF-05" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="explorer"></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <section class="chat " data-component="ChatPanel" data-note="가운데 떠 있는 패널 · 남는 너비 전부 (최소 420px) · 본문 최대 760px 가운데 정렬 · 작업 중 Claude Glow"><div class="chat-header"><span class="title">로그인 폼 컴포넌트 구현</span><span class="pill" data-spec="MCP 상태 캡슐 (CH-17)"><i data-lucide="plug" class="i12"></i>MCP 2</span><div class="tb-group" data-spec="대화 헤더 캡슐 그룹"><div class="icon-btn" title="대화 목록 ⌘⇧H" aria-label="대화 목록"><i data-lucide="messages-square" class="i14"></i></div><div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div></div></div><div class="todo-strip" data-component="TodoList" data-spec="작업 목록 / 접힘 (CH-11)" data-note="대화 헤더 아래 고정 · 스크롤해도 남음 · 클릭하면 펼침"><div class="todo-head"><i data-lucide="list-todo" class="i14"></i><b>작업 5/5</b><span class="t-now">· 모두 완료</span><span class="meter " style="--p:1"><i></i></span><i data-lucide="chevron-down" class="i12 c-tertiary"></i></div></div><div class="messages "><div class="msg-user" data-spec="사용자 메시지" data-note="말풍선 금지 · --bg-surface-sunken 블록 · --radius-lg"><div class="attach-row"><span class="chip"><span class="thumb"></span><span class="cname">login-design.png</span></span></div> 디자인 시안대로 로그인 폼 컴포넌트 만들어줘. 에러 메시지도 보여주고. </div><div class="msg-claude" data-component="AssistantTurn"><div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div><div class="thinking" data-component="ThinkingBlock"><div class="thinking-head"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="brain" class="i14"></i>8초 동안 생각함</div></div><div class="md"><p>시안을 확인했습니다. 기존 <code>Button</code> 컴포넌트와 인증 훅 구조를 먼저 살펴보겠습니다.</p></div><div class="tool-line" data-spec="R0 조회 묶음" data-note="Read/Grep 3개 이상 연속 → 한 줄로 묶음 (P3)"><i data-lucide="file-search" class=""></i>파일 4개 읽음 · <span class="mono">Button.tsx, App.tsx, …</span><i data-lucide="chevron-right" class="i12"></i></div><div class="tool r1" data-component="ToolCard" data-spec="도구 카드 / R1 Write"><div class="tool-head"><i data-lucide="file-plus" class="i14"></i><span class="tname">Write</span><span class="target">src/components/LoginForm.tsx</span><span class="stat"><span class="c-success">+31</span> <span class="c-danger">−0</span></span><i data-lucide="chevron-down" class="chev"></i></div></div><div class="hook-line" data-component="HookLine" data-spec="hook 결과 줄 (CH-15)"><i data-lucide="webhook" class=""></i>PostToolUse · <span class="mono">format.sh</span><span class="c-success"><i data-lucide="circle-check" class=""></i></span>0.3초</div><div class="tool r2" data-component="ToolCard" data-spec="도구 카드 / R2 Bash"><div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm run typecheck</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-right" class="chev"></i></div></div><div class="md"><p><code class="path">src/components/LoginForm.tsx</code>를 만들었습니다.</p><ul><li>아이디·비밀번호 입력과 제출 처리</li><li><code>useAuth</code>의 <code>error</code>를 <code>role="alert"</code>로 표시</li><li>타입 검사 통과</li></ul></div><div class="turn-summary" data-component="TurnChangeSummary" data-spec="턴 변경 요약 (CH-12)" data-note="턴 종료 시 진행 상태 줄이 이 카드로 펼쳐짐 (8.4). 행 클릭 → 검토 패널 diff"><div class="turn-head"><i data-lucide="git-compare" class="i14"></i><span class="ttl">이 턴에서 파일 3개 변경</span><span class="stat"><span class="c-success">+42</span> <span class="c-danger">−8</span></span><span class="spacer"></span><span class="t-caption c-tertiary">체크포인트 14:02</span></div><div class="turn-files"><div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">LoginForm.tsx</span><span class="fpath">src/components</span><span class="stat c-success">+31</span><span class="gbadge a">A</span></div><div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">useAuth.mts</span><span class="fpath">src/hooks</span><span class="stat"><span class="c-success">+9</span> <span class="c-danger">−6</span></span><span class="gbadge m">M</span></div><div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">App.tsx</span><span class="fpath">src</span><span class="stat"><span class="c-success">+2</span> <span class="c-danger">−2</span></span><span class="gbadge m">M</span></div></div><div class="turn-actions"><button class="btn sm secondary"><i data-lucide="git-compare" class="i12"></i>모두 검토</button><button class="btn sm plain"><i data-lucide="plus" class="i12"></i>모두 stage</button><span class="spacer"></span><button class="btn sm destructive-plain"><i data-lucide="history" class="i12"></i>이 턴 되돌리기</button></div></div></div></div><div class="composer-wrap" data-component="Composer"><div class="menu glass-l3" style="left:294px;bottom:calc(var(--space-5) + var(--control-sm) + var(--space-2));width:330px;margin:0;" data-component="PermissionModeMenu" data-spec="권한 모드 메뉴 (CF-04)" data-note="모드별 아이콘·색 고정: Plan --info / 기본 중립 / 편집 자동승인 --accent / Auto --warning / 전체 허용 --danger">
+          <div class="menu-label">권한 모드</div>
+          <div class="menu-item tall"><span class="tick"></span><i data-lucide="shield" class="p07-mi-ico c-info"></i><div class="p07-mcol"><div class="p07-mname">Plan</div><div class="desc">읽기만 하고 계획을 세웁니다. 파일을 수정하지 않습니다.</div></div></div>
+          <div class="menu-item tall"><span class="tick"><i data-lucide="check" class="i14"></i></span><i data-lucide="shield" class="p07-mi-ico c-secondary"></i><div class="p07-mcol"><div class="p07-mname">기본</div><div class="desc">파일 수정과 명령 실행 전에 매번 확인합니다.</div></div></div>
+          <div class="menu-item tall on"><span class="tick"></span><i data-lucide="shield" class="p07-mi-ico c-accent"></i><div class="p07-mcol"><div class="p07-mname">편집 자동승인</div><div class="desc">파일 수정은 바로 적용하고, 명령 실행은 확인합니다.</div></div></div>
+          <div class="menu-item tall"><span class="tick"></span><i data-lucide="shield" class="p07-mi-ico c-warning"></i><div class="p07-mcol"><div class="p07-mname">Auto</div><div class="desc">Claude가 위험도를 판단해 안전한 작업은 확인 없이 진행합니다.</div></div></div>
+          <div class="menu-sep"></div>
+          <div class="menu-item tall danger-item"><span class="tick"></span><i data-lucide="shield-off" class="p07-mi-ico c-danger"></i><div class="p07-mcol"><div class="p07-mname">전체 허용</div><div class="desc">모든 도구를 확인 없이 실행합니다. 선택하면 한 번 더 확인합니다.</div></div></div>
+          <div class="menu-sep"></div>
+          <div class="p07-menu-foot"><span class="kbd">⇧Tab</span>순환 · 기본 → 편집 자동승인 → Plan → Auto</div>
+        </div><div class="composer " data-note="떠 있는 L3 캡슐 · --radius-composer 20 · 패널 바닥에서 12px · 1줄 44px부터 자동 확장, 최대 창 높이 40%"><div class="field"><span class="ph">메시지를 입력하세요. <span class="mono">/</span> 스킬, <span class="mono">@</span> 파일</span></div><div class="composer-actions"><div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip" class=""></i></div><div class="icon-btn md" title="스킬 (/)" aria-label="스킬"><i data-lucide="slash" class=""></i></div><div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션"><i data-lucide="at-sign" class=""></i></div><div class="spacer"></div><button class="send-btn is-disabled" title="전송 ⏎" aria-label="전송" data-spec="전송 버튼"><i data-lucide="arrow-up" class=""></i></button></div></div><div class="configbar" data-component="ConfigBar" data-note="한 번의 클릭으로 모델·effort·thinking·권한 모드 전환 (G4)"><span class="cfg" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu" class=""></i>Opus 5.5<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal" class=""></i>high<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain" class=""></i>Thinking<i data-lucide="lock" class=""></i></span><span class="cfg-sep"></span><span class="cfg is-active" data-spec="권한 모드 (CF-04)"><i data-lucide="shield" class=""></i>기본 모드<i data-lucide="chevron-down" class=""></i></span><span class="spacer"></span><span class="cfg" data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge" style="--p:0.18"></span>ctx 18%</span></div></div></section>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:583px;top:633px">1</span>
+      <span class="pin" style="left:583px;top:753px">2</span>
+      <span class="pin" style="left:583px;top:804px">3</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 설정 바의 권한 모드 버튼 클릭. 입력창 포커스 상태에서 <code>⇧Tab</code>은 메뉴 없이 바로 순환합니다 (Claude Code CLI와 동일).</p>
+        <p><span class="pin-ref">1</span><b>항목</b>: 체크 + <code>shield</code>(모드 색, 전체 허용만 <code>shield-off</code>) + 이름 + 한 줄 설명. 메뉴는 <code>.composer-wrap</code> 기준으로 권한 모드 버튼 왼쪽 끝 위 4px, 버튼은 눌린 상태. 선택 행은 채워진 accent이고 아이콘도 흰색으로 바뀝니다.</p>
+        <p><span class="pin-ref">2</span><b>전체 허용</b>(R3): 구분선으로 분리, <code>--danger</code> 글자. 선택하면 바로 적용하지 않고 L4 경고 대화상자(CF-05) → 활성 중에는 채팅 헤더에 "전체 허용 모드" 캡슐 상시 표시.</p>
+        <p><span class="pin-ref">3</span><b>⇧Tab 순환</b>에는 전체 허용을 넣지 않습니다(키 한 번으로 R3 진입 금지). 순환 시 설정 바 버튼 옆에 짧은 툴팁 "편집 자동승인"을 1.2초 표시.</p>
+        <ul><li>대화 중 변경은 <code>setPermissionMode()</code>로 즉시 적용 (다음 도구 호출부터).</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="07-13 권한 모드별 설정 바" data-prd="CF-04, CF-05" style="width:640px;height:290px">
+      
+      <div class="cmp surface">
+        <div class="p07-row"><div class="p07-label">Plan<span>--info</span></div><div class="configbar" data-component="ConfigBar">
+      <span class="cfg" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+      <span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal"></i>high<i data-lucide="chevron-down"></i></span>
+      <span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain"></i>Thinking<i data-lucide="lock"></i></span>
+      <span class="cfg-sep"></span>
+      <span class="cfg mode-plan " data-spec="권한 모드 (CF-04)"><i data-lucide="shield"></i>Plan 모드<i data-lucide="chevron-down"></i></span>
+      <span class="spacer"></span>
+      <span class="cfg " data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge " style="--p:0.18"></span>ctx 18%</span>
+    </div></div>
+        <div class="p07-row"><div class="p07-label">기본<span>중립 --text-secondary</span></div><div class="configbar" data-component="ConfigBar">
+      <span class="cfg" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+      <span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal"></i>high<i data-lucide="chevron-down"></i></span>
+      <span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain"></i>Thinking<i data-lucide="lock"></i></span>
+      <span class="cfg-sep"></span>
+      <span class="cfg  " data-spec="권한 모드 (CF-04)"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+      <span class="spacer"></span>
+      <span class="cfg " data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge " style="--p:0.18"></span>ctx 18%</span>
+    </div></div>
+        <div class="p07-row"><div class="p07-label">편집 자동승인<span>--accent</span></div><div class="configbar" data-component="ConfigBar">
+      <span class="cfg" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+      <span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal"></i>high<i data-lucide="chevron-down"></i></span>
+      <span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain"></i>Thinking<i data-lucide="lock"></i></span>
+      <span class="cfg-sep"></span>
+      <span class="cfg mode-accept " data-spec="권한 모드 (CF-04)"><i data-lucide="shield"></i>편집 자동승인<i data-lucide="chevron-down"></i></span>
+      <span class="spacer"></span>
+      <span class="cfg " data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge " style="--p:0.18"></span>ctx 18%</span>
+    </div></div>
+        <div class="p07-row"><div class="p07-label">Auto<span>--warning</span></div><div class="configbar" data-component="ConfigBar">
+      <span class="cfg" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+      <span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal"></i>high<i data-lucide="chevron-down"></i></span>
+      <span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain"></i>Thinking<i data-lucide="lock"></i></span>
+      <span class="cfg-sep"></span>
+      <span class="cfg mode-auto " data-spec="권한 모드 (CF-04)"><i data-lucide="shield"></i>Auto<i data-lucide="chevron-down"></i></span>
+      <span class="spacer"></span>
+      <span class="cfg " data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge " style="--p:0.18"></span>ctx 18%</span>
+    </div></div>
+        <div class="p07-row"><div class="p07-label">전체 허용<span>--danger + 배경</span></div><div class="configbar" data-component="ConfigBar">
+      <span class="cfg" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+      <span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal"></i>high<i data-lucide="chevron-down"></i></span>
+      <span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain"></i>Thinking<i data-lucide="lock"></i></span>
+      <span class="cfg-sep"></span>
+      <span class="cfg mode-bypass p07-bypass" data-spec="권한 모드 (CF-04)"><i data-lucide="shield-off"></i>전체 허용<i data-lucide="chevron-down"></i></span>
+      <span class="spacer"></span>
+      <span class="cfg " data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge " style="--p:0.18"></span>ctx 18%</span>
+    </div></div>
+      </div>
+      <span class="pin" style="left:510px;top:210px">1</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 권한 모드에 따라 설정 바의 모드 버튼만 색과 아이콘이 바뀝니다. 나머지 컨트롤은 동일.</p>
+        <ul><li>아이콘은 권한 계열 <code>shield</code> 하나로 통일하고 모드는 색으로 구분 · 전체 허용만 <code>shield-off</code> (9.3). v0.1의 <code>file-pen-line</code>(Edit 도구 전용)·<code>zap</code>·<code>clipboard-list</code>는 한 아이콘 = 한 개념 원칙(9.1)에 따라 제거.</li><li>색은 글자와 아이콘에만 적용. 창 비활성 시에도 Auto·전체 허용 색은 유지(주의 정보).</li></ul>
+        <p><span class="pin-ref">1</span><b>전체 허용</b>만 <code>--danger-subtle</code> 배경을 상시 깔아 다른 모드와 확실히 구분합니다. 채팅 헤더 캡슐(CF-05)과 함께 두 곳에서 경고.</p>
+      </div>
+    </div>
+    <div class="frame" data-name="07-14 컨텍스트 게이지 단계" data-prd="US-03, US-06" style="width:560px;height:460px">
+      
+      <div class="cmp surface">
+        <div class="p07-row"><div class="p07-label">기본<span>0 ~ 69%</span></div><div class="configbar" style="justify-content:flex-end"><span class="cfg " data-spec="ctx 18%"><span class="ctx-gauge " style="--p:0.18"></span>ctx 18%</span></div></div>
+        <div class="p07-row"><div class="p07-label">주의<span>70 ~ 89% · --warning</span></div><div class="configbar" style="justify-content:flex-end"><span class="cfg c-warning" data-spec="ctx 72%"><span class="ctx-gauge warning" style="--p:0.72"></span>ctx 72%</span></div></div>
+        <div class="p07-row"><div class="p07-label">위험<span>90% 이상 · --danger</span></div><div class="configbar" style="justify-content:flex-end"><span class="p07-compact" data-spec="/compact 제안 (US-06)">/compact</span><span class="cfg c-danger" data-spec="ctx 93%"><span class="ctx-gauge danger" style="--p:0.93"></span>ctx 93%</span></div></div>
+        
+        <div class="popover glass-l3 static" style="width:320px;margin-left:auto;" data-component="ContextPopover" data-spec="컨텍스트 팝오버" data-note="L3 · ctx 버튼 위 8px · 값은 마지막 result의 usage 기준, 추정하지 않음 (P5)">
+          <div class="col-flex" style="gap:var(--space-4);">
+            <div class="row-flex"><span class="t-headline">컨텍스트</span><span class="spacer"></span><span class="num c-danger t-headline">186k / 200k · 93%</span></div>
+            <div class="meter lg danger" style="--p:0.93"><i></i></div>
+            <div class="col-flex" style="gap:var(--space-1);">
+              <div class="p07-ctx-row"><span class="p07-swatch" style="background:var(--text-tertiary)"></span>시스템 프롬프트 · 도구<span class="num">24.1k</span></div>
+              <div class="p07-ctx-row"><span class="p07-swatch" style="background:var(--info)"></span>메모리 (CLAUDE.md)<span class="num">3.2k</span></div>
+              <div class="p07-ctx-row"><span class="p07-swatch" style="background:var(--accent)"></span>메시지 · 도구 결과<span class="num">142.7k</span></div>
+              <div class="p07-ctx-row"><span class="p07-swatch" style="background:var(--warning)"></span>첨부 파일<span class="num">16.0k</span></div>
+              <div class="p07-ctx-row"><span class="p07-swatch" style="background:var(--separator-strong)"></span>남은 공간<span class="num">14.0k</span></div>
+            </div>
+            <div class="notice danger"><i data-lucide="triangle-alert" class="i14"></i><div>곧 자동 compact가 실행될 수 있습니다. 지금 요약하면 중요한 맥락을 직접 지정할 수 있습니다.</div></div>
+            <div class="row-flex"><span class="t-caption c-tertiary">마지막 갱신 14:32</span><span class="spacer"></span><button class="btn sm secondary">/compact 실행</button></div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:378px;top:116px">1</span>
+      <span class="pin" style="left:205px;top:157px">2</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 설정 바 오른쪽 끝의 컨텍스트 사용률. 턴이 끝날 때마다 <code>result.usage</code>로 갱신합니다.</p>
+        <ul><li>12px 원형 게이지(3px 두께) + <code>ctx NN%</code>. 70% <code>--warning</code>, 90% <code>--danger</code>.</li></ul>
+        <p><span class="pin-ref">1</span><b>90% 이상</b>: 게이지 왼쪽에 <code>/compact</code> 제안 캡슐. 클릭하면 입력창에 <code>/compact </code>를 삽입(바로 실행하지 않음 → 요약 지시를 덧붙일 수 있게).</p>
+        <p><span class="pin-ref">2</span><b>팝오버</b>: ctx 클릭 시. 전체/한도, 항목별 토큰(<code>12.4k</code> 표기), 경고, <code>/compact 실행</code>. 값을 받지 못했으면 "아직 측정하지 않았습니다"로 표시하고 추정하지 않습니다(P5).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="07-E 다크" data-desc="다크 모드에서 L3 팔레트와 입력창의 깊이 구분.">
+
+    <div class="frame" data-name="07-15 입력창 · 다크" data-prd="ST-06, SK-01" style="width:1440px;height:900px" data-theme="dark">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="explorer"></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <section class="chat " data-component="ChatPanel" data-note="가운데 떠 있는 패널 · 남는 너비 전부 (최소 420px) · 본문 최대 760px 가운데 정렬 · 작업 중 Claude Glow"><div class="chat-header"><span class="title">로그인 폼 컴포넌트 구현</span><span class="pill" data-spec="MCP 상태 캡슐 (CH-17)"><i data-lucide="plug" class="i12"></i>MCP 2</span><div class="tb-group" data-spec="대화 헤더 캡슐 그룹"><div class="icon-btn" title="대화 목록 ⌘⇧H" aria-label="대화 목록"><i data-lucide="messages-square" class="i14"></i></div><div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div></div></div><div class="todo-strip" data-component="TodoList" data-spec="작업 목록 / 접힘 (CH-11)" data-note="대화 헤더 아래 고정 · 스크롤해도 남음 · 클릭하면 펼침"><div class="todo-head"><i data-lucide="list-todo" class="i14"></i><b>작업 5/5</b><span class="t-now">· 모두 완료</span><span class="meter " style="--p:1"><i></i></span><i data-lucide="chevron-down" class="i12 c-tertiary"></i></div></div><div class="messages "><div class="msg-user" data-spec="사용자 메시지" data-note="말풍선 금지 · --bg-surface-sunken 블록 · --radius-lg"><div class="attach-row"><span class="chip"><span class="thumb"></span><span class="cname">login-design.png</span></span></div> 디자인 시안대로 로그인 폼 컴포넌트 만들어줘. 에러 메시지도 보여주고. </div><div class="msg-claude" data-component="AssistantTurn"><div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div><div class="thinking" data-component="ThinkingBlock"><div class="thinking-head"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="brain" class="i14"></i>8초 동안 생각함</div></div><div class="md"><p>시안을 확인했습니다. 기존 <code>Button</code> 컴포넌트와 인증 훅 구조를 먼저 살펴보겠습니다.</p></div><div class="tool-line" data-spec="R0 조회 묶음" data-note="Read/Grep 3개 이상 연속 → 한 줄로 묶음 (P3)"><i data-lucide="file-search" class=""></i>파일 4개 읽음 · <span class="mono">Button.tsx, App.tsx, …</span><i data-lucide="chevron-right" class="i12"></i></div><div class="tool r1" data-component="ToolCard" data-spec="도구 카드 / R1 Write"><div class="tool-head"><i data-lucide="file-plus" class="i14"></i><span class="tname">Write</span><span class="target">src/components/LoginForm.tsx</span><span class="stat"><span class="c-success">+31</span> <span class="c-danger">−0</span></span><i data-lucide="chevron-down" class="chev"></i></div></div><div class="hook-line" data-component="HookLine" data-spec="hook 결과 줄 (CH-15)"><i data-lucide="webhook" class=""></i>PostToolUse · <span class="mono">format.sh</span><span class="c-success"><i data-lucide="circle-check" class=""></i></span>0.3초</div><div class="tool r2" data-component="ToolCard" data-spec="도구 카드 / R2 Bash"><div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm run typecheck</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-right" class="chev"></i></div></div><div class="md"><p><code class="path">src/components/LoginForm.tsx</code>를 만들었습니다.</p><ul><li>아이디·비밀번호 입력과 제출 처리</li><li><code>useAuth</code>의 <code>error</code>를 <code>role="alert"</code>로 표시</li><li>타입 검사 통과</li></ul></div><div class="turn-summary" data-component="TurnChangeSummary" data-spec="턴 변경 요약 (CH-12)" data-note="턴 종료 시 진행 상태 줄이 이 카드로 펼쳐짐 (8.4). 행 클릭 → 검토 패널 diff"><div class="turn-head"><i data-lucide="git-compare" class="i14"></i><span class="ttl">이 턴에서 파일 3개 변경</span><span class="stat"><span class="c-success">+42</span> <span class="c-danger">−8</span></span><span class="spacer"></span><span class="t-caption c-tertiary">체크포인트 14:02</span></div><div class="turn-files"><div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">LoginForm.tsx</span><span class="fpath">src/components</span><span class="stat c-success">+31</span><span class="gbadge a">A</span></div><div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">useAuth.mts</span><span class="fpath">src/hooks</span><span class="stat"><span class="c-success">+9</span> <span class="c-danger">−6</span></span><span class="gbadge m">M</span></div><div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">App.tsx</span><span class="fpath">src</span><span class="stat"><span class="c-success">+2</span> <span class="c-danger">−2</span></span><span class="gbadge m">M</span></div></div><div class="turn-actions"><button class="btn sm secondary"><i data-lucide="git-compare" class="i12"></i>모두 검토</button><button class="btn sm plain"><i data-lucide="plus" class="i12"></i>모두 stage</button><span class="spacer"></span><button class="btn sm destructive-plain"><i data-lucide="history" class="i12"></i>이 턴 되돌리기</button></div></div></div></div><div class="composer-wrap" data-component="Composer"><div class="palette glass-l3" data-component="SkillPalette" data-spec="슬래시 팔레트 (SK-01)" style="left:var(--inset-content);right:var(--inset-content);bottom:calc(100% - var(--space-8) + var(--space-2))" data-note="L3 · --radius-lg · 최대 높이 320px · .composer-wrap 기준 · 입력창 캡슐 윗면 4px 위 · 등장: 캡슐 윗면에서 자라남(scaleY 0.96→1, --duration-base · --ease-spring) · 행 32px · 퍼지 검색"><div class="menu-label">스킬 · 명령</div><div class="palette-row on" data-spec="팔레트 행 / 선택"><span class="cmd">/commit-push-pr</span><span class="desc">변경 사항을 커밋하고 푸시한 뒤 PR을 만듭니다</span><span class="src-badge">플러그인</span></div><div class="palette-row"><span class="cmd">/code-review</span><span class="desc">현재 diff의 버그와 보안 문제를 검토합니다</span><span class="src-badge">플러그인</span></div><div class="palette-row"><span class="cmd">/review</span><span class="desc">팀 리뷰 체크리스트로 PR을 점검합니다</span><span class="src-badge">프로젝트</span></div><div class="palette-row"><span class="cmd">/simplify</span><span class="desc">변경한 코드의 중복과 복잡도를 줄입니다</span><span class="src-badge">사용자</span></div><div class="palette-row"><span class="cmd">/compact</span><span class="desc">대화를 요약해 컨텍스트를 확보합니다</span><span class="src-badge">내장</span></div><div class="palette-row"><span class="cmd">/init</span><span class="desc">CLAUDE.md를 만들어 프로젝트를 소개합니다</span><span class="src-badge">내장</span></div><div class="menu-label">터미널 전용</div><div class="palette-row is-disabled" data-spec="팔레트 행 / 터미널 전용 (SK-04)" data-note="SK-04: 대화형 TTY가 필요한 내장 명령. 선택 불가, ⏎ 무시"><span class="cmd">/login</span><span class="desc">계정 로그인</span><span class="p07-term-only"><i data-lucide="square-terminal" class="i12"></i>터미널에서만 사용 가능</span></div><div class="p07-pfoot"><span>↑↓ 이동</span><span>⏎ 삽입</span><span>Tab 완성</span><span>Esc 닫기</span></div></div><div class="composer is-focus " data-note="떠 있는 L3 캡슐 · --radius-composer 20 · 패널 바닥에서 12px · 1줄 44px부터 자동 확장, 최대 창 높이 40%"><div class="field"><span class="slash">/</span><span class="caret"></span></div><div class="composer-actions"><div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip" class=""></i></div><div class="icon-btn md" title="스킬 (/)" aria-label="스킬"><i data-lucide="slash" class=""></i></div><div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션"><i data-lucide="at-sign" class=""></i></div><div class="spacer"></div><button class="send-btn" title="전송 ⏎" aria-label="전송" data-spec="전송 버튼"><i data-lucide="arrow-up" class=""></i></button></div></div><div class="configbar" data-component="ConfigBar" data-note="한 번의 클릭으로 모델·effort·thinking·권한 모드 전환 (G4)"><span class="cfg" data-spec="모델 선택 (CF-01)"><i data-lucide="cpu" class=""></i>Opus 5.5<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="effort (CF-02)"><i data-lucide="signal" class=""></i>high<i data-lucide="chevron-down" class=""></i></span><span class="cfg" data-spec="thinking 토글 (CF-03)"><i data-lucide="brain" class=""></i>Thinking<i data-lucide="lock" class=""></i></span><span class="cfg-sep"></span><span class="cfg " data-spec="권한 모드 (CF-04)"><i data-lucide="shield" class=""></i>기본 모드<i data-lucide="chevron-down" class=""></i></span><span class="spacer"></span><span class="cfg" data-spec="컨텍스트 사용률 (US-03)"><span class="ctx-gauge" style="--p:0.18"></span>ctx 18%</span></div></div></section>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+      </div>
+      <div class="notes">
+        
+        <p><b>상황</b>: 다크 모드에서 스킬 팔레트를 연 상태 (07-05와 동일 구성).</p>
+        <ul><li>팔레트·메뉴는 <code>--glass-tint-strong</code> + <code>--glass-edge</code>로 입력창(<code>--bg-surface-raised</code>)과 분리. 그림자보다 테두리 하이라이트로 깊이 표현.</li><li>선택 행 <code>--accent-subtle</code>, 일치 글자·스킬 토큰은 밝아진 accent(<code>#E08A6B</code>).</li><li>터미널 전용 행은 opacity 0.45에서도 대비 3:1 이상 유지되는지 확인.</li></ul>
+              <p>팔레트는 07-05와 같이 <code>.composer-wrap</code> 첫 자식으로 붙어 입력창 캡슐 윗면 4px 위에 열립니다.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

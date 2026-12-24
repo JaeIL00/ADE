@@ -1,0 +1,18 @@
+{
+  "extends": ["stylelint-config-standard"],
+  "plugins": ["stylelint-declaration-strict-value"],
+  "ignoreFiles": ["out/**", "mockups/**", "src/renderer/styles/tokens.css", "src/renderer/styles/theme.css"],
+  "rules": {
+    "at-rule-no-unknown": [
+      true,
+      { "ignoreAtRules": ["theme", "utility", "custom-variant", "variant", "source", "apply", "reference"] }
+    ],
+    "scale-unlimited/declaration-strict-value": [
+      ["/color$/", "/^background/", "border-color", "box-shadow", "border-radius", "gap", "/^padding/", "/^margin/"],
+      {
+        "ignoreValues": ["transparent", "inherit", "currentcolor", "none", "0", "initial", "unset"],
+        "disableFix": true
+      }
+    ]
+  }
+}

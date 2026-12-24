@@ -1,0 +1,13 @@
+out/
+node_modules/
+mockups/
+package-lock.json
+*.md
+.omc/
+.claude/
+# 목업·설계 문서와 형태를 맞추는 토큰 원천 파일
+src/renderer/styles/tokens.css
+src/renderer/styles/theme.css
+test-results/
+spikes/
+coverage/

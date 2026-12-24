@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "types": ["node"],
+    "composite": false
+  },
+  "include": ["./**/*.mts", "../playwright.config.mts"],
+  "exclude": ["fixtures/projects/**"]
+}

@@ -1,0 +1,54 @@
+# Claude ADE 패키징 설정 (ELECTRON_ARCHITECTURE 4.5, 14.2)
+appId: com.claude-ade.app
+productName: Claude ADE
+directories:
+  output: dist
+  buildResources: resources
+
+# electron-vite 빌드 결과만 포함 (Renderer 라이브러리는 번들에 포함되어 devDependencies)
+files:
+  - out/**
+  - package.json
+
+# 네이티브 모듈·바이너리는 asar 밖에 두어 실행·서명 가능하게 함
+asarUnpack:
+  - "**/node_modules/node-pty/**"
+  - "**/node_modules/@parcel/watcher-*/**"
+  - "**/node_modules/@anthropic-ai/claude-agent-sdk-*/**"
+  # 번들 TS 7 네이티브 실행 파일 (진단 제공자, ARCH 12.3)
+  - "**/node_modules/@typescript/typescript-*/**"
+
+# 네이티브 모듈은 N-API 사전 빌드라 Electron 재빌드 불필요 (SETUP_PROGRESS 10단계)
+npmRebuild: false
+
+# 보안 fuse (4.5)
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  enableCookieEncryption: true
+  # app:// 스킴만 사용하므로 file:// 추가 권한 불필요
+  grantFileProtocolExtraPrivileges: false
+
+mac:
+  category: public.app-category.developer-tools
+  minimumSystemVersion: "13.0"
+  icon: resources/icon.png
+  # ad-hoc 서명에 hardened runtime을 켜면 라이브러리 검증 때문에 네이티브 모듈(node-pty 등) 로드가 막힘 → 끔
+  # (Developer ID 서명·공증을 쓰게 되면 true + entitlements로 되돌림)
+  hardenedRuntime: false
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
+  # 개인용 (16장 D10·D11): Developer ID 서명·공증 없이 ad-hoc 서명만 ("-").
+  # Apple Silicon은 서명이 깨진 앱을 실행하지 않으므로 fuse·asar 수정 뒤 ad-hoc으로 다시 서명
+  identity: "-"
+  notarize: false
+  # Apple Silicon 전용 (x64 빌드 안 함)
+  target:
+    - target: dmg
+      arch: [arm64]
+
+dmg:
+  artifactName: ${productName}-${version}-${arch}.${ext}

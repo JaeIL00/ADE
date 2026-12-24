@@ -1,0 +1,337 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`adapt: fixture 재생 (M0-S12) > background-task 이벤트 시퀀스 1`] = `
+[
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "tool.start bash",
+  "rateLimit",
+  "status Running sleep 15 && echo done-bg",
+  "tasks.update",
+  "task.start",
+  "tool.result",
+  "text.delta Started",
+  "turn.end completed touched=",
+  "status -",
+  "tasks.update",
+  "task.patch",
+  "task.done",
+  "session.init",
+  "permissions.mode",
+  "turn.start auto",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta The background command completed success",
+  "turn.end completed touched=",
+]
+`;
+
+exports[`adapt: fixture 재생 (M0-S12) > hitl-tasks 이벤트 시퀀스 1`] = `
+[
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta I'll help you work through these steps. ",
+  "tool.start other",
+  "tool.result",
+  "rateLimit",
+  "thinking.tokens",
+  "thinking.tokens",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta Now I'll execute the steps in order.
+
+**",
+  "tool.start taskCreate",
+  "tool.result",
+  "todo.update",
+  "tool.start taskCreate",
+  "tool.result",
+  "todo.update",
+  "text.delta **Step 2: Mark task 1 as in_progress**",
+  "tool.start taskUpdate",
+  "todo.update",
+  "tool.result",
+  "text.delta **Step 3: Ask user for color choice**",
+  "tool.start askUserQuestion",
+  "tool.result",
+  "text.delta **Step 4: Mark task 1 completed and run ",
+  "tool.start taskUpdate",
+  "todo.update",
+  "tool.result",
+  "tool.start bash",
+  "tasks.update",
+  "task.start",
+  "tool.result",
+  "text.delta **Step 5: Launch Agent in background**",
+  "tool.start task",
+  "tasks.update",
+  "task.start",
+  "tool.result",
+  "tasks.update",
+  "task.patch",
+  "task.done",
+  "tasks.update",
+  "task.patch",
+  "task.done",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta **Step 6: Write color to file, mark task",
+  "tool.start write",
+  "tool.result",
+  "tool.start taskUpdate",
+  "todo.update",
+  "tool.result",
+  "thinking.tokens",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta All steps completed successfully! I have",
+  "turn.end completed touched=color.txt",
+]
+`;
+
+exports[`adapt: fixture 재생 (M0-S12) > image-input 이벤트 시퀀스 1`] = `
+[
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta A red circle on the left and a blue squa",
+  "rateLimit",
+  "turn.end completed touched=",
+]
+`;
+
+exports[`adapt: fixture 재생 (M0-S12) > interrupt-during-approval 이벤트 시퀀스 1`] = `
+[
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta I'll first read the file to see its cont",
+  "tool.start read",
+  "tool.result",
+  "rateLimit",
+  "status Reading a.txt",
+  "tool.start edit",
+  "tool.result error",
+  "turn.end interrupted touched=",
+  "status -",
+]
+`;
+
+exports[`adapt: fixture 재생 (M0-S12) > logged-out 이벤트 시퀀스 1`] = `
+[
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "turn.end error touched=",
+]
+`;
+
+exports[`adapt: fixture 재생 (M0-S12) > multi-turn-text 이벤트 시퀀스 1`] = `
+[
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta # TCP Congestion Control Explained
+
+TCP ",
+  "rateLimit",
+  "turn.end completed touched=",
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta # TCP vs. QUIC Congestion Control
+
+**Sim",
+  "turn.end completed touched=",
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta # TCP vs. QUIC Congestion Control Summar",
+  "turn.end completed touched=",
+]
+`;
+
+exports[`adapt: fixture 재생 (M0-S12) > multi-turn-write-rewind 이벤트 시퀀스 1`] = `
+[
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "tool.start read",
+  "tool.result",
+  "rateLimit",
+  "status Reading note.txt",
+  "tool.start write",
+  "tool.result",
+  "text.delta ok",
+  "turn.end completed touched=note.txt",
+  "status -",
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "tool.start read",
+  "tool.result",
+  "status Reading note.txt",
+  "tool.start write",
+  "tool.result",
+  "text.delta ok",
+  "turn.end completed touched=note.txt",
+  "status -",
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "tool.start read",
+  "tool.result",
+  "status Reading note.txt",
+  "tool.start write",
+  "tool.result",
+  "text.delta ok",
+  "turn.end completed touched=note.txt",
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta v1",
+  "rateLimit",
+  "turn.end completed touched=",
+]
+`;
+
+exports[`adapt: fixture 재생 (M0-S12) > structured-output 이벤트 시퀀스 1`] = `
+[
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "thinking.tokens",
+  "thinking.tokens",
+  "tool.start other",
+  "tool.result",
+  "rateLimit",
+  "turn.end completed touched=",
+]
+`;
+
+exports[`adapt: fixture 재생 (M0-S12) > subagent-thinking 이벤트 시퀀스 1`] = `
+[
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "tool.start other",
+  "tool.result",
+  "rateLimit",
+  "text.delta TodoWrite isn't available in this enviro",
+  "tool.start task",
+  "task.start",
+  "task.progress",
+  "tool.start bash (sub)",
+  "tool.result",
+  "task.patch",
+  "task.done",
+  "tool.result",
+  "text.delta Both plan steps are complete (delegated ",
+  "turn.end completed touched=",
+]
+`;
+
+exports[`adapt: fixture 재생 (M0-S12) > text-with-hooks 이벤트 시퀀스 1`] = `
+[
+  "hook started",
+  "hook started",
+  "hook started",
+  "hook started",
+  "hook started",
+  "hook done success",
+  "hook done success",
+  "hook done success",
+  "hook done success",
+  "hook done cancelled",
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "status 요청 중",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta hi",
+  "rateLimit",
+  "turn.end completed touched=",
+]
+`;
+
+exports[`adapt: fixture 재생 (M0-S12) > thinking-disabled-opus 이벤트 시퀀스 1`] = `
+[
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "text.delta ok",
+  "rateLimit",
+  "turn.end completed touched=",
+]
+`;
+
+exports[`adapt: fixture 재생 (M0-S12) > tool-approval-allow 이벤트 시퀀스 1`] = `
+[
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "tool.start read",
+  "tool.result",
+  "rateLimit",
+  "status Reading a.txt",
+  "thinking.tokens",
+  "thinking.tokens",
+  "tool.start edit",
+  "tool.result",
+  "text.delta I've successfully changed the word 'one'",
+  "turn.end completed touched=a.txt",
+  "status -",
+]
+`;
+
+exports[`adapt: fixture 재생 (M0-S12) > tool-approval-deny 이벤트 시퀀스 1`] = `
+[
+  "session.init",
+  "permissions.mode",
+  "turn.start user",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta I'll help you change 'one' to 'two' in a",
+  "tool.start read",
+  "rateLimit",
+  "status Reading a.txt",
+  "tool.result",
+  "thinking.tokens",
+  "thinking.tokens",
+  "text.delta Now I'll use the Edit tool to change 'on",
+  "tool.start edit",
+  "tool.result error",
+  "text.delta The file is frozen until Friday, so the ",
+  "turn.end completed touched=",
+  "status -",
+]
+`;

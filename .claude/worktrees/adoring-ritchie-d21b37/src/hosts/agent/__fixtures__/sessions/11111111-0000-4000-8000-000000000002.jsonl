@@ -1,0 +1,2 @@
+{"parentUuid":null,"isSidechain":false,"type":"user","message":{"role":"user","content":"README 정리"},"uuid":"u1","timestamp":"2026-09-21T01:00:00.000Z","sessionId":"11111111-0000-4000-8000-000000000002","cwd":"/p/demo","gitBranch":"main","version":"2.1.278","userType":"external"}
+{"type":"custom-title","customTitle":"문서 정리 작업","sessionId":"11111111-0000-4000-8000-000000000002","uuid":"t1","timestamp":"2026-09-21T01:01:00.000Z"}

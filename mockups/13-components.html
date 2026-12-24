@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>13 컴포넌트 · 토큰 라이브러리 · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    .p13-sec { display: flex; flex-direction: column; gap: var(--space-4); }
+    .p13-sw-row { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+    .p13-sw { width: 148px; display: flex; flex-direction: column; gap: var(--space-2); }
+    .p13-sw .chip-c { height: 52px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--separator); position: relative;
+      background-image: none; }
+    .p13-sw .chip-c::before { content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1;
+      background: repeating-conic-gradient(var(--bg-surface-sunken) 0 25%, var(--bg-surface) 0 50%) 0 0 / 12px 12px; }
+    .p13-sw { position: relative; z-index: 0; }
+    .p13-sw .nm { font: 500 11px/14px var(--font-mono); color: var(--text-secondary); }
+    .p13-type { display: grid; grid-template-columns: 260px 1fr; align-items: baseline; gap: var(--space-6); padding: var(--space-4) 0; border-bottom: 1px solid var(--separator); }
+    .p13-type .meta { display: flex; flex-direction: column; gap: 2px; font: 500 12px/16px var(--font-mono); }
+    .p13-space { display: flex; align-items: center; gap: var(--space-5); height: 24px; }
+    .p13-space .bar { height: 12px; background: var(--accent); border-radius: 2px; }
+    .p13-radius { display: flex; flex-direction: column; gap: var(--space-3); align-items: center; }
+    .p13-radius .box { width: 96px; height: 64px; background: var(--accent-subtle); box-shadow: inset 0 0 0 1px var(--accent); }
+    .p13-radius .box.sh { background: var(--bg-surface-raised); box-shadow: none; border-radius: var(--radius-lg); }
+    .p13-matrix { display: grid; gap: var(--space-4) var(--space-5); align-items: center; }
+    .p13-icon { width: 140px; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-5) var(--space-3); border-radius: var(--radius-md); background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--separator); }
+    .p13-tbl { border-collapse: collapse; font-size: 13px; }
+    .p13-tbl td { padding: var(--space-3) var(--space-6) var(--space-3) 0; border-bottom: 1px solid var(--separator); }
+    .p13-glass-bg { position: relative; height: 180px; border-radius: var(--radius-lg); overflow: hidden;
+      background: linear-gradient(120deg, var(--accent) 0%, var(--info) 50%, var(--success) 100%); }
+    .p13-glass-bg .g { position: absolute; top: 24px; bottom: 24px; width: 200px; border-radius: var(--radius-lg); padding: var(--space-5); display: flex; flex-direction: column; justify-content: flex-end; font: 600 12px/16px var(--font-ui); }
+    /* v0.2 */
+    .p13-page { padding: var(--inset-page) var(--space-10); gap: var(--stack-xl); }
+    .p13-gap-0 { gap: 0; }
+    .p13-gap-xs { gap: var(--space-2); }
+    .p13-gap-md { gap: var(--space-5); }
+    .p13-gap-lg { gap: var(--space-6); }
+    .p13-gap-xl { gap: var(--space-7); }
+    .p13-tok { width: 120px; flex: none; }
+    .p13-val { width: 24px; flex: none; text-align: right; }
+    .p13-space .bar.sem { background: var(--info); }
+    .p13-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8); }
+    .p13-three { display: grid; grid-template-columns: 1.1fr 1fr 0.9fr; gap: var(--space-8); align-items: start; }
+    .p13-bar { display: flex; align-items: center; gap: var(--space-4); white-space: nowrap; padding: 0 var(--inset-panel); border-radius: var(--radius-sm); font-size: 12px; box-shadow: inset 0 0 0 1px var(--separator); }
+    .p13-bar.lg { background: var(--vibrancy-sidebar); }
+    .p13-bar.md { background: var(--bg-surface-sunken); }
+    .p13-bar.sm { background: var(--bg-hover); }
+    .p13-bar .num { color: var(--accent); font-weight: 600; }
+    .p13-bar .mono { width: 72px; flex: none; }
+    .p13-bar-use { font-size: 11.5px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .p13-banned-bars { display: flex; align-items: center; gap: var(--space-4); font-size: 12px; margin-top: var(--space-2); }
+    .p13-align { position: relative; }
+    .p13-align-panel { position: relative; width: 300px; height: 212px; margin: 0; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--separator); padding-top: var(--space-2); }
+    .p13-align-panel .list-row .path { flex: 1; }
+    .p13-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--accent); z-index: 2; pointer-events: none; }
+    .p13-line.a { left: 12px; }
+    .p13-line.b { right: 12px; }
+    .p13-line.sel { left: 8px; border-left-color: var(--info); }
+    .p13-line-tag { position: absolute; bottom: -24px; font: 600 10.5px/16px var(--font-mono); padding: 0 var(--space-2); border-radius: var(--radius-xs); background: var(--accent-subtle); color: var(--accent); white-space: nowrap; }
+    .p13-line-tag.a { left: 12px; }
+    .p13-line-tag.b { right: 12px; }
+    .p13-line-tag.sel { left: 72px; background: var(--info-subtle); color: var(--info); }
+    /* 아이콘 사전 */
+    .p13-dict-group { display: flex; flex-direction: column; gap: var(--stack-sm); }
+    .p13-ic-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: var(--space-4); }
+    .p13-ic { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--space-1); padding: var(--space-5) var(--space-2) var(--space-4); border-radius: var(--radius-md); background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--separator); text-align: center; }
+    .p13-ic > svg.lucide, .p13-ic > .claude-mark { width: 20px; height: 20px; margin-bottom: var(--space-2); }
+    .p13-ic-label { font: 500 12px/16px var(--font-ui); }
+    .p13-ic-name { font-size: 10.5px; line-height: 14px; color: var(--text-tertiary); }
+    .p13-ic-note { margin-top: var(--space-1); font: 500 10px/14px var(--font-ui); padding: 0 var(--space-2); border-radius: var(--radius-xs); background: var(--bg-hover); color: var(--text-secondary); }
+    .p13-ic-note.v02 { background: var(--accent-subtle); color: var(--accent); }
+    .p13-stop { width: 20px; height: 20px; margin-bottom: var(--space-2); }
+    /* 의미 계열 · 금지 */
+    .p13-fam { width: 100%; }
+    .p13-fam th { font: 600 11px/14px var(--font-ui); color: var(--text-secondary); text-align: left; padding: 0 var(--space-6) var(--space-3) 0; border-bottom: 1px solid var(--separator); }
+    .p13-fam td.b { font-weight: 600; }
+    .p13-bans { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+    .p13-ban { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--inset-card); border-radius: var(--radius-md); background: var(--bg-surface-sunken); font-size: 12px; }
+    .p13-ban-x { color: var(--danger); display: inline-flex; }
+    .p13-ban-name { text-decoration: line-through; text-decoration-color: var(--danger); font-weight: 600; }
+    .p13-ban-why { flex: 1; min-width: 0; }
+    /* 27 표현 */
+    .p13-grid27 { display: grid; grid-template-columns: 560px minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-8); align-items: start; }
+    .p13-chat-demo { height: 420px; }
+    .p13-chat-demo .messages { justify-content: flex-end; }
+    .p13-demo-bar { display: flex; align-items: center; gap: var(--space-5); height: var(--bar-lg); padding: 0 var(--inset-panel); border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--separator); }
+    .p13-demo-bar.surface { background: var(--bg-surface); padding: 0; }
+    .p13-inline-header { flex: 1; }
+    .p13-glow-demo { height: 96px; }
+    .p13-glow-demo .progress-line { margin: auto var(--inset-content) var(--space-4); }
+    .p13-concentric { display: flex; align-items: stretch; height: 200px; padding: var(--space-4); border-radius: var(--radius-lg); background: var(--vibrancy-sidebar); }
+    .p13-cc-pane { position: relative; flex: 1; padding: var(--space-2); border-radius: var(--radius-pane); background: var(--bg-surface); box-shadow: 0 0 0 1px var(--separator); display: flex; flex-direction: column; justify-content: flex-end; }
+    .p13-cc-pane.small { flex: 0 0 72px; }
+    .p13-cc-card { position: relative; height: 120px; padding: var(--space-1); border-radius: var(--radius-md); background: var(--bg-surface-sunken); box-shadow: inset 0 0 0 1px var(--accent); display: flex; align-items: flex-end; }
+    .p13-cc-chip { position: relative; width: 96px; height: 40px; border-radius: var(--radius-sm); background: var(--accent-subtle); box-shadow: inset 0 0 0 1px var(--accent); }
+    .p13-cc-gap { flex: 0 0 var(--pane-gap); position: relative; }
+    .p13-cc-tag { position: absolute; top: var(--space-2); left: var(--space-3); font: 600 10.5px/14px var(--font-mono); color: var(--accent); }
+    .p13-cc-gap .p13-cc-tag { top: 50%; left: 0; transform: translateY(-50%); color: var(--text-secondary); }
+    .p13-split-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); }
+    .p13-split-cell { display: flex; flex-direction: column; gap: var(--space-2); }
+    .p13-split { position: relative; height: 96px; display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--pane-gap); padding: var(--pane-gap); border-radius: var(--radius-md); background: var(--vibrancy-sidebar); }
+    .p13-split.v { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; row-gap: var(--pane-gap); }
+    .p13-split .pane { background: var(--bg-surface); border-radius: var(--radius-sm); box-shadow: 0 0 0 1px var(--separator); }
+    .p13-split-tip { left: 50%; top: 50%; transform: translate(6px, -50%); font-size: 11px; }
+    /* 카탈로그 */
+    .p13-catalog { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); align-items: start; }
+    .p13-cat-col { display: flex; flex-direction: column; gap: var(--stack-xl); min-width: 0; }
+    .p13-catalog .todo-strip { margin: 0; width: 100%; }
+    .p13-catalog .pr-card { margin: 0; }
+    .p13-catalog .composer-wrap.static { padding: 0; }
+    .p13-panel { border-radius: var(--radius-pane); background: var(--bg-surface); box-shadow: 0 0 0 1px var(--separator); padding: var(--space-2) 0; overflow: hidden; }
+    .p13-sk-lg { width: 80%; }
+    .p13-sk-sm { width: 45%; }
+    .p13-cp-stage { display: flex; flex-direction: column; gap: var(--stack-sm); padding-left: var(--space-8); }
+  </style>
+</head>
+<body>
+<main class="board">
+
+  <section class="group" data-title="13-A 색 토큰" data-desc="DESIGN_SYSTEM 3장. 컴포넌트에서는 hex를 직접 쓰지 않고 시맨틱 토큰만 사용합니다. 뷰어의 T 키로 전체 테마를 바꿔도 되고, 아래처럼 라이트·다크를 나란히 비교할 수 있습니다.">
+    
+    <div class="frame" data-name="13-01 색 · 라이트" data-prd="3장" data-theme="light" style="width:1440px;height:1080px;">
+      <div class="cmp surface" style="padding:40px 48px;gap:var(--space-6);"><div class="p13-sec"><div class="t-section">브랜드 액센트</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--accent"><div class="chip-c" style="background:var(--accent);"></div><div class="nm">--accent</div></div><div class="p13-sw" data-spec="--accent-hover"><div class="chip-c" style="background:var(--accent-hover);"></div><div class="nm">--accent-hover</div></div><div class="p13-sw" data-spec="--accent-subtle"><div class="chip-c" style="background:var(--accent-subtle);"></div><div class="nm">--accent-subtle</div></div><div class="p13-sw" data-spec="--on-accent"><div class="chip-c" style="background:var(--on-accent);"></div><div class="nm">--on-accent</div></div></div></div><div class="p13-sec"><div class="t-section">배경 · 표면</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--bg-window"><div class="chip-c" style="background:var(--bg-window);"></div><div class="nm">--bg-window</div></div><div class="p13-sw" data-spec="--bg-surface"><div class="chip-c" style="background:var(--bg-surface);"></div><div class="nm">--bg-surface</div></div><div class="p13-sw" data-spec="--bg-surface-raised"><div class="chip-c" style="background:var(--bg-surface-raised);"></div><div class="nm">--bg-surface-raised</div></div><div class="p13-sw" data-spec="--bg-surface-sunken"><div class="chip-c" style="background:var(--bg-surface-sunken);"></div><div class="nm">--bg-surface-sunken</div></div><div class="p13-sw" data-spec="--bg-hover"><div class="chip-c" style="background:var(--bg-hover);"></div><div class="nm">--bg-hover</div></div><div class="p13-sw" data-spec="--bg-pressed"><div class="chip-c" style="background:var(--bg-pressed);"></div><div class="nm">--bg-pressed</div></div><div class="p13-sw" data-spec="--bg-selected-inactive"><div class="chip-c" style="background:var(--bg-selected-inactive);"></div><div class="nm">--bg-selected-inactive</div></div></div></div><div class="p13-sec"><div class="t-section">구분선</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--separator"><div class="chip-c" style="background:var(--separator);"></div><div class="nm">--separator</div></div><div class="p13-sw" data-spec="--separator-strong"><div class="chip-c" style="background:var(--separator-strong);"></div><div class="nm">--separator-strong</div></div></div></div><div class="p13-sec"><div class="t-section">글자</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--text-primary"><div class="chip-c" style="background:var(--text-primary);"></div><div class="nm">--text-primary</div></div><div class="p13-sw" data-spec="--text-secondary"><div class="chip-c" style="background:var(--text-secondary);"></div><div class="nm">--text-secondary</div></div><div class="p13-sw" data-spec="--text-tertiary"><div class="chip-c" style="background:var(--text-tertiary);"></div><div class="nm">--text-tertiary</div></div><div class="p13-sw" data-spec="--text-link"><div class="chip-c" style="background:var(--text-link);"></div><div class="nm">--text-link</div></div></div></div><div class="p13-sec"><div class="t-section">상태</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--success"><div class="chip-c" style="background:var(--success);"></div><div class="nm">--success</div></div><div class="p13-sw" data-spec="--warning"><div class="chip-c" style="background:var(--warning);"></div><div class="nm">--warning</div></div><div class="p13-sw" data-spec="--danger"><div class="chip-c" style="background:var(--danger);"></div><div class="nm">--danger</div></div><div class="p13-sw" data-spec="--info"><div class="chip-c" style="background:var(--info);"></div><div class="nm">--info</div></div><div class="p13-sw" data-spec="--success-subtle"><div class="chip-c" style="background:var(--success-subtle);"></div><div class="nm">--success-subtle</div></div><div class="p13-sw" data-spec="--warning-subtle"><div class="chip-c" style="background:var(--warning-subtle);"></div><div class="nm">--warning-subtle</div></div><div class="p13-sw" data-spec="--danger-subtle"><div class="chip-c" style="background:var(--danger-subtle);"></div><div class="nm">--danger-subtle</div></div><div class="p13-sw" data-spec="--info-subtle"><div class="chip-c" style="background:var(--info-subtle);"></div><div class="nm">--info-subtle</div></div></div></div><div class="p13-sec"><div class="t-section">Git 상태</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--git-modified"><div class="chip-c" style="background:var(--git-modified);"></div><div class="nm">--git-modified</div></div><div class="p13-sw" data-spec="--git-added"><div class="chip-c" style="background:var(--git-added);"></div><div class="nm">--git-added</div></div><div class="p13-sw" data-spec="--git-untracked"><div class="chip-c" style="background:var(--git-untracked);"></div><div class="nm">--git-untracked</div></div><div class="p13-sw" data-spec="--git-deleted"><div class="chip-c" style="background:var(--git-deleted);"></div><div class="nm">--git-deleted</div></div><div class="p13-sw" data-spec="--git-renamed"><div class="chip-c" style="background:var(--git-renamed);"></div><div class="nm">--git-renamed</div></div><div class="p13-sw" data-spec="--git-conflict"><div class="chip-c" style="background:var(--git-conflict);"></div><div class="nm">--git-conflict</div></div></div></div><div class="p13-sec"><div class="t-section">Diff</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--diff-add-bg"><div class="chip-c" style="background:var(--diff-add-bg);"></div><div class="nm">--diff-add-bg</div></div><div class="p13-sw" data-spec="--diff-add-word"><div class="chip-c" style="background:var(--diff-add-word);"></div><div class="nm">--diff-add-word</div></div><div class="p13-sw" data-spec="--diff-del-bg"><div class="chip-c" style="background:var(--diff-del-bg);"></div><div class="nm">--diff-del-bg</div></div><div class="p13-sw" data-spec="--diff-del-word"><div class="chip-c" style="background:var(--diff-del-word);"></div><div class="nm">--diff-del-word</div></div></div></div><div class="p13-sec"><div class="t-section">구문 강조</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--syn-keyword"><div class="chip-c" style="background:var(--syn-keyword);"></div><div class="nm">--syn-keyword</div></div><div class="p13-sw" data-spec="--syn-string"><div class="chip-c" style="background:var(--syn-string);"></div><div class="nm">--syn-string</div></div><div class="p13-sw" data-spec="--syn-function"><div class="chip-c" style="background:var(--syn-function);"></div><div class="nm">--syn-function</div></div><div class="p13-sw" data-spec="--syn-type"><div class="chip-c" style="background:var(--syn-type);"></div><div class="nm">--syn-type</div></div><div class="p13-sw" data-spec="--syn-number"><div class="chip-c" style="background:var(--syn-number);"></div><div class="nm">--syn-number</div></div><div class="p13-sw" data-spec="--syn-comment"><div class="chip-c" style="background:var(--syn-comment);"></div><div class="nm">--syn-comment</div></div><div class="p13-sw" data-spec="--syn-tag"><div class="chip-c" style="background:var(--syn-tag);"></div><div class="nm">--syn-tag</div></div><div class="p13-sw" data-spec="--syn-plain"><div class="chip-c" style="background:var(--syn-plain);"></div><div class="nm">--syn-plain</div></div></div></div><div class="p13-sec"><div class="t-section">재질</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--glass-tint"><div class="chip-c" style="background:var(--glass-tint);"></div><div class="nm">--glass-tint</div></div><div class="p13-sw" data-spec="--glass-tint-strong"><div class="chip-c" style="background:var(--glass-tint-strong);"></div><div class="nm">--glass-tint-strong</div></div><div class="p13-sw" data-spec="--vibrancy-sidebar"><div class="chip-c" style="background:var(--vibrancy-sidebar);"></div><div class="nm">--vibrancy-sidebar</div></div><div class="p13-sw" data-spec="--scrim"><div class="chip-c" style="background:var(--scrim);"></div><div class="nm">--scrim</div></div></div></div></div>
+      <div class="notes"><p>칩을 클릭하면 Inspect 패널에서 실제 값과 토큰 이름을 확인할 수 있습니다. 반투명 토큰은 체커보드 위에 표시했습니다.</p></div>
+    </div>
+    
+    <div class="frame" data-name="13-02 색 · 다크" data-prd="3장" data-theme="dark" style="width:1440px;height:1080px;">
+      <div class="cmp surface" style="padding:40px 48px;gap:var(--space-6);"><div class="p13-sec"><div class="t-section">브랜드 액센트</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--accent"><div class="chip-c" style="background:var(--accent);"></div><div class="nm">--accent</div></div><div class="p13-sw" data-spec="--accent-hover"><div class="chip-c" style="background:var(--accent-hover);"></div><div class="nm">--accent-hover</div></div><div class="p13-sw" data-spec="--accent-subtle"><div class="chip-c" style="background:var(--accent-subtle);"></div><div class="nm">--accent-subtle</div></div><div class="p13-sw" data-spec="--on-accent"><div class="chip-c" style="background:var(--on-accent);"></div><div class="nm">--on-accent</div></div></div></div><div class="p13-sec"><div class="t-section">배경 · 표면</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--bg-window"><div class="chip-c" style="background:var(--bg-window);"></div><div class="nm">--bg-window</div></div><div class="p13-sw" data-spec="--bg-surface"><div class="chip-c" style="background:var(--bg-surface);"></div><div class="nm">--bg-surface</div></div><div class="p13-sw" data-spec="--bg-surface-raised"><div class="chip-c" style="background:var(--bg-surface-raised);"></div><div class="nm">--bg-surface-raised</div></div><div class="p13-sw" data-spec="--bg-surface-sunken"><div class="chip-c" style="background:var(--bg-surface-sunken);"></div><div class="nm">--bg-surface-sunken</div></div><div class="p13-sw" data-spec="--bg-hover"><div class="chip-c" style="background:var(--bg-hover);"></div><div class="nm">--bg-hover</div></div><div class="p13-sw" data-spec="--bg-pressed"><div class="chip-c" style="background:var(--bg-pressed);"></div><div class="nm">--bg-pressed</div></div><div class="p13-sw" data-spec="--bg-selected-inactive"><div class="chip-c" style="background:var(--bg-selected-inactive);"></div><div class="nm">--bg-selected-inactive</div></div></div></div><div class="p13-sec"><div class="t-section">구분선</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--separator"><div class="chip-c" style="background:var(--separator);"></div><div class="nm">--separator</div></div><div class="p13-sw" data-spec="--separator-strong"><div class="chip-c" style="background:var(--separator-strong);"></div><div class="nm">--separator-strong</div></div></div></div><div class="p13-sec"><div class="t-section">글자</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--text-primary"><div class="chip-c" style="background:var(--text-primary);"></div><div class="nm">--text-primary</div></div><div class="p13-sw" data-spec="--text-secondary"><div class="chip-c" style="background:var(--text-secondary);"></div><div class="nm">--text-secondary</div></div><div class="p13-sw" data-spec="--text-tertiary"><div class="chip-c" style="background:var(--text-tertiary);"></div><div class="nm">--text-tertiary</div></div><div class="p13-sw" data-spec="--text-link"><div class="chip-c" style="background:var(--text-link);"></div><div class="nm">--text-link</div></div></div></div><div class="p13-sec"><div class="t-section">상태</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--success"><div class="chip-c" style="background:var(--success);"></div><div class="nm">--success</div></div><div class="p13-sw" data-spec="--warning"><div class="chip-c" style="background:var(--warning);"></div><div class="nm">--warning</div></div><div class="p13-sw" data-spec="--danger"><div class="chip-c" style="background:var(--danger);"></div><div class="nm">--danger</div></div><div class="p13-sw" data-spec="--info"><div class="chip-c" style="background:var(--info);"></div><div class="nm">--info</div></div><div class="p13-sw" data-spec="--success-subtle"><div class="chip-c" style="background:var(--success-subtle);"></div><div class="nm">--success-subtle</div></div><div class="p13-sw" data-spec="--warning-subtle"><div class="chip-c" style="background:var(--warning-subtle);"></div><div class="nm">--warning-subtle</div></div><div class="p13-sw" data-spec="--danger-subtle"><div class="chip-c" style="background:var(--danger-subtle);"></div><div class="nm">--danger-subtle</div></div><div class="p13-sw" data-spec="--info-subtle"><div class="chip-c" style="background:var(--info-subtle);"></div><div class="nm">--info-subtle</div></div></div></div><div class="p13-sec"><div class="t-section">Git 상태</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--git-modified"><div class="chip-c" style="background:var(--git-modified);"></div><div class="nm">--git-modified</div></div><div class="p13-sw" data-spec="--git-added"><div class="chip-c" style="background:var(--git-added);"></div><div class="nm">--git-added</div></div><div class="p13-sw" data-spec="--git-untracked"><div class="chip-c" style="background:var(--git-untracked);"></div><div class="nm">--git-untracked</div></div><div class="p13-sw" data-spec="--git-deleted"><div class="chip-c" style="background:var(--git-deleted);"></div><div class="nm">--git-deleted</div></div><div class="p13-sw" data-spec="--git-renamed"><div class="chip-c" style="background:var(--git-renamed);"></div><div class="nm">--git-renamed</div></div><div class="p13-sw" data-spec="--git-conflict"><div class="chip-c" style="background:var(--git-conflict);"></div><div class="nm">--git-conflict</div></div></div></div><div class="p13-sec"><div class="t-section">Diff</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--diff-add-bg"><div class="chip-c" style="background:var(--diff-add-bg);"></div><div class="nm">--diff-add-bg</div></div><div class="p13-sw" data-spec="--diff-add-word"><div class="chip-c" style="background:var(--diff-add-word);"></div><div class="nm">--diff-add-word</div></div><div class="p13-sw" data-spec="--diff-del-bg"><div class="chip-c" style="background:var(--diff-del-bg);"></div><div class="nm">--diff-del-bg</div></div><div class="p13-sw" data-spec="--diff-del-word"><div class="chip-c" style="background:var(--diff-del-word);"></div><div class="nm">--diff-del-word</div></div></div></div><div class="p13-sec"><div class="t-section">구문 강조</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--syn-keyword"><div class="chip-c" style="background:var(--syn-keyword);"></div><div class="nm">--syn-keyword</div></div><div class="p13-sw" data-spec="--syn-string"><div class="chip-c" style="background:var(--syn-string);"></div><div class="nm">--syn-string</div></div><div class="p13-sw" data-spec="--syn-function"><div class="chip-c" style="background:var(--syn-function);"></div><div class="nm">--syn-function</div></div><div class="p13-sw" data-spec="--syn-type"><div class="chip-c" style="background:var(--syn-type);"></div><div class="nm">--syn-type</div></div><div class="p13-sw" data-spec="--syn-number"><div class="chip-c" style="background:var(--syn-number);"></div><div class="nm">--syn-number</div></div><div class="p13-sw" data-spec="--syn-comment"><div class="chip-c" style="background:var(--syn-comment);"></div><div class="nm">--syn-comment</div></div><div class="p13-sw" data-spec="--syn-tag"><div class="chip-c" style="background:var(--syn-tag);"></div><div class="nm">--syn-tag</div></div><div class="p13-sw" data-spec="--syn-plain"><div class="chip-c" style="background:var(--syn-plain);"></div><div class="nm">--syn-plain</div></div></div></div><div class="p13-sec"><div class="t-section">재질</div><div class="p13-sw-row"><div class="p13-sw" data-spec="--glass-tint"><div class="chip-c" style="background:var(--glass-tint);"></div><div class="nm">--glass-tint</div></div><div class="p13-sw" data-spec="--glass-tint-strong"><div class="chip-c" style="background:var(--glass-tint-strong);"></div><div class="nm">--glass-tint-strong</div></div><div class="p13-sw" data-spec="--vibrancy-sidebar"><div class="chip-c" style="background:var(--vibrancy-sidebar);"></div><div class="nm">--vibrancy-sidebar</div></div><div class="p13-sw" data-spec="--scrim"><div class="chip-c" style="background:var(--scrim);"></div><div class="nm">--scrim</div></div></div></div></div>
+      <div class="notes"><p>칩을 클릭하면 Inspect 패널에서 실제 값과 토큰 이름을 확인할 수 있습니다. 반투명 토큰은 체커보드 위에 표시했습니다.</p></div>
+    </div>
+  </section>
+
+  <section class="group" data-title="13-B 타이포 · 간격 · 모양" data-desc="DESIGN_SYSTEM 4~7장. macOS 기본 13pt 기준, 4pt 간격, 동심원 코너 규칙.">
+    <div class="frame" data-name="13-03 타입 스케일" data-prd="4.2" style="width:1100px;height:620px;">
+      <div class="cmp surface" style="padding:40px 48px;gap:0;"><div class="p13-type"><div class="meta"><span class="vw-t mono c-accent">--font-large-title</span><span class="c-tertiary t-callout">26 / 32 · 700</span></div><div class="t-large-title">Claude ADE 시작하기</div></div><div class="p13-type"><div class="meta"><span class="vw-t mono c-accent">--font-title-1</span><span class="c-tertiary t-callout">20 / 26 · 600</span></div><div class="t-title1">설정 · 새 대화 기본값</div></div><div class="p13-type"><div class="meta"><span class="vw-t mono c-accent">--font-title-2</span><span class="c-tertiary t-callout">15 / 20 · 600</span></div><div class="t-title2">변경 사항을 되돌릴까요?</div></div><div class="p13-type"><div class="meta"><span class="vw-t mono c-accent">--font-headline</span><span class="c-tertiary t-callout">13 / 18 · 600</span></div><div class="t-headline">Edit  src/components/LoginForm.tsx</div></div><div class="p13-type"><div class="meta"><span class="vw-t mono c-accent">--font-body</span><span class="c-tertiary t-callout">13 / 20 · 400</span></div><div class="t-body">기본 UI 글자입니다. 파일 트리, 메뉴, 버튼 라벨에 사용합니다.</div></div><div class="p13-type"><div class="meta"><span class="vw-t mono c-accent">--font-chat</span><span class="c-tertiary t-callout">14 / 22 · 400</span></div><div class="t-chat">채팅 본문은 장문 가독성을 위해 14pt를 사용합니다.</div></div><div class="p13-type"><div class="meta"><span class="vw-t mono c-accent">--font-callout</span><span class="c-tertiary t-callout">12 / 16 · 400</span></div><div class="t-callout">보조 설명, 경로, 시각 정보</div></div><div class="p13-type"><div class="meta"><span class="vw-t mono c-accent">--font-caption</span><span class="c-tertiary t-callout">11 / 14 · 500</span></div><div class="t-caption">배지 · 상태 바 · 5h 42%</div></div><div class="p13-type"><div class="meta"><span class="vw-t mono c-accent">--font-code</span><span class="c-tertiary t-callout">12.5 / 19 · 400 · SF Mono</span></div><div class="t-code">const [id, setId] = useState<string>("");</div></div></div>
+      <div class="notes"><p>UI는 SF Pro(-apple-system), 코드는 SF Mono. 웹 폰트 로딩 금지. 숫자는 <code>tabular-nums</code>.</p></div>
+    </div>
+    <div class="frame" data-name="13-04 간격 · 반경 · 그림자" data-prd="5.1, 5.2, 6.1, 7.4" style="width:1100px;height:720px;">
+      <div class="cmp surface p13-page">
+        <div class="p13-two">
+          <div class="p13-sec"><div class="t-section">기본 간격 (5.1) · 6px 이하 2pt, 8px 이상 4pt</div><div class="p13-space" data-spec="--space-1"><span class="mono t-callout p13-tok">--space-1</span><span class="bar" style="width:var(--space-1);"></span><span class="c-tertiary t-callout">2px</span></div><div class="p13-space" data-spec="--space-2"><span class="mono t-callout p13-tok">--space-2</span><span class="bar" style="width:var(--space-2);"></span><span class="c-tertiary t-callout">4px</span></div><div class="p13-space" data-spec="--space-3"><span class="mono t-callout p13-tok">--space-3</span><span class="bar" style="width:var(--space-3);"></span><span class="c-tertiary t-callout">6px</span></div><div class="p13-space" data-spec="--space-4"><span class="mono t-callout p13-tok">--space-4</span><span class="bar" style="width:var(--space-4);"></span><span class="c-tertiary t-callout">8px</span></div><div class="p13-space" data-spec="--space-5"><span class="mono t-callout p13-tok">--space-5</span><span class="bar" style="width:var(--space-5);"></span><span class="c-tertiary t-callout">12px</span></div><div class="p13-space" data-spec="--space-6"><span class="mono t-callout p13-tok">--space-6</span><span class="bar" style="width:var(--space-6);"></span><span class="c-tertiary t-callout">16px</span></div><div class="p13-space" data-spec="--space-7"><span class="mono t-callout p13-tok">--space-7</span><span class="bar" style="width:var(--space-7);"></span><span class="c-tertiary t-callout">24px</span></div><div class="p13-space" data-spec="--space-8"><span class="mono t-callout p13-tok">--space-8</span><span class="bar" style="width:var(--space-8);"></span><span class="c-tertiary t-callout">32px</span></div><div class="p13-space" data-spec="--space-9"><span class="mono t-callout p13-tok">--space-9</span><span class="bar" style="width:var(--space-9);"></span><span class="c-tertiary t-callout">40px · v0.2</span></div><div class="p13-space" data-spec="--space-10"><span class="mono t-callout p13-tok">--space-10</span><span class="bar" style="width:var(--space-10);"></span><span class="c-tertiary t-callout">48px · v0.2</span></div></div>
+          <div class="p13-sec"><div class="t-section">의미 간격 (5.2 · v0.2) — 컴포넌트는 이것 먼저</div><div class="p13-space" data-spec="--inset-panel"><span class="mono t-callout p13-tok">--inset-panel</span><span class="bar sem" style="width:var(--inset-panel);"></span><span class="c-tertiary t-callout p13-val">12</span><span class="t-callout c-secondary">패널 가로 · 정렬선 A</span></div><div class="p13-space" data-spec="--inset-content"><span class="mono t-callout p13-tok">--inset-content</span><span class="bar sem" style="width:var(--inset-content);"></span><span class="c-tertiary t-callout p13-val">16</span><span class="t-callout c-secondary">대화·설정 본문</span></div><div class="p13-space" data-spec="--inset-card"><span class="mono t-callout p13-tok">--inset-card</span><span class="bar sem" style="width:var(--inset-card);"></span><span class="c-tertiary t-callout p13-val">12</span><span class="t-callout c-secondary">카드·팝오버 안쪽</span></div><div class="p13-space" data-spec="--inset-dialog"><span class="mono t-callout p13-tok">--inset-dialog</span><span class="bar sem" style="width:var(--inset-dialog);"></span><span class="c-tertiary t-callout p13-val">24</span><span class="t-callout c-secondary">대화상자·시트</span></div><div class="p13-space" data-spec="--inset-page"><span class="mono t-callout p13-tok">--inset-page</span><span class="bar sem" style="width:var(--inset-page);"></span><span class="c-tertiary t-callout p13-val">40</span><span class="t-callout c-secondary">설정·대시보드</span></div><div class="p13-space" data-spec="--stack-xs"><span class="mono t-callout p13-tok">--stack-xs</span><span class="bar sem" style="width:var(--stack-xs);"></span><span class="c-tertiary t-callout p13-val">4</span><span class="t-callout c-secondary">제목–부제</span></div><div class="p13-space" data-spec="--stack-sm"><span class="mono t-callout p13-tok">--stack-sm</span><span class="bar sem" style="width:var(--stack-sm);"></span><span class="c-tertiary t-callout p13-val">8</span><span class="t-callout c-secondary">카드 안 블록</span></div><div class="p13-space" data-spec="--stack-md"><span class="mono t-callout p13-tok">--stack-md</span><span class="bar sem" style="width:var(--stack-md);"></span><span class="c-tertiary t-callout p13-val">12</span><span class="t-callout c-secondary">턴 안 블록</span></div><div class="p13-space" data-spec="--stack-lg"><span class="mono t-callout p13-tok">--stack-lg</span><span class="bar sem" style="width:var(--stack-lg);"></span><span class="c-tertiary t-callout p13-val">16</span><span class="t-callout c-secondary">턴–턴 · 폼 그룹</span></div><div class="p13-space" data-spec="--stack-xl"><span class="mono t-callout p13-tok">--stack-xl</span><span class="bar sem" style="width:var(--stack-xl);"></span><span class="c-tertiary t-callout p13-val">24</span><span class="t-callout c-secondary">페이지 섹션</span></div><div class="p13-space" data-spec="--pane-gap"><span class="mono t-callout p13-tok">--pane-gap</span><span class="bar sem" style="width:var(--pane-gap);"></span><span class="c-tertiary t-callout p13-val">6</span><span class="t-callout c-secondary">떠 있는 패널 간격</span></div></div>
+        </div>
+        <div class="p13-sec"><div class="t-section">코너 반경 (6.1)</div><div class="row-flex p13-gap-lg"><div class="p13-radius" data-spec="--radius-xs"><div class="box" style="border-radius:var(--radius-xs);"></div><span class="mono t-caption">--radius-xs</span></div><div class="p13-radius" data-spec="--radius-sm"><div class="box" style="border-radius:var(--radius-sm);"></div><span class="mono t-caption">--radius-sm</span></div><div class="p13-radius" data-spec="--radius-md"><div class="box" style="border-radius:var(--radius-md);"></div><span class="mono t-caption">--radius-md</span></div><div class="p13-radius" data-spec="--radius-lg"><div class="box" style="border-radius:var(--radius-lg);"></div><span class="mono t-caption">--radius-lg</span></div><div class="p13-radius" data-spec="--radius-pane"><div class="box" style="border-radius:var(--radius-pane);"></div><span class="mono t-caption">--radius-pane · v0.2</span></div><div class="p13-radius" data-spec="--radius-xl"><div class="box" style="border-radius:var(--radius-xl);"></div><span class="mono t-caption">--radius-xl</span></div><div class="p13-radius" data-spec="--radius-composer"><div class="box" style="border-radius:var(--radius-composer);"></div><span class="mono t-caption">--radius-composer · v0.2</span></div><div class="p13-radius" data-spec="--radius-full"><div class="box" style="border-radius:var(--radius-full);"></div><span class="mono t-caption">--radius-full</span></div></div></div>
+        <div class="p13-sec"><div class="t-section">그림자 (7.4)</div><div class="row-flex p13-gap-xl"><div class="p13-radius" data-spec="--shadow-sm"><div class="box sh" style="box-shadow:var(--shadow-sm);"></div><span class="mono t-caption">--shadow-sm</span></div><div class="p13-radius" data-spec="--shadow-md"><div class="box sh" style="box-shadow:var(--shadow-md);"></div><span class="mono t-caption">--shadow-md</span></div><div class="p13-radius" data-spec="--shadow-lg"><div class="box sh" style="box-shadow:var(--shadow-lg);"></div><span class="mono t-caption">--shadow-lg</span></div><div class="p13-radius" data-spec="--shadow-xl"><div class="box sh" style="box-shadow:var(--shadow-xl);"></div><span class="mono t-caption">--shadow-xl</span></div></div></div>
+      </div>
+      <div class="notes">
+        <p><b>v0.2</b>: <code>--space-9</code>(40) · <code>--space-10</code>(48) 추가, 의미 토큰(inset·stack·pane-gap) 추가, 반경 <code>--radius-pane</code>(12, 떠 있는 패널)과 <code>--radius-composer</code>(20, 입력창 캡슐) 추가.</p>
+        <ul>
+          <li>허용 px(패딩·마진·간격): 0 1 2 3 4 6 8 12 16 24 32 40 48. 그 밖의 값은 금지(절대 위치 좌표 예외).</li>
+          <li>의미 토큰이 있으면 기본 토큰을 직접 쓰지 않습니다. 예: 설정 본문 가로 여백은 <code>--space-9</code>가 아니라 <code>--inset-page</code>.</li>
+          <li>의미 토큰 도식(바 높이·정렬선 포함)은 <b>13-14</b>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="frame" data-name="13-05 재질 계층 L0~L4" data-prd="7.1~7.3" style="width:1100px;height:420px;">
+      <div class="cmp surface" style="padding:40px 48px;">
+        <div class="p13-glass-bg">
+          <div class="g" style="left:24px;background:var(--vibrancy-sidebar);" data-spec="L0 Window Glass">L0 Window Glass<span class="t-caption c-secondary">vibrancy: sidebar</span></div>
+          <div class="g glass-l1" style="left:244px;" data-spec="L1 Toolbar Glass">L1 Toolbar Glass<span class="t-caption c-secondary">blur 24 · saturate 180%</span></div>
+          <div class="g" style="left:464px;background:var(--bg-surface);" data-spec="L2 Content">L2 Content<span class="t-caption c-secondary">불투명</span></div>
+          <div class="g glass-l3" style="left:684px;" data-spec="L3 Floating Glass">L3 Floating Glass<span class="t-caption c-secondary">blur 32 + edge + highlight</span></div>
+        </div>
+        <div class="t-callout c-secondary">L4 Modal은 불투명 <code class="mono">--bg-surface-raised</code> + 딤 배경. 유리 위 유리, 스크롤 콘텐츠 유리, 모달 유리는 금지.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" data-title="13-C 기본 컨트롤" data-desc="11.0 공통 상태 규칙(기본 / hover / 눌림 / 포커스 / 비활성 / 로딩)을 모든 컨트롤에 적용합니다.">
+    
+    <div class="frame" data-name="13-06 버튼 · 입력 · 컨트롤 · 라이트" data-prd="11.0, 11.1" data-theme="light" style="width:1440px;height:880px;">
+      <div class="cmp" style="padding:40px 48px;gap:var(--space-7);">
+        <div class="p13-sec"><div class="t-section">버튼 변형 × 상태 (11.0 · 11.1)</div><div class="p13-matrix" style="grid-template-columns:140px repeat(6,1fr);"><div></div><div class="t-caption c-secondary">기본</div><div class="t-caption c-secondary">hover</div><div class="t-caption c-secondary">눌림</div><div class="t-caption c-secondary">포커스</div><div class="t-caption c-secondary">비활성</div><div class="t-caption c-secondary">로딩</div><div class="t-callout c-secondary">Primary</div><div><button class="btn primary " data-spec="Button / Primary / 기본">커밋</button></div><div><button class="btn primary is-hover" data-spec="Button / Primary / is-hover">커밋</button></div><div><button class="btn primary is-pressed" data-spec="Button / Primary / is-pressed">커밋</button></div><div><button class="btn primary is-focus" data-spec="Button / Primary / is-focus">커밋</button></div><div><button class="btn primary is-disabled" data-spec="Button / Primary / is-disabled">커밋</button></div><div><button class="btn primary " data-spec="Button / Primary / loading"><span class="spinner"></span>커밋</button></div><div class="t-callout c-secondary">Secondary</div><div><button class="btn secondary " data-spec="Button / Secondary / 기본">푸시</button></div><div><button class="btn secondary is-hover" data-spec="Button / Secondary / is-hover">푸시</button></div><div><button class="btn secondary is-pressed" data-spec="Button / Secondary / is-pressed">푸시</button></div><div><button class="btn secondary is-focus" data-spec="Button / Secondary / is-focus">푸시</button></div><div><button class="btn secondary is-disabled" data-spec="Button / Secondary / is-disabled">푸시</button></div><div><button class="btn secondary " data-spec="Button / Secondary / loading"><span class="spinner"></span>푸시</button></div><div class="t-callout c-secondary">Plain</div><div><button class="btn plain " data-spec="Button / Plain / 기본">열기</button></div><div><button class="btn plain is-hover" data-spec="Button / Plain / is-hover">열기</button></div><div><button class="btn plain is-pressed" data-spec="Button / Plain / is-pressed">열기</button></div><div><button class="btn plain is-focus" data-spec="Button / Plain / is-focus">열기</button></div><div><button class="btn plain is-disabled" data-spec="Button / Plain / is-disabled">열기</button></div><div><button class="btn plain " data-spec="Button / Plain / loading"><span class="spinner"></span>열기</button></div><div class="t-callout c-secondary">Destructive</div><div><button class="btn destructive " data-spec="Button / Destructive / 기본">되돌리기</button></div><div><button class="btn destructive is-hover" data-spec="Button / Destructive / is-hover">되돌리기</button></div><div><button class="btn destructive is-pressed" data-spec="Button / Destructive / is-pressed">되돌리기</button></div><div><button class="btn destructive is-focus" data-spec="Button / Destructive / is-focus">되돌리기</button></div><div><button class="btn destructive is-disabled" data-spec="Button / Destructive / is-disabled">되돌리기</button></div><div><button class="btn destructive " data-spec="Button / Destructive / loading"><span class="spinner"></span>되돌리기</button></div><div class="t-callout c-secondary">Destructive Plain</div><div><button class="btn destructive-plain " data-spec="Button / Destructive Plain / 기본">거부</button></div><div><button class="btn destructive-plain is-hover" data-spec="Button / Destructive Plain / is-hover">거부</button></div><div><button class="btn destructive-plain is-pressed" data-spec="Button / Destructive Plain / is-pressed">거부</button></div><div><button class="btn destructive-plain is-focus" data-spec="Button / Destructive Plain / is-focus">거부</button></div><div><button class="btn destructive-plain is-disabled" data-spec="Button / Destructive Plain / is-disabled">거부</button></div><div><button class="btn destructive-plain " data-spec="Button / Destructive Plain / loading"><span class="spinner"></span>거부</button></div></div></div>
+        
+<div class="p13-sec"><div class="t-section">크기 (5.2)</div>
+  <div class="row-flex" style="gap:var(--space-5);align-items:flex-end;">
+    <button class="btn sm secondary" data-spec="Button / Small 22px">Small 22</button>
+    <button class="btn secondary" data-spec="Button / Regular 28px">Regular 28</button>
+    <button class="btn lg primary" data-spec="Button / Large 36px">Large 36<span class="kbd">⌘O</span></button>
+    <button class="btn primary">이번만 허용<span class="kbd">⏎</span></button>
+  </div></div>
+<div class="p13-sec"><div class="t-section">아이콘 버튼 · 전송</div>
+  <div class="row-flex" style="gap:var(--space-5);">
+    <div class="icon-btn" title="새 파일" aria-label="새 파일" data-spec="IconButton / sm"><i data-lucide="file-plus" class="i14"></i></div>
+    <div class="icon-btn is-hover" title="새 파일" aria-label="새 파일" data-spec="IconButton / hover"><i data-lucide="file-plus" class="i14"></i></div>
+    <div class="icon-btn is-active" title="새 파일" aria-label="새 파일" data-spec="IconButton / 활성"><i data-lucide="file-plus" class="i14"></i></div>
+    <div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부" data-spec="IconButton / md"><i data-lucide="paperclip"></i></div>
+    <div class="icon-btn md is-disabled" title="파일 첨부" aria-label="파일 첨부" data-spec="IconButton / md 비활성"><i data-lucide="paperclip"></i></div>
+    <span class="cfg-sep"></span>
+    <button class="send-btn" title="전송 ⏎" aria-label="전송" data-spec="SendButton / 활성"><i data-lucide="arrow-up"></i></button>
+    <button class="send-btn is-disabled" title="전송 ⏎" aria-label="전송" data-spec="SendButton / 비활성"><i data-lucide="arrow-up"></i></button>
+    <button class="send-btn stop" title="중단 Esc" aria-label="중단" data-spec="SendButton / 중단"><span class="sq"></span></button>
+  </div></div>
+
+        
+<div class="p13-sec"><div class="t-section">입력 필드</div>
+  <div class="col-flex" style="gap:var(--space-4);width:320px;">
+    <div class="input" data-spec="Input / 기본"><i data-lucide="search" class="i14 c-tertiary"></i><span class="ph">대화 검색</span></div>
+    <div class="input is-focus" data-spec="Input / 포커스"><i data-lucide="search" class="i14 c-tertiary"></i><span>로그인</span><span class="caret"></span></div>
+    <div class="input sm" data-spec="Input / Small"><span class="ph">프레임 필터</span></div>
+    <div class="textarea is-focus" data-spec="Textarea / 포커스">[feat] 로그인 폼 컴포넌트 추가</div>
+  </div></div>
+<div class="p13-sec"><div class="t-section">토글 · 체크 · 라디오 · 세그먼트 · 선택</div>
+  <div class="row-flex" style="gap:var(--space-6);flex-wrap:wrap;">
+    <span class="toggle" data-spec="Toggle / 꺼짐"></span><span class="toggle on" data-spec="Toggle / 켜짐"></span><span class="toggle on is-disabled" data-spec="Toggle / 잠김"></span>
+    <span class="toggle lg"></span><span class="toggle lg on"></span>
+    <span class="check"></span><span class="check on"><i data-lucide="check" class="i12"></i></span>
+    <span class="radio"></span><span class="radio on"></span>
+    <div class="segmented" data-spec="Segmented"><span>시스템</span><span class="on">라이트</span><span>다크</span></div>
+    <span class="select" data-spec="Select">Opus 5.5<i data-lucide="chevrons-up-down"></i></span>
+  </div></div>
+<div class="p13-sec"><div class="t-section">캡슐 · 배지 · 키캡 · 상태 점</div>
+  <div class="row-flex" style="gap:var(--space-4);flex-wrap:wrap;">
+    <span class="pill">기본</span><span class="pill accent">편집 자동승인</span><span class="pill info">Plan</span><span class="pill warning">Auto</span><span class="pill danger">거부됨</span><span class="pill success">허용됨</span><span class="pill solid-danger"><i data-lucide="shield-off" class="i12"></i>전체 허용 모드</span>
+    <span class="count-badge">3</span><span class="src-badge">플러그인</span><span class="branch-pill"><i data-lucide="git-branch"></i>main</span>
+    <span class="kbd">⌘K</span><span class="kbd">⇧Tab</span>
+    <span class="dot success"></span><span class="dot warning"></span><span class="dot danger"></span><span class="dot accent"></span>
+    <span class="gbadge m">M</span><span class="gbadge a">A</span><span class="gbadge u">U</span><span class="gbadge d">D</span><span class="gbadge r">R</span><span class="gbadge c">!</span>
+  </div></div>
+<div class="p13-sec"><div class="t-section">진행 표시</div>
+  <div class="row-flex" style="gap:var(--space-6);">
+    <span class="spinner" data-spec="Spinner 12px"></span>
+    <span class="pulse" data-spec="Thinking Pulse" data-note="액센트 점 3개 · 1.4s 주기 · 0.2s 간격. 반복 애니메이션은 이것과 Claude Glow(7.5) 둘뿐"><i></i><i></i><i></i></span>
+    <span class="meter" style="--p:.42;"><i></i></span><span class="meter warning" style="--p:.84;"><i></i></span><span class="meter danger" style="--p:.97;"><i></i></span>
+    <span class="ctx-gauge" style="--p:.18;"></span><span class="ctx-gauge warning" style="--p:.72;"></span><span class="ctx-gauge danger" style="--p:.93;"></span>
+  </div></div>
+
+      </div>
+      <div class="notes"><p><b>규칙</b>: Primary는 화면당 1개. 버튼 라벨은 동사로 시작("확인", "OK" 금지). 포커스 링은 <code>:focus-visible</code>에서만 2px accent + 2px 간격. 눌림 상태에서 크기가 변하지 않습니다(macOS).</p></div>
+    </div>
+    
+    <div class="frame" data-name="13-07 버튼 · 입력 · 컨트롤 · 다크" data-prd="11.0, 11.1" data-theme="dark" style="width:1440px;height:880px;">
+      <div class="cmp" style="padding:40px 48px;gap:var(--space-7);">
+        <div class="p13-sec"><div class="t-section">버튼 변형 × 상태 (11.0 · 11.1)</div><div class="p13-matrix" style="grid-template-columns:140px repeat(6,1fr);"><div></div><div class="t-caption c-secondary">기본</div><div class="t-caption c-secondary">hover</div><div class="t-caption c-secondary">눌림</div><div class="t-caption c-secondary">포커스</div><div class="t-caption c-secondary">비활성</div><div class="t-caption c-secondary">로딩</div><div class="t-callout c-secondary">Primary</div><div><button class="btn primary " data-spec="Button / Primary / 기본">커밋</button></div><div><button class="btn primary is-hover" data-spec="Button / Primary / is-hover">커밋</button></div><div><button class="btn primary is-pressed" data-spec="Button / Primary / is-pressed">커밋</button></div><div><button class="btn primary is-focus" data-spec="Button / Primary / is-focus">커밋</button></div><div><button class="btn primary is-disabled" data-spec="Button / Primary / is-disabled">커밋</button></div><div><button class="btn primary " data-spec="Button / Primary / loading"><span class="spinner"></span>커밋</button></div><div class="t-callout c-secondary">Secondary</div><div><button class="btn secondary " data-spec="Button / Secondary / 기본">푸시</button></div><div><button class="btn secondary is-hover" data-spec="Button / Secondary / is-hover">푸시</button></div><div><button class="btn secondary is-pressed" data-spec="Button / Secondary / is-pressed">푸시</button></div><div><button class="btn secondary is-focus" data-spec="Button / Secondary / is-focus">푸시</button></div><div><button class="btn secondary is-disabled" data-spec="Button / Secondary / is-disabled">푸시</button></div><div><button class="btn secondary " data-spec="Button / Secondary / loading"><span class="spinner"></span>푸시</button></div><div class="t-callout c-secondary">Plain</div><div><button class="btn plain " data-spec="Button / Plain / 기본">열기</button></div><div><button class="btn plain is-hover" data-spec="Button / Plain / is-hover">열기</button></div><div><button class="btn plain is-pressed" data-spec="Button / Plain / is-pressed">열기</button></div><div><button class="btn plain is-focus" data-spec="Button / Plain / is-focus">열기</button></div><div><button class="btn plain is-disabled" data-spec="Button / Plain / is-disabled">열기</button></div><div><button class="btn plain " data-spec="Button / Plain / loading"><span class="spinner"></span>열기</button></div><div class="t-callout c-secondary">Destructive</div><div><button class="btn destructive " data-spec="Button / Destructive / 기본">되돌리기</button></div><div><button class="btn destructive is-hover" data-spec="Button / Destructive / is-hover">되돌리기</button></div><div><button class="btn destructive is-pressed" data-spec="Button / Destructive / is-pressed">되돌리기</button></div><div><button class="btn destructive is-focus" data-spec="Button / Destructive / is-focus">되돌리기</button></div><div><button class="btn destructive is-disabled" data-spec="Button / Destructive / is-disabled">되돌리기</button></div><div><button class="btn destructive " data-spec="Button / Destructive / loading"><span class="spinner"></span>되돌리기</button></div><div class="t-callout c-secondary">Destructive Plain</div><div><button class="btn destructive-plain " data-spec="Button / Destructive Plain / 기본">거부</button></div><div><button class="btn destructive-plain is-hover" data-spec="Button / Destructive Plain / is-hover">거부</button></div><div><button class="btn destructive-plain is-pressed" data-spec="Button / Destructive Plain / is-pressed">거부</button></div><div><button class="btn destructive-plain is-focus" data-spec="Button / Destructive Plain / is-focus">거부</button></div><div><button class="btn destructive-plain is-disabled" data-spec="Button / Destructive Plain / is-disabled">거부</button></div><div><button class="btn destructive-plain " data-spec="Button / Destructive Plain / loading"><span class="spinner"></span>거부</button></div></div></div>
+        
+<div class="p13-sec"><div class="t-section">크기 (5.2)</div>
+  <div class="row-flex" style="gap:var(--space-5);align-items:flex-end;">
+    <button class="btn sm secondary" data-spec="Button / Small 22px">Small 22</button>
+    <button class="btn secondary" data-spec="Button / Regular 28px">Regular 28</button>
+    <button class="btn lg primary" data-spec="Button / Large 36px">Large 36<span class="kbd">⌘O</span></button>
+    <button class="btn primary">이번만 허용<span class="kbd">⏎</span></button>
+  </div></div>
+<div class="p13-sec"><div class="t-section">아이콘 버튼 · 전송</div>
+  <div class="row-flex" style="gap:var(--space-5);">
+    <div class="icon-btn" title="새 파일" aria-label="새 파일" data-spec="IconButton / sm"><i data-lucide="file-plus" class="i14"></i></div>
+    <div class="icon-btn is-hover" title="새 파일" aria-label="새 파일" data-spec="IconButton / hover"><i data-lucide="file-plus" class="i14"></i></div>
+    <div class="icon-btn is-active" title="새 파일" aria-label="새 파일" data-spec="IconButton / 활성"><i data-lucide="file-plus" class="i14"></i></div>
+    <div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부" data-spec="IconButton / md"><i data-lucide="paperclip"></i></div>
+    <div class="icon-btn md is-disabled" title="파일 첨부" aria-label="파일 첨부" data-spec="IconButton / md 비활성"><i data-lucide="paperclip"></i></div>
+    <span class="cfg-sep"></span>
+    <button class="send-btn" title="전송 ⏎" aria-label="전송" data-spec="SendButton / 활성"><i data-lucide="arrow-up"></i></button>
+    <button class="send-btn is-disabled" title="전송 ⏎" aria-label="전송" data-spec="SendButton / 비활성"><i data-lucide="arrow-up"></i></button>
+    <button class="send-btn stop" title="중단 Esc" aria-label="중단" data-spec="SendButton / 중단"><span class="sq"></span></button>
+  </div></div>
+
+        
+<div class="p13-sec"><div class="t-section">입력 필드</div>
+  <div class="col-flex" style="gap:var(--space-4);width:320px;">
+    <div class="input" data-spec="Input / 기본"><i data-lucide="search" class="i14 c-tertiary"></i><span class="ph">대화 검색</span></div>
+    <div class="input is-focus" data-spec="Input / 포커스"><i data-lucide="search" class="i14 c-tertiary"></i><span>로그인</span><span class="caret"></span></div>
+    <div class="input sm" data-spec="Input / Small"><span class="ph">프레임 필터</span></div>
+    <div class="textarea is-focus" data-spec="Textarea / 포커스">[feat] 로그인 폼 컴포넌트 추가</div>
+  </div></div>
+<div class="p13-sec"><div class="t-section">토글 · 체크 · 라디오 · 세그먼트 · 선택</div>
+  <div class="row-flex" style="gap:var(--space-6);flex-wrap:wrap;">
+    <span class="toggle" data-spec="Toggle / 꺼짐"></span><span class="toggle on" data-spec="Toggle / 켜짐"></span><span class="toggle on is-disabled" data-spec="Toggle / 잠김"></span>
+    <span class="toggle lg"></span><span class="toggle lg on"></span>
+    <span class="check"></span><span class="check on"><i data-lucide="check" class="i12"></i></span>
+    <span class="radio"></span><span class="radio on"></span>
+    <div class="segmented" data-spec="Segmented"><span>시스템</span><span class="on">라이트</span><span>다크</span></div>
+    <span class="select" data-spec="Select">Opus 5.5<i data-lucide="chevrons-up-down"></i></span>
+  </div></div>
+<div class="p13-sec"><div class="t-section">캡슐 · 배지 · 키캡 · 상태 점</div>
+  <div class="row-flex" style="gap:var(--space-4);flex-wrap:wrap;">
+    <span class="pill">기본</span><span class="pill accent">편집 자동승인</span><span class="pill info">Plan</span><span class="pill warning">Auto</span><span class="pill danger">거부됨</span><span class="pill success">허용됨</span><span class="pill solid-danger"><i data-lucide="shield-off" class="i12"></i>전체 허용 모드</span>
+    <span class="count-badge">3</span><span class="src-badge">플러그인</span><span class="branch-pill"><i data-lucide="git-branch"></i>main</span>
+    <span class="kbd">⌘K</span><span class="kbd">⇧Tab</span>
+    <span class="dot success"></span><span class="dot warning"></span><span class="dot danger"></span><span class="dot accent"></span>
+    <span class="gbadge m">M</span><span class="gbadge a">A</span><span class="gbadge u">U</span><span class="gbadge d">D</span><span class="gbadge r">R</span><span class="gbadge c">!</span>
+  </div></div>
+<div class="p13-sec"><div class="t-section">진행 표시</div>
+  <div class="row-flex" style="gap:var(--space-6);">
+    <span class="spinner" data-spec="Spinner 12px"></span>
+    <span class="pulse" data-spec="Thinking Pulse" data-note="액센트 점 3개 · 1.4s 주기 · 0.2s 간격. 반복 애니메이션은 이것과 Claude Glow(7.5) 둘뿐"><i></i><i></i><i></i></span>
+    <span class="meter" style="--p:.42;"><i></i></span><span class="meter warning" style="--p:.84;"><i></i></span><span class="meter danger" style="--p:.97;"><i></i></span>
+    <span class="ctx-gauge" style="--p:.18;"></span><span class="ctx-gauge warning" style="--p:.72;"></span><span class="ctx-gauge danger" style="--p:.93;"></span>
+  </div></div>
+
+      </div>
+      <div class="notes"><p><b>규칙</b>: Primary는 화면당 1개. 버튼 라벨은 동사로 시작("확인", "OK" 금지). 포커스 링은 <code>:focus-visible</code>에서만 2px accent + 2px 간격. 눌림 상태에서 크기가 변하지 않습니다(macOS).</p></div>
+    </div>
+  </section>
+
+  <section class="group" data-title="13-D 떠 있는 요소 · 피드백" data-desc="메뉴·팝오버·툴팁·토스트(L3)와 대화상자(L4), 인라인 배너, 안내 메시지.">
+    <div class="frame" data-name="13-08 메뉴 · 팝오버 · 토스트" data-prd="11.17" style="width:1100px;height:420px;">
+      <div class="cmp" style="padding:40px 48px;">
+<div class="row-flex" style="gap:var(--space-7);align-items:flex-start;">
+  <div class="col-flex" style="gap:var(--space-3);"><div class="t-section">메뉴 (L3)</div>
+    <div class="menu static glass-l3" data-component="Menu" data-note="--radius-lg · 패딩 4px · 항목 22px · 선택 항목은 채워진 accent (macOS 규칙)">
+      <div class="menu-item"><span class="tick"></span>이름 변경<span class="kbd">↩</span></div>
+      <div class="menu-item on"><span class="tick"><i data-lucide="check" class="i12"></i></span>고정<span class="kbd">⌘⇧P</span></div>
+      <div class="menu-item"><span class="tick"></span>복제해서 분기</div>
+      <div class="menu-item is-disabled"><span class="tick"></span>내보내기 (준비 중)</div>
+      <div class="menu-sep"></div>
+      <div class="menu-item danger-item"><span class="tick"></span>보관</div>
+    </div></div>
+  <div class="col-flex" style="gap:var(--space-3);"><div class="t-section">설명이 있는 메뉴</div>
+    <div class="menu static glass-l3" style="width:300px;">
+      <div class="menu-label">모델</div>
+      <div class="menu-item tall on"><span class="tick"><i data-lucide="check" class="i12"></i></span><span class="col-flex" style="gap:0;"><span>Opus 5.5</span><span class="desc">복잡한 추론용</span></span></div>
+      <div class="menu-item tall"><span class="tick"></span><span class="col-flex" style="gap:0;"><span>Sonnet 5</span><span class="desc">일상적인 코딩 작업용</span></span></div>
+      <div class="menu-item tall"><span class="tick"></span><span class="col-flex" style="gap:0;"><span>Haiku 4.5</span><span class="desc">빠르고 가벼운 작업용</span></span></div>
+    </div></div>
+  <div class="col-flex" style="gap:var(--space-3);"><div class="t-section">팝오버 · 툴팁 · 토스트</div>
+    <div class="popover static glass-l3" data-component="Popover" style="width:280px;">
+      <div class="t-headline">5시간 한도</div>
+      <div class="row-flex" style="margin-top:var(--space-4);"><span class="meter lg" style="--p:.42;"><i></i></span><span class="num t-callout">42%</span></div>
+      <div class="t-callout c-secondary" style="margin-top:var(--space-3);">14:30에 초기화됩니다</div>
+    </div>
+    <div style="position:relative;height:28px;"><div class="tooltip" style="left:0;top:0;" data-component="Tooltip">새 대화<span class="kbd">⌘N</span></div></div>
+    <div class="toast static glass-l3" data-component="Toast"><i data-lucide="circle-check" class="c-success"></i><span class="grow">커밋함 · <span class="mono">a1b2c3d</span></span><button class="btn sm plain">되돌리기</button></div>
+  </div>
+</div>
+</div>
+    </div>
+    <div class="frame" data-name="13-09 대화상자 · 배너 · 안내" data-prd="11.5, 11.17, CH-09" style="width:1100px;height:420px;">
+      <div class="cmp" style="padding:40px 48px;">
+<div class="row-flex" style="gap:var(--space-7);align-items:flex-start;">
+  <div class="dialog" data-component="AlertDialog" data-note="L4 · 너비 420 · --radius-xl · 기본 포커스는 취소 (R3)">
+    <i data-lucide="triangle-alert" class="i48 c-warning"></i>
+    <div class="t-title2">LoginForm.tsx의 변경 사항을 되돌릴까요?</div>
+    <div class="t-body c-secondary">변경한 24줄이 사라집니다. 이 작업은 되돌릴 수 없습니다.</div>
+    <div class="d-actions"><button class="btn secondary is-focus">취소</button><button class="btn destructive">되돌리기</button></div>
+  </div>
+  <div class="col-flex" style="gap:var(--space-4);width:520px;">
+    <div class="banner warning rounded" data-component="InlineBanner"><i data-lucide="triangle-alert"></i><span class="grow">Claude가 이 파일을 수정했습니다.</span><button class="btn sm plain">다시 불러오기</button><button class="btn sm plain">내 변경 유지</button></div>
+    <div class="banner info rounded"><i data-lucide="info"></i><span class="grow">Git 저장소가 아닙니다.</span><button class="btn sm plain">저장소 초기화</button></div>
+    <div class="banner danger rounded"><i data-lucide="octagon-alert"></i><span class="grow">5시간 한도에 도달했습니다. 14:30에 재개됩니다.</span></div>
+    <div class="banner success rounded"><i data-lucide="circle-check"></i><span class="grow">푸시함 · origin/feat/login-form</span></div>
+    <div class="notice warning" data-component="Notice"><i data-lucide="refresh-cw" class="i14"></i><span>API 과부하로 재시도 중입니다 (2/10) · 8초 후</span></div>
+    <div class="notice danger"><i data-lucide="octagon-alert" class="i14"></i><span>Claude 프로세스가 종료되었습니다. 같은 대화를 이어서 시작할 수 있습니다.</span></div>
+  </div>
+</div>
+</div>
+    </div>
+    <div class="frame" data-name="13-10 떠 있는 요소 · 다크" data-theme="dark" style="width:1100px;height:420px;">
+      <div class="cmp" style="padding:40px 48px;">
+<div class="row-flex" style="gap:var(--space-7);align-items:flex-start;">
+  <div class="col-flex" style="gap:var(--space-3);"><div class="t-section">메뉴 (L3)</div>
+    <div class="menu static glass-l3" data-component="Menu" data-note="--radius-lg · 패딩 4px · 항목 22px · 선택 항목은 채워진 accent (macOS 규칙)">
+      <div class="menu-item"><span class="tick"></span>이름 변경<span class="kbd">↩</span></div>
+      <div class="menu-item on"><span class="tick"><i data-lucide="check" class="i12"></i></span>고정<span class="kbd">⌘⇧P</span></div>
+      <div class="menu-item"><span class="tick"></span>복제해서 분기</div>
+      <div class="menu-item is-disabled"><span class="tick"></span>내보내기 (준비 중)</div>
+      <div class="menu-sep"></div>
+      <div class="menu-item danger-item"><span class="tick"></span>보관</div>
+    </div></div>
+  <div class="col-flex" style="gap:var(--space-3);"><div class="t-section">설명이 있는 메뉴</div>
+    <div class="menu static glass-l3" style="width:300px;">
+      <div class="menu-label">모델</div>
+      <div class="menu-item tall on"><span class="tick"><i data-lucide="check" class="i12"></i></span><span class="col-flex" style="gap:0;"><span>Opus 5.5</span><span class="desc">복잡한 추론용</span></span></div>
+      <div class="menu-item tall"><span class="tick"></span><span class="col-flex" style="gap:0;"><span>Sonnet 5</span><span class="desc">일상적인 코딩 작업용</span></span></div>
+      <div class="menu-item tall"><span class="tick"></span><span class="col-flex" style="gap:0;"><span>Haiku 4.5</span><span class="desc">빠르고 가벼운 작업용</span></span></div>
+    </div></div>
+  <div class="col-flex" style="gap:var(--space-3);"><div class="t-section">팝오버 · 툴팁 · 토스트</div>
+    <div class="popover static glass-l3" data-component="Popover" style="width:280px;">
+      <div class="t-headline">5시간 한도</div>
+      <div class="row-flex" style="margin-top:var(--space-4);"><span class="meter lg" style="--p:.42;"><i></i></span><span class="num t-callout">42%</span></div>
+      <div class="t-callout c-secondary" style="margin-top:var(--space-3);">14:30에 초기화됩니다</div>
+    </div>
+    <div style="position:relative;height:28px;"><div class="tooltip" style="left:0;top:0;" data-component="Tooltip">새 대화<span class="kbd">⌘N</span></div></div>
+    <div class="toast static glass-l3" data-component="Toast"><i data-lucide="circle-check" class="c-success"></i><span class="grow">커밋함 · <span class="mono">a1b2c3d</span></span><button class="btn sm plain">되돌리기</button></div>
+  </div>
+</div>
+</div>
+    </div>
+  </section>
+
+  <section class="group" data-title="13-E 위험도 · 아이콘 · 모션" data-desc="10.4 위험도 체계, 9.1 아이콘 매핑 요약(Lucide, stroke 1.5, 전체 사전은 13-F), 8장 모션 토큰.">
+    <div class="frame" data-name="13-11 위험도 체계 R0~R3" data-prd="10.4" style="width:720px;height:300px;">
+      <div class="cmp surface" style="padding:40px 48px;">
+<div class="col-flex" style="gap:var(--space-4);width:620px;">
+  <div class="tool-line" data-spec="R0 조회"><i data-lucide="file-search"></i><b class="c-secondary" style="font-weight:600;">R0</b> 파일 4개 읽음 · <span class="mono">Button.tsx, App.tsx, …</span></div>
+  <div class="tool r1" data-spec="R1 변경"><div class="tool-head"><i data-lucide="file-pen-line" class="i14"></i><span class="tname">R1 · Edit</span><span class="target">src/components/LoginForm.tsx</span><span class="stat"><span class="c-success">+12</span> <span class="c-danger">−3</span></span><i data-lucide="chevron-down" class="chev"></i></div></div>
+  <div class="tool r2" data-spec="R2 실행"><div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">R2 · Bash</span><span class="target">npm test</span><i data-lucide="chevron-right" class="chev"></i></div></div>
+  <div class="tool r3" data-spec="R3 파괴"><div class="tool-head"><i data-lucide="triangle-alert" class="i14 c-danger"></i><span class="tname">R3 · Bash</span><span class="target">rm -rf dist</span><i data-lucide="chevron-right" class="chev"></i></div></div>
+</div>
+</div>
+      <div class="notes"><p>R0 한 줄 접힘 · R1 왼쪽 3px accent · R2 왼쪽 3px warning · R3 danger 테두리 + 확인 대화상자 필수.</p></div>
+    </div>
+    <div class="frame" data-name="13-12 아이콘 매핑 (요약)" data-prd="9.1, 9.4" style="width:1240px;height:420px;">
+      <div class="cmp surface" style="padding:40px 48px;"><div class="row-flex" style="flex-wrap:wrap;gap:var(--space-4);"><div class="p13-icon"><i data-lucide="files" class="i20"></i><span class="t-callout">탐색기</span><span class="mono t-caption c-tertiary">files</span></div><div class="p13-icon"><i data-lucide="git-branch" class="i20"></i><span class="t-callout">Git</span><span class="mono t-caption c-tertiary">git-branch</span></div><div class="p13-icon"><i data-lucide="messages-square" class="i20"></i><span class="t-callout">대화 목록</span><span class="mono t-caption c-tertiary">messages-square</span></div><div class="p13-icon"><i data-lucide="gauge" class="i20"></i><span class="t-callout">사용량</span><span class="mono t-caption c-tertiary">gauge</span></div><div class="p13-icon"><i data-lucide="settings" class="i20"></i><span class="t-callout">설정</span><span class="mono t-caption c-tertiary">settings</span></div><div class="p13-icon"><i data-lucide="message-square-plus" class="i20"></i><span class="t-callout">새 대화</span><span class="mono t-caption c-tertiary">message-square-plus</span></div><div class="p13-icon"><i data-lucide="cpu" class="i20"></i><span class="t-callout">모델</span><span class="mono t-caption c-tertiary">cpu</span></div><div class="p13-icon"><i data-lucide="signal" class="i20"></i><span class="t-callout">effort</span><span class="mono t-caption c-tertiary">signal</span></div><div class="p13-icon"><i data-lucide="history" class="i20"></i><span class="t-callout">되감기</span><span class="mono t-caption c-tertiary">history</span></div><div class="p13-icon"><i data-lucide="refresh-cw" class="i20"></i><span class="t-callout">재시작</span><span class="mono t-caption c-tertiary">refresh-cw</span></div><div class="p13-icon"><i data-lucide="paperclip" class="i20"></i><span class="t-callout">첨부</span><span class="mono t-caption c-tertiary">paperclip</span></div><div class="p13-icon"><i data-lucide="slash" class="i20"></i><span class="t-callout">스킬</span><span class="mono t-caption c-tertiary">slash</span></div><div class="p13-icon"><i data-lucide="arrow-up" class="i20"></i><span class="t-callout">전송</span><span class="mono t-caption c-tertiary">arrow-up</span></div><div class="p13-icon"><i data-lucide="sparkles" class="i20"></i><span class="t-callout">AI 생성</span><span class="mono t-caption c-tertiary">sparkles</span></div><div class="p13-icon"><i data-lucide="brain" class="i20"></i><span class="t-callout">Thinking</span><span class="mono t-caption c-tertiary">brain</span></div><div class="p13-icon"><i data-lucide="square-terminal" class="i20"></i><span class="t-callout">터미널</span><span class="mono t-caption c-tertiary">square-terminal</span></div><div class="p13-icon"><i data-lucide="shield-check" class="i20"></i><span class="t-callout">승인</span><span class="mono t-caption c-tertiary">shield-check</span></div><div class="p13-icon"><i data-lucide="shield-off" class="i20"></i><span class="t-callout">전체 허용</span><span class="mono t-caption c-tertiary">shield-off</span></div><div class="p13-icon"><i data-lucide="triangle-alert" class="i20"></i><span class="t-callout">경고</span><span class="mono t-caption c-tertiary">triangle-alert</span></div><div class="p13-icon"><i data-lucide="octagon-alert" class="i20"></i><span class="t-callout">오류</span><span class="mono t-caption c-tertiary">octagon-alert</span></div></div></div>
+      <div class="notes"><p><b>v0.2 수정</b>: 새 대화 <code>square-pen</code> → <code>message-square-plus</code>(편집 <code>pencil</code>과 혼동 방지). 모델 <code>cpu</code>, effort <code>signal</code>, 되감기 <code>history</code>(되감기 전용), 재시작 <code>refresh-cw</code>(모든 다시 시작·새로고침) 추가.</p><p>자주 쓰는 것만 모은 요약입니다. 전체 사전은 <b>13-15</b>, 의미 계열·금지 목록은 <b>13-16</b>.</p></div>
+    </div>
+    <div class="frame" data-name="13-13 모션 토큰" data-prd="8.2, 8.3" style="width:720px;height:420px;">
+      <div class="cmp surface" style="padding:40px 48px;">
+        <table class="p13-tbl"><tr><td class="mono">--duration-instant</td><td class="mono c-secondary">80ms</td><td>hover, 눌림</td></tr><tr><td class="mono">--duration-fast</td><td class="mono c-secondary">160ms</td><td>접기/펼치기, 토글, 탭</td></tr><tr><td class="mono">--duration-base</td><td class="mono c-secondary">240ms</td><td>팝오버·메뉴, 카드 삽입</td></tr><tr><td class="mono">--duration-slow</td><td class="mono c-secondary">360ms</td><td>대화상자, 패널</td></tr><tr><td class="mono">--ease-standard</td><td class="mono c-secondary">cubic-bezier(0.2,0,0,1)</td><td>대부분</td></tr><tr><td class="mono">--ease-spring</td><td class="mono c-secondary">cubic-bezier(0.34,1.36,0.64,1)</td><td>팝오버 등장</td></tr><tr><td class="mono">--ease-exit</td><td class="mono c-secondary">cubic-bezier(0.4,0,1,1)</td><td>사라짐</td></tr></table>
+        <div class="row-flex"><span class="pulse"><i></i><i></i><i></i></span><span class="t-callout c-secondary">Thinking Pulse · Claude Glow(13-17) — 반복 애니메이션은 이 둘뿐. <code class="mono">prefers-reduced-motion</code>에서 정지</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" data-title="13-F v0.2 · 간격 · 아이콘 사전 · 27 표현 · 신규 컴포넌트" data-desc="DESIGN_SYSTEM v0.2: 5장 의미 간격·바 높이·정렬선, 9장 아이콘 사전·의미 계열·금지 목록, 7.5 iOS/macOS 27 표현, 11.19~11.28 신규 컴포넌트. 페이지를 만들 때 여기 있는 공통 클래스로 표현할 수 있으면 새 클래스를 만들지 않습니다.">
+    <div class="frame" data-name="13-14 간격 의미 토큰 · 바 높이 · 정렬선" data-prd="5.2, 5.3, 5.6" style="width:1440px;height:500px;">
+      <div class="cmp surface p13-page">
+        <div class="p13-three">
+          <div class="p13-sec" data-component="SpacingTokens"><div class="t-section">의미 간격 (5.2)</div><div class="p13-space" data-spec="--inset-panel"><span class="mono t-callout p13-tok">--inset-panel</span><span class="bar sem" style="width:var(--inset-panel);"></span><span class="c-tertiary t-callout p13-val">12</span><span class="t-callout c-secondary">패널 가로 · 정렬선 A</span></div><div class="p13-space" data-spec="--inset-content"><span class="mono t-callout p13-tok">--inset-content</span><span class="bar sem" style="width:var(--inset-content);"></span><span class="c-tertiary t-callout p13-val">16</span><span class="t-callout c-secondary">대화·설정 본문</span></div><div class="p13-space" data-spec="--inset-card"><span class="mono t-callout p13-tok">--inset-card</span><span class="bar sem" style="width:var(--inset-card);"></span><span class="c-tertiary t-callout p13-val">12</span><span class="t-callout c-secondary">카드·팝오버 안쪽</span></div><div class="p13-space" data-spec="--inset-dialog"><span class="mono t-callout p13-tok">--inset-dialog</span><span class="bar sem" style="width:var(--inset-dialog);"></span><span class="c-tertiary t-callout p13-val">24</span><span class="t-callout c-secondary">대화상자·시트</span></div><div class="p13-space" data-spec="--inset-page"><span class="mono t-callout p13-tok">--inset-page</span><span class="bar sem" style="width:var(--inset-page);"></span><span class="c-tertiary t-callout p13-val">40</span><span class="t-callout c-secondary">설정·대시보드</span></div><div class="p13-space" data-spec="--stack-xs"><span class="mono t-callout p13-tok">--stack-xs</span><span class="bar sem" style="width:var(--stack-xs);"></span><span class="c-tertiary t-callout p13-val">4</span><span class="t-callout c-secondary">제목–부제</span></div><div class="p13-space" data-spec="--stack-sm"><span class="mono t-callout p13-tok">--stack-sm</span><span class="bar sem" style="width:var(--stack-sm);"></span><span class="c-tertiary t-callout p13-val">8</span><span class="t-callout c-secondary">카드 안 블록</span></div><div class="p13-space" data-spec="--stack-md"><span class="mono t-callout p13-tok">--stack-md</span><span class="bar sem" style="width:var(--stack-md);"></span><span class="c-tertiary t-callout p13-val">12</span><span class="t-callout c-secondary">턴 안 블록</span></div><div class="p13-space" data-spec="--stack-lg"><span class="mono t-callout p13-tok">--stack-lg</span><span class="bar sem" style="width:var(--stack-lg);"></span><span class="c-tertiary t-callout p13-val">16</span><span class="t-callout c-secondary">턴–턴 · 폼 그룹</span></div><div class="p13-space" data-spec="--stack-xl"><span class="mono t-callout p13-tok">--stack-xl</span><span class="bar sem" style="width:var(--stack-xl);"></span><span class="c-tertiary t-callout p13-val">24</span><span class="t-callout c-secondary">페이지 섹션</span></div><div class="p13-space" data-spec="--pane-gap"><span class="mono t-callout p13-tok">--pane-gap</span><span class="bar sem" style="width:var(--pane-gap);"></span><span class="c-tertiary t-callout p13-val">6</span><span class="t-callout c-secondary">떠 있는 패널 간격</span></div></div>
+          <div class="p13-sec" data-component="BarHeights"><div class="t-section">바 높이 3단계 (5.3)</div><div class="p13-bar lg" style="height:var(--bar-lg);" data-spec="--bar-lg"><span class="mono">--bar-lg</span><span class="num">44px</span><span class="c-secondary p13-bar-use">타이틀 바 · 설정 창 툴바</span></div><div class="p13-bar md" style="height:var(--bar-md);" data-spec="--bar-md"><span class="mono">--bar-md</span><span class="num">32px</span><span class="c-secondary p13-bar-use">패널 헤더 · 탭 · 도구 카드 헤더 · 배너</span></div><div class="p13-bar sm" style="height:var(--bar-sm);" data-spec="--bar-sm"><span class="mono">--bar-sm</span><span class="num">24px</span><span class="c-secondary p13-bar-use">상태 바 · 브레드크럼 · 진행 줄 · 섹션 헤더</span></div>
+            <div class="p13-banned-bars" data-spec="폐기된 바 높이" data-note="check.py 가 38/34/30px 높이를 실패로 처리"><span class="pill danger">금지</span><span class="mono"><s>38</s> <s>36</s> <s>34</s> <s>30</s> <s>28</s></span><span class="c-secondary">v0.1의 7단계 → 3단계로 통일</span></div>
+          </div>
+          <div class="p13-sec" data-component="AlignmentLines"><div class="t-section">정렬선 A · B (5.6)</div>
+            <div class="p13-align">
+              <aside class="sidepanel p13-align-panel" data-spec="사이드 패널 예시">
+                <div class="sp-header"><span class="t-section">Source Control</span><div class="icon-btn" title="모두 stage" aria-label="모두 stage"><i data-lucide="plus" class="i14"></i></div></div>
+                <div class="sp-section-head"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">Staged (2)</span></div>
+                <div class="list-row selected" data-spec="행 / 선택 · 배경은 8px부터"><i data-lucide="file-code" class="i14"></i><span>LoginForm.tsx</span><span class="path">src/components</span><span class="gbadge m">M</span></div>
+                <div class="list-row"><i data-lucide="file-code" class="i14"></i><span>auth.mts</span><span class="path">src/api</span><span class="gbadge a">A</span></div>
+                <div class="sp-section-head"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">Changes (1)</span></div>
+                <div class="list-row"><i data-lucide="file-code" class="i14"></i><span>App.tsx</span><span class="path">src</span><span class="gbadge m">M</span></div>
+                <span class="p13-line a" data-spec="정렬선 A = 패널 왼쪽 + 12px (--inset-panel)"></span>
+                <span class="p13-line b" data-spec="정렬선 B = 패널 오른쪽 − 12px"></span>
+                <span class="p13-line sel" data-spec="선택 배경 시작 = A − 4px"></span>
+                <span class="p13-line-tag a">A · 12</span><span class="p13-line-tag b">B · −12</span><span class="p13-line-tag sel">배경 8</span>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 레이아웃·컴포넌트를 만들 때 여백과 높이를 고르는 기준표. 값을 쓰기 전에 "이 여백의 역할"부터 정하고 해당 의미 토큰을 씁니다.</p>
+        <ul>
+          <li><b>의미 간격</b>: inset(안쪽 여백) 5개 + stack(세로 쌓기) 5개 + <code>--pane-gap</code>. 막대 길이 = 실제 값.</li>
+          <li><b>바 높이</b>: 44 / 32 / 24 세 단계만. 안의 컨트롤은 22(Small) 또는 24(캡슐 탭·term-tab)로 세로 가운데.</li>
+          <li><b>정렬선 A</b>: 헤더 글자, 섹션 헤더 chevron, 행 아이콘이 모두 패널 왼쪽 + 12px에서 시작. <b>정렬선 B</b>: 배지·행 동작 버튼의 오른쪽 끝이 패널 오른쪽 − 12px. 행 선택 배경은 A보다 4px 바깥(8px)에서 시작해 글자가 배경 안쪽 4px에 옵니다.</li>
+          <li>대화 본문은 <code>--inset-content</code> 16 + 최대 760px 가운데 정렬.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="frame" data-name="13-15 아이콘 사전 (9.4 전체)" data-prd="9.1, 9.2, 9.4" style="width:1440px;height:1240px;">
+      <div class="cmp surface p13-page" data-component="IconDictionary"><div class="p13-dict-group"><div class="t-section">탐색·구조 <span class="c-tertiary">9</span></div><div class="p13-ic-grid"><div class="p13-ic" data-spec="탐색기 · files"><i data-lucide="files" class="i20"></i><span class="p13-ic-label">탐색기</span><span class="mono p13-ic-name">files</span></div><div class="p13-ic" data-spec="Git · git-branch"><i data-lucide="git-branch" class="i20"></i><span class="p13-ic-label">Git</span><span class="mono p13-ic-name">git-branch</span></div><div class="p13-ic" data-spec="대화 목록 · messages-square"><i data-lucide="messages-square" class="i20"></i><span class="p13-ic-label">대화 목록</span><span class="mono p13-ic-name">messages-square</span><span class="p13-ic-note">헤더도 같음</span></div><div class="p13-ic" data-spec="사용량 · gauge"><i data-lucide="gauge" class="i20"></i><span class="p13-ic-label">사용량</span><span class="mono p13-ic-name">gauge</span></div><div class="p13-ic" data-spec="설정 · settings"><i data-lucide="settings" class="i20"></i><span class="p13-ic-label">설정</span><span class="mono p13-ic-name">settings</span></div><div class="p13-ic" data-spec="검토 패널 토글 · panel-right"><i data-lucide="panel-right" class="i20"></i><span class="p13-ic-label">검토 패널 토글</span><span class="mono p13-ic-name">panel-right</span><span class="p13-ic-note">⌘J</span></div><div class="p13-ic" data-spec="사이드 패널 · panel-left"><i data-lucide="panel-left" class="i20"></i><span class="p13-ic-label">사이드 패널</span><span class="mono p13-ic-name">panel-left</span><span class="p13-ic-note">⌘B</span></div><div class="p13-ic" data-spec="하단 패널 · panel-bottom"><i data-lucide="panel-bottom" class="i20"></i><span class="p13-ic-label">하단 패널</span><span class="mono p13-ic-name">panel-bottom</span><span class="p13-ic-note">⌃`</span></div><div class="p13-ic" data-spec="스플리터 핸들 · grip-vertical"><i data-lucide="grip-vertical" class="i20"></i><span class="p13-ic-label">스플리터 핸들</span><span class="mono p13-ic-name">grip-vertical</span><span class="p13-ic-note">hover 시</span></div></div></div><div class="p13-dict-group"><div class="t-section">대화·Claude <span class="c-tertiary">21</span></div><div class="p13-ic-grid"><div class="p13-ic" data-spec="Claude · Claude 마크"><i class="claude-mark"></i><span class="p13-ic-label">Claude</span><span class="mono p13-ic-name">Claude 마크</span><span class="p13-ic-note">턴 머리글만</span></div><div class="p13-ic" data-spec="새 대화 · message-square-plus"><i data-lucide="message-square-plus" class="i20"></i><span class="p13-ic-label">새 대화</span><span class="mono p13-ic-name">message-square-plus</span><span class="p13-ic-note v02">v0.2</span></div><div class="p13-ic" data-spec="모델 · cpu"><i data-lucide="cpu" class="i20"></i><span class="p13-ic-label">모델</span><span class="mono p13-ic-name">cpu</span><span class="p13-ic-note v02">v0.2</span></div><div class="p13-ic" data-spec="effort · signal"><i data-lucide="signal" class="i20"></i><span class="p13-ic-label">effort</span><span class="mono p13-ic-name">signal</span><span class="p13-ic-note v02">v0.2</span></div><div class="p13-ic" data-spec="Thinking · brain"><i data-lucide="brain" class="i20"></i><span class="p13-ic-label">Thinking</span><span class="mono p13-ic-name">brain</span></div><div class="p13-ic" data-spec="권한 모드 · shield"><i data-lucide="shield" class="i20"></i><span class="p13-ic-label">권한 모드</span><span class="mono p13-ic-name">shield</span><span class="p13-ic-note">모드별 색</span></div><div class="p13-ic" data-spec="AI 생성 · sparkles"><i data-lucide="sparkles" class="i20"></i><span class="p13-ic-label">AI 생성</span><span class="mono p13-ic-name">sparkles</span><span class="p13-ic-note">생성에만</span></div><div class="p13-ic" data-spec="첨부 · paperclip"><i data-lucide="paperclip" class="i20"></i><span class="p13-ic-label">첨부</span><span class="mono p13-ic-name">paperclip</span></div><div class="p13-ic" data-spec="스킬 · slash"><i data-lucide="slash" class="i20"></i><span class="p13-ic-label">스킬</span><span class="mono p13-ic-name">slash</span></div><div class="p13-ic" data-spec="파일 멘션 · at-sign"><i data-lucide="at-sign" class="i20"></i><span class="p13-ic-label">파일 멘션</span><span class="mono p13-ic-name">at-sign</span></div><div class="p13-ic" data-spec="bash 모드 (!) · square-terminal"><i data-lucide="square-terminal" class="i20"></i><span class="p13-ic-label">bash 모드 (!)</span><span class="mono p13-ic-name">square-terminal</span></div><div class="p13-ic" data-spec="메모리 (#) · book-open"><i data-lucide="book-open" class="i20"></i><span class="p13-ic-label">메모리 (#)</span><span class="mono p13-ic-name">book-open</span><span class="p13-ic-note">CLAUDE.md</span></div><div class="p13-ic" data-spec="전송 · arrow-up"><i data-lucide="arrow-up" class="i20"></i><span class="p13-ic-label">전송</span><span class="mono p13-ic-name">arrow-up</span></div><div class="p13-ic" data-spec="중단 · 채운 사각형"><span class="send-btn stop p13-stop"><span class="sq"></span></span><span class="p13-ic-label">중단</span><span class="mono p13-ic-name">채운 사각형</span><span class="p13-ic-note">채운 사각형</span></div><div class="p13-ic" data-spec="작업 목록 · list-todo"><i data-lucide="list-todo" class="i20"></i><span class="p13-ic-label">작업 목록</span><span class="mono p13-ic-name">list-todo</span><span class="p13-ic-note v02">v0.2</span></div><div class="p13-ic" data-spec="체크포인트 · flag"><i data-lucide="flag" class="i20"></i><span class="p13-ic-label">체크포인트</span><span class="mono p13-ic-name">flag</span><span class="p13-ic-note v02">v0.2</span></div><div class="p13-ic" data-spec="되감기 · history"><i data-lucide="history" class="i20"></i><span class="p13-ic-label">되감기</span><span class="mono p13-ic-name">history</span><span class="p13-ic-note">되감기 전용</span></div><div class="p13-ic" data-spec="백그라운드 작업 · server"><i data-lucide="server" class="i20"></i><span class="p13-ic-label">백그라운드 작업</span><span class="mono p13-ic-name">server</span><span class="p13-ic-note v02">v0.2</span></div><div class="p13-ic" data-spec="hook · webhook"><i data-lucide="webhook" class="i20"></i><span class="p13-ic-label">hook</span><span class="mono p13-ic-name">webhook</span><span class="p13-ic-note v02">v0.2</span></div><div class="p13-ic" data-spec="MCP 서버 · plug"><i data-lucide="plug" class="i20"></i><span class="p13-ic-label">MCP 서버</span><span class="mono p13-ic-name">plug</span><span class="p13-ic-note v02">v0.2</span></div><div class="p13-ic" data-spec="서브에이전트 · bot"><i data-lucide="bot" class="i20"></i><span class="p13-ic-label">서브에이전트</span><span class="mono p13-ic-name">bot</span></div></div></div><div class="p13-dict-group"><div class="t-section">도구 카드 <span class="c-tertiary">6</span></div><div class="p13-ic-grid"><div class="p13-ic" data-spec="Read / Glob · file-search"><i data-lucide="file-search" class="i20"></i><span class="p13-ic-label">Read / Glob</span><span class="mono p13-ic-name">file-search</span><span class="p13-ic-note">R0</span></div><div class="p13-ic" data-spec="Grep · text-search"><i data-lucide="text-search" class="i20"></i><span class="p13-ic-label">Grep</span><span class="mono p13-ic-name">text-search</span><span class="p13-ic-note">R0</span></div><div class="p13-ic" data-spec="Edit · file-pen-line"><i data-lucide="file-pen-line" class="i20"></i><span class="p13-ic-label">Edit</span><span class="mono p13-ic-name">file-pen-line</span><span class="p13-ic-note">R1</span></div><div class="p13-ic" data-spec="Write · file-plus"><i data-lucide="file-plus" class="i20"></i><span class="p13-ic-label">Write</span><span class="mono p13-ic-name">file-plus</span><span class="p13-ic-note">R1 새 파일</span></div><div class="p13-ic" data-spec="Bash · square-terminal"><i data-lucide="square-terminal" class="i20"></i><span class="p13-ic-label">Bash</span><span class="mono p13-ic-name">square-terminal</span><span class="p13-ic-note">R2</span></div><div class="p13-ic" data-spec="WebFetch · Search · globe"><i data-lucide="globe" class="i20"></i><span class="p13-ic-label">WebFetch · Search</span><span class="mono p13-ic-name">globe</span><span class="p13-ic-note">R2</span></div></div></div><div class="p13-dict-group"><div class="t-section">파일·편집 <span class="c-tertiary">9</span></div><div class="p13-ic-grid"><div class="p13-ic" data-spec="코드 파일 · file-code"><i data-lucide="file-code" class="i20"></i><span class="p13-ic-label">코드 파일</span><span class="mono p13-ic-name">file-code</span></div><div class="p13-ic" data-spec="JSON · file-json"><i data-lucide="file-json" class="i20"></i><span class="p13-ic-label">JSON</span><span class="mono p13-ic-name">file-json</span></div><div class="p13-ic" data-spec="문서 · file-text"><i data-lucide="file-text" class="i20"></i><span class="p13-ic-label">문서</span><span class="mono p13-ic-name">file-text</span></div><div class="p13-ic" data-spec="이미지 · file-image"><i data-lucide="file-image" class="i20"></i><span class="p13-ic-label">이미지</span><span class="mono p13-ic-name">file-image</span></div><div class="p13-ic" data-spec="폴더 · folder"><i data-lucide="folder" class="i20"></i><span class="p13-ic-label">폴더</span><span class="mono p13-ic-name">folder</span></div><div class="p13-ic" data-spec="열린 폴더 · folder-open"><i data-lucide="folder-open" class="i20"></i><span class="p13-ic-label">열린 폴더</span><span class="mono p13-ic-name">folder-open</span></div><div class="p13-ic" data-spec="이름 변경 · pencil"><i data-lucide="pencil" class="i20"></i><span class="p13-ic-label">이름 변경</span><span class="mono p13-ic-name">pencil</span><span class="p13-ic-note">편집 계열 하나</span></div><div class="p13-ic" data-spec="복사 · copy"><i data-lucide="copy" class="i20"></i><span class="p13-ic-label">복사</span><span class="mono p13-ic-name">copy</span></div><div class="p13-ic" data-spec="휴지통으로 이동 · trash-2"><i data-lucide="trash-2" class="i20"></i><span class="p13-ic-label">휴지통으로 이동</span><span class="mono p13-ic-name">trash-2</span><span class="p13-ic-note">R3</span></div></div></div><div class="p13-dict-group"><div class="t-section">Git <span class="c-tertiary">14</span></div><div class="p13-ic-grid"><div class="p13-ic" data-spec="브랜치 · git-branch"><i data-lucide="git-branch" class="i20"></i><span class="p13-ic-label">브랜치</span><span class="mono p13-ic-name">git-branch</span></div><div class="p13-ic" data-spec="새 브랜치 · git-branch-plus"><i data-lucide="git-branch-plus" class="i20"></i><span class="p13-ic-label">새 브랜치</span><span class="mono p13-ic-name">git-branch-plus</span></div><div class="p13-ic" data-spec="커밋 · git-commit-horizontal"><i data-lucide="git-commit-horizontal" class="i20"></i><span class="p13-ic-label">커밋</span><span class="mono p13-ic-name">git-commit-horizontal</span><span class="p13-ic-note">기록 포함</span></div><div class="p13-ic" data-spec="diff 보기 · git-compare"><i data-lucide="git-compare" class="i20"></i><span class="p13-ic-label">diff 보기</span><span class="mono p13-ic-name">git-compare</span></div><div class="p13-ic" data-spec="stage · plus"><i data-lucide="plus" class="i20"></i><span class="p13-ic-label">stage</span><span class="mono p13-ic-name">plus</span><span class="p13-ic-note">행 동작</span></div><div class="p13-ic" data-spec="unstage · minus"><i data-lucide="minus" class="i20"></i><span class="p13-ic-label">unstage</span><span class="mono p13-ic-name">minus</span><span class="p13-ic-note">행 동작</span></div><div class="p13-ic" data-spec="변경 취소 · undo-2"><i data-lucide="undo-2" class="i20"></i><span class="p13-ic-label">변경 취소</span><span class="mono p13-ic-name">undo-2</span><span class="p13-ic-note">R3</span></div><div class="p13-ic" data-spec="푸시 · arrow-up-from-line"><i data-lucide="arrow-up-from-line" class="i20"></i><span class="p13-ic-label">푸시</span><span class="mono p13-ic-name">arrow-up-from-line</span></div><div class="p13-ic" data-spec="pull · arrow-down-to-line"><i data-lucide="arrow-down-to-line" class="i20"></i><span class="p13-ic-label">pull</span><span class="mono p13-ic-name">arrow-down-to-line</span></div><div class="p13-ic" data-spec="PR · git-pull-request"><i data-lucide="git-pull-request" class="i20"></i><span class="p13-ic-label">PR</span><span class="mono p13-ic-name">git-pull-request</span><span class="p13-ic-note v02">v0.2</span></div><div class="p13-ic" data-spec="PR 만들기 · git-pull-request-create-arrow"><i data-lucide="git-pull-request-create-arrow" class="i20"></i><span class="p13-ic-label">PR 만들기</span><span class="mono p13-ic-name">git-pull-request-create-arrow</span><span class="p13-ic-note v02">v0.2</span></div><div class="p13-ic" data-spec="PR 초안 · git-pull-request-draft"><i data-lucide="git-pull-request-draft" class="i20"></i><span class="p13-ic-label">PR 초안</span><span class="mono p13-ic-name">git-pull-request-draft</span><span class="p13-ic-note v02">v0.2</span></div><div class="p13-ic" data-spec="병합됨 · git-merge"><i data-lucide="git-merge" class="i20"></i><span class="p13-ic-label">병합됨</span><span class="mono p13-ic-name">git-merge</span><span class="p13-ic-note v02">v0.2</span></div><div class="p13-ic" data-spec="보호 브랜치 · lock"><i data-lucide="lock" class="i20"></i><span class="p13-ic-label">보호 브랜치</span><span class="mono p13-ic-name">lock</span><span class="p13-ic-note v02">v0.2</span></div></div></div><div class="p13-dict-group"><div class="t-section">TypeScript <span class="c-tertiary">3</span></div><div class="p13-ic-grid"><div class="p13-ic" data-spec="TS 서버 · braces"><i data-lucide="braces" class="i20"></i><span class="p13-ic-label">TS 서버</span><span class="mono p13-ic-name">braces</span><span class="p13-ic-note">상태 바</span></div><div class="p13-ic" data-spec="재시작 · refresh-cw"><i data-lucide="refresh-cw" class="i20"></i><span class="p13-ic-label">재시작</span><span class="mono p13-ic-name">refresh-cw</span><span class="p13-ic-note">모든 재시작·새로고침</span></div><div class="p13-ic" data-spec="문제 패널 · circle-dot"><i data-lucide="circle-dot" class="i20"></i><span class="p13-ic-label">문제 패널</span><span class="mono p13-ic-name">circle-dot</span><span class="p13-ic-note">오류 수 배지</span></div></div></div></div>
+      <div class="notes">
+        <p><b>상황</b>: 새 UI에 아이콘을 넣기 전에 이 사전에서 개념을 찾습니다. 없으면 사전(DESIGN_SYSTEM 9.4)에 먼저 추가한 뒤 씁니다(9.1 원칙 1).</p>
+        <ul>
+          <li><b>한 개념 = 한 아이콘, 한 아이콘 = 한 개념</b>. 예외는 사전에 명시된 공유뿐입니다: <code>git-branch</code>(Git 활동 = 브랜치), <code>square-terminal</code>(bash 모드 = Bash 도구, 둘 다 셸 실행).</li>
+          <li>렌더링: Lucide 0.460 · <code>stroke-width 1.5</code> · 크기 20(액티비티 바) / 16(툴바·목록·버튼) / 12(인라인·배지·설정 바). 이 표는 20px로 보여줍니다.</li>
+          <li><span class="p13-ic-note v02">v0.2</span> 표시는 v0.2에서 추가·교체된 항목. 회색 태그는 사용 범위·위험도(R0~R3)·단축키.</li>
+          <li>아이콘만 있는 버튼은 반드시 <code>title</code>(단축키 포함) + <code>aria-label</code>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="frame" data-name="13-16 아이콘 의미 계열 · 금지 목록" data-prd="9.3, 9.5" style="width:1440px;height:480px;">
+      <div class="cmp surface p13-page">
+        <div class="p13-sec"><div class="t-section">의미 계열 (9.3) — 모양으로 경고·오류·권한을 구분</div>
+          <table class="p13-tbl p13-fam" data-component="IconFamilies"><thead><tr><th></th><th>계열</th><th>아이콘</th><th>의미</th><th>금지</th></tr></thead><tbody><tr data-spec="주의"><td><i data-lucide="triangle-alert" class="c-warning"></i></td><td class="b">주의</td><td class="mono c-secondary">triangle-alert</td><td>되돌릴 수 있는 문제, 경고 임계값</td><td class="c-secondary">circle-alert 사용 금지</td></tr><tr data-spec="오류·차단"><td><i data-lucide="octagon-alert" class="c-danger"></i></td><td class="b">오류·차단</td><td class="mono c-secondary">octagon-alert</td><td>실패, 한도 도달, 진행 불가</td><td class="c-secondary">경고 용도 금지</td></tr><tr data-spec="실패 결과"><td><i data-lucide="circle-x" class="c-danger"></i></td><td class="b">실패 결과</td><td class="mono c-secondary">circle-x</td><td>도구·명령 실행 결과가 실패</td><td class="c-secondary">닫기 버튼에 사용 금지 (닫기는 x)</td></tr><tr data-spec="성공 결과"><td><i data-lucide="circle-check" class="c-success"></i></td><td class="b">성공 결과</td><td class="mono c-secondary">circle-check</td><td>도구·명령·커밋 결과 성공</td><td class="c-secondary">—</td></tr><tr data-spec="선택·완료 표시"><td><i data-lucide="check" class="c-primary"></i></td><td class="b">선택·완료 표시</td><td class="mono c-secondary">check</td><td>메뉴 체크, 작업 목록 완료</td><td class="c-secondary">결과 알림에 사용 금지</td></tr><tr data-spec="정보"><td><i data-lucide="info" class="c-info"></i></td><td class="b">정보</td><td class="mono c-secondary">info</td><td>중립 안내</td><td class="c-secondary">circle-help는 도움말 링크에만</td></tr><tr data-spec="권한"><td><span class="row-flex p13-gap-xs"><i data-lucide="shield"></i><i data-lucide="shield-alert" class="c-warning"></i><i data-lucide="shield-check" class="c-success"></i><i data-lucide="shield-off" class="c-danger"></i></span></td><td class="b">권한</td><td class="mono c-secondary">shield · -alert · -check · -off</td><td>모드 · 승인 필요 · 허용됨 · 전체 허용 — 권한에만</td><td class="c-secondary">일반 경고에 사용 금지</td></tr></tbody></table>
+        </div>
+        <div class="p13-sec"><div class="t-section">금지 목록 (9.5)</div>
+          <div class="p13-bans" data-component="BannedIcons"><div class="p13-ban" data-spec="금지 / square-pen"><span class="p13-ban-x"><i data-lucide="ban" class="i14"></i></span><span class="mono p13-ban-name">square-pen</span><span class="c-secondary p13-ban-why">새 대화·편집에 혼용됨</span><i data-lucide="arrow-right" class="i14 c-tertiary"></i><span class="row-flex p13-gap-md"><span class="row-flex p13-gap-xs"><i data-lucide="message-square-plus" class="i14"></i><span class="mono">message-square-plus</span><span class="c-tertiary">새 대화</span></span><span class="row-flex p13-gap-xs"><i data-lucide="pencil" class="i14"></i><span class="mono">pencil</span><span class="c-tertiary">편집</span></span></span></div><div class="p13-ban" data-spec="금지 / sparkle"><span class="p13-ban-x"><i data-lucide="ban" class="i14"></i></span><span class="mono p13-ban-name">sparkle</span><span class="c-secondary p13-ban-why">sparkles와 구분 불가</span><i data-lucide="arrow-right" class="i14 c-tertiary"></i><span class="row-flex p13-gap-md"><span class="row-flex p13-gap-xs"><i data-lucide="cpu" class="i14"></i><span class="mono">cpu</span><span class="c-tertiary">모델</span></span></span></div><div class="p13-ban" data-spec="금지 / circle-alert"><span class="p13-ban-x"><i data-lucide="ban" class="i14"></i></span><span class="mono p13-ban-name">circle-alert</span><span class="c-secondary p13-ban-why">경고 계열 중복</span><i data-lucide="arrow-right" class="i14 c-tertiary"></i><span class="row-flex p13-gap-md"><span class="row-flex p13-gap-xs"><i data-lucide="triangle-alert" class="i14"></i><span class="mono">triangle-alert</span><span class="c-tertiary">경고</span></span></span></div><div class="p13-ban" data-spec="금지 / github 등 브랜드 로고"><span class="p13-ban-x"><i data-lucide="ban" class="i14"></i></span><span class="mono p13-ban-name">github 등 브랜드 로고</span><span class="c-secondary p13-ban-why">상표 · 단색 세트와 불일치</span><i data-lucide="arrow-right" class="i14 c-tertiary"></i><span class="row-flex p13-gap-md"><span class="host-pill">GitHub</span><span class="host-pill">Gitea</span><span class="c-tertiary">글자 캡슐</span></span></div></div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 상태를 표시하는 아이콘을 고를 때. 색만으로 구분하지 않도록 <b>모양 자체</b>가 계열을 말합니다: 삼각형 = 주의, 팔각형 = 오류·차단, 원 = 결과, 방패 = 권한.</p>
+        <ul>
+          <li>금지 아이콘은 <code>tools/check.py</code>가 실패(✗)로 처리합니다. 이 표의 금지 이름은 아이콘이 아니라 글자로만 적었습니다.</li>
+          <li>호스트는 로고 대신 글자 캡슐(<code>.host-pill</code>)을 씁니다.</li>
+          <li><code>ban</code> 기호는 이 문서 전용 표기입니다(앱 UI에서는 쓰지 않음).</li>
+        </ul>
+      </div>
+    </div>
+    <div class="frame" data-name="13-17 27 표현 요소" data-prd="7.5, 6.3, 10.5, 8.4" style="width:1440px;height:620px;">
+      <div class="cmp surface p13-page">
+        <div class="p13-grid27">
+          <div class="p13-sec" data-spec="떠 있는 입력창 캡슐"><div class="t-section">떠 있는 입력창 캡슐 · L3 · --radius-composer 20</div>
+            <section class="chat p13-chat-demo" data-component="ChatPanel">
+              <div class="chat-header scrolled"><span class="title">로그인 폼 컴포넌트 구현</span><div class="tb-group"><div class="icon-btn" title="대화 목록 ⌘⇧H" aria-label="대화 목록"><i data-lucide="messages-square" class="i14"></i></div><div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div></div></div>
+              <div class="messages">
+                <div class="md t-chat"><p>에러 메시지는 <code>role="alert"</code>로 읽히게 했고, 버튼은 로딩 중에 비활성으로 바뀝니다. 입력칸 아래 도움말과 비밀번호 보기 토글도 함께 정리했습니다.</p><p>타입 검사는 통과했습니다. 다음으로 테스트를 추가할까요?</p></div>
+              </div>
+              <x-composer></x-composer>
+            </section>
+            <span class="t-callout c-secondary">패널 바닥에서 12px · 메시지가 아래로 흐르며 흐려짐 · 스크롤된 헤더는 L1 유리(.scrolled)</span>
+          </div>
+          <div class="p13-sec" data-spec="툴바 캡슐 그룹"><div class="t-section">툴바 캡슐 그룹 .tb-group</div>
+            <div class="p13-demo-bar glass-l1">
+              <div class="tb-group" data-component="ToolbarGroup" data-note="관련 버튼을 하나의 유리 캡슐로 · 버튼 사이 구분선 없음 · 켜진 버튼은 --bg-pressed 채움">
+                <div class="icon-btn on" title="사이드 패널 ⌘B" aria-label="사이드 패널"><i data-lucide="panel-left"></i></div>
+                <div class="icon-btn" title="하단 패널 ⌃`" aria-label="하단 패널"><i data-lucide="panel-bottom"></i></div>
+                <div class="icon-btn on" title="검토 패널 ⌘J" aria-label="검토 패널"><i data-lucide="panel-right"></i></div>
+              </div>
+              <span class="t-callout c-secondary">타이틀 바 · 28px · 켜짐 = 채움</span>
+            </div>
+            <div class="p13-demo-bar surface">
+              <div class="chat-header p13-inline-header"><span class="title">대화 헤더</span><span class="pill"><i data-lucide="plug" class="i12"></i>MCP 2</span><div class="tb-group"><div class="icon-btn" title="대화 목록 ⌘⇧H" aria-label="대화 목록"><i data-lucide="messages-square" class="i14"></i></div><div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div></div></div>
+            </div>
+            <div class="t-section">Claude Glow · 작업 중</div>
+            <section class="chat running p13-glow-demo" data-component="ChatPanel" data-spec="Claude Glow" data-note="윗가장자리 2px 액센트 빛이 좌→우로 2.4초 주기 · 반복 애니메이션은 Thinking Pulse와 둘뿐 · 모션 줄이기 시 정지(정적 2px 선)">
+              <div class="chat-header"><span class="title">로그인 폼 컴포넌트 구현</span><span class="pulse"><i></i><i></i><i></i></span></div>
+              <div class="progress-line"><span class="pulse"><i></i><i></i><i></i></span><span>Bash 실행 중</span><span class="mono c-tertiary">npm run typecheck</span><span class="elapsed">00:14</span></div>
+            </section>
+          </div>
+          <div class="p13-sec" data-spec="떠 있는 패널 동심원"><div class="t-section">떠 있는 패널 · 동심원 (6.1, 6.3)</div>
+            <div class="p13-concentric" data-component="ConcentricDiagram">
+              <div class="p13-cc-pane" data-spec="패널 --radius-pane 12">
+                <span class="p13-cc-tag">패널 12</span>
+                <div class="p13-cc-card" data-spec="안쪽 카드 = 12 − 4 = 8 (--radius-md)"><span class="p13-cc-tag">카드 8 = 12 − 4</span>
+                  <div class="p13-cc-chip" data-spec="칩 = 8 − 2 = 6 (--radius-sm)"><span class="p13-cc-tag">칩 6</span></div>
+                </div>
+              </div>
+              <div class="p13-cc-gap" data-spec="--pane-gap 6"><span class="p13-cc-tag">6</span></div>
+              <div class="p13-cc-pane small" data-spec="이웃 패널"><span class="p13-cc-tag">패널 12</span></div>
+            </div>
+            <span class="t-callout c-secondary">안쪽 반경 = 바깥 반경 − 사이 간격. 패널 사이는 선 없이 6px(<code>--pane-gap</code>). 에디터·터미널은 패널 반경에 잘리고 자체 반경 0.</span>
+            <div class="t-section">스플리터 핸들 상태 (10.5)</div>
+            <div class="p13-split-row">
+              <div class="p13-split-cell"><div class="p13-split"><div class="pane"></div><div class="pane"></div></div><span class="t-caption c-secondary">기본 · 선 없음</span></div>
+              <div class="p13-split-cell"><div class="p13-split"><div class="pane"></div><div class="pane"></div><div class="split-handle" style="left:50%;top:50%;" data-spec="hover · 4×32 캡슐"></div></div><span class="t-caption c-secondary">hover 150ms · 4×32</span></div>
+              <div class="p13-split-cell"><div class="p13-split"><div class="pane"></div><div class="pane"></div><div class="split-guide" style="left:50%;top:6px;bottom:6px;" data-spec="드래그 · 2px 액센트"></div><div class="tooltip p13-split-tip">검토 640px</div></div><span class="t-caption c-secondary">드래그 · 크기 툴팁</span></div>
+              <div class="p13-split-cell"><div class="p13-split v"><div class="pane"></div><div class="pane"></div><div class="split-handle h" style="left:50%;top:50%;" data-spec="가로 hover · 32×4"></div></div><span class="t-caption c-secondary">위아래 · 32×4</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: iOS/macOS 27 표현 규칙(7.5)을 컴포넌트 단위로 모은 카탈로그. "미래적"은 투명도를 더 올리는 것이 아니라 <b>형태와 움직임</b>입니다.</p>
+        <ul>
+          <li><b>떠 있는 입력창</b>: <code>.composer</code> = L3 유리(<code>--glass-tint-strong</code> + blur 32 + <code>--glass-edge</code> + <code>--glass-highlight</code> + <code>--shadow-lg</code>). 떠 있는 요소는 edge와 highlight를 반드시 함께 씁니다(스펙큘러 가장자리).</li>
+          <li><b>.tb-group</b>: 타이틀 바는 유리 캡슐 28px, 대화 헤더 안은 <code>--bg-hover</code> 캡슐 26px(패널 위 유리 금지 → 유리 위 유리 방지).</li>
+          <li><b>Claude Glow</b>: 대화 패널 <code>.chat.running::before</code>. 진행 상태 줄의 Thinking Pulse와 함께 "작업 중"을 알립니다.</li>
+          <li><b>동심원</b>: 패널 12 → 4px 안쪽 카드 8 → 2px 안쪽 칩 6. 입력창 캡슐(20)은 패널보다 둥근 예외 — 떠 있는 L3 캡슐이라 패널 모서리와 겹치지 않습니다.</li>
+          <li><b>스플리터</b>: 평소 보이지 않음(6.2) → hover 150ms 뒤 캡슐 → 드래그 중 2px 액센트 + 크기 툴팁 → 최소의 50% 아래면 접힘 예고. 더블클릭 = 기본 크기.</li>
+          <li>변형 전환(8.4): 전송↔중단 버튼, 승인 카드→도킹, 진행 줄→턴 요약 카드는 사라졌다 나타나지 않고 모양이 이어집니다.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="frame" data-name="13-18 v0.2 컴포넌트 카탈로그" data-prd="CH-11, CH-12, CH-13, CH-14, CH-15, TS-02, PR-02, 11.19~11.28" style="width:1440px;height:760px;">
+      <div class="cmp p13-page p13-catalog">
+        <div class="p13-cat-col">
+          <div class="p13-sec"><div class="t-section">todo-strip · 접힘 / 펼침 (CH-11)</div>
+            <div class="todo-strip" data-component="TodoList" data-spec="작업 목록 / 접힘 · 진행 중"><div class="todo-head"><i data-lucide="list-todo" class="i14"></i><b>작업 3/5</b><span class="t-now">· 폼 검증 추가 중</span><span class="meter accent" style="--p:0.6;"><i></i></span><i data-lucide="chevron-down" class="i12 c-tertiary"></i></div></div>
+            <div class="todo-strip" data-component="TodoList" data-spec="작업 목록 / 펼침">
+              <div class="todo-head"><i data-lucide="list-todo" class="i14"></i><b>작업 3/5</b><span class="t-now">· 폼 검증 추가 중</span><span class="meter accent" style="--p:0.6;"><i></i></span><i data-lucide="chevron-up" class="i12 c-tertiary"></i></div>
+              <div class="todo-list">
+                <div class="todo-item done" data-spec="완료"><span class="box"><i data-lucide="check" class="i12"></i></span>LoginForm 컴포넌트 만들기</div>
+                <div class="todo-item done"><span class="box"><i data-lucide="check" class="i12"></i></span>useAuth 훅 연결</div>
+                <div class="todo-item now flash" data-spec="진행 중 · 방금 갱신(flash)"><span class="box"></span>폼 검증 추가</div>
+                <div class="todo-item" data-spec="대기"><span class="box"></span>에러 메시지 표시</div>
+                <div class="todo-item"><span class="box"></span>타입 검사</div>
+              </div>
+            </div>
+          </div>
+          <div class="p13-sec"><div class="t-section">turn-summary (CH-12)</div>
+            <div class="turn-summary" data-component="TurnChangeSummary">
+              <div class="turn-head"><i data-lucide="git-compare" class="i14"></i><span class="ttl">이 턴에서 파일 3개 변경</span><span class="stat"><span class="c-success">+42</span> <span class="c-danger">−8</span></span><span class="spacer"></span><span class="t-caption c-tertiary">체크포인트 14:02</span></div>
+              <div class="turn-files">
+                <div class="turn-file is-hover"><i data-lucide="file-code" class="i14"></i><span class="fname">LoginForm.tsx</span><span class="fpath">src/components</span><span class="stat c-success">+31</span><span class="gbadge a">A</span></div>
+                <div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">useAuth.mts</span><span class="fpath">src/hooks</span><span class="stat"><span class="c-success">+9</span> <span class="c-danger">−6</span></span><span class="gbadge m">M</span></div>
+                <div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">App.tsx</span><span class="fpath">src</span><span class="stat"><span class="c-success">+2</span> <span class="c-danger">−2</span></span><span class="gbadge m">M</span></div>
+              </div>
+              <div class="turn-actions"><button class="btn sm secondary"><i data-lucide="git-compare" class="i12"></i>모두 검토</button><button class="btn sm plain"><i data-lucide="plus" class="i12"></i>모두 stage</button><span class="spacer"></span><button class="btn sm destructive-plain"><i data-lucide="history" class="i12"></i>이 턴 되돌리기</button></div>
+            </div>
+          </div>
+          <div class="p13-sec"><div class="t-section">hook-line · 통과 / 차단 (CH-15)</div>
+            <div class="tool r1"><div class="tool-head"><i data-lucide="file-pen-line" class="i14"></i><span class="tname">Edit</span><span class="target">src/components/LoginForm.tsx</span><span class="stat"><span class="c-success">+12</span> <span class="c-danger">−2</span></span><i data-lucide="chevron-right" class="chev"></i></div></div>
+            <div class="hook-line" data-component="HookLine" data-spec="hook / 통과"><i data-lucide="webhook"></i>PostToolUse · <span class="mono">format.sh</span><span class="c-success row-flex"><i data-lucide="circle-check"></i></span>0.3초</div>
+            <div class="tool r3"><div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">git push --force</span><i data-lucide="chevron-down" class="chev"></i></div></div>
+            <div class="hook-line blocked" data-component="HookLine" data-spec="hook / 차단"><i data-lucide="webhook"></i>PreToolUse · <span class="mono">guard.sh</span><i data-lucide="octagon-alert"></i>차단됨 · <span class="c-link">출력 보기</span></div>
+          </div>
+        </div>
+        <div class="p13-cat-col">
+          <div class="p13-sec"><div class="t-section">job-row · 실행 / 종료 / 실패 (CH-14)</div>
+            <div class="p13-panel" data-component="JobsTab">
+              <div class="job-row is-hover" data-spec="작업 / 실행 중"><span class="dot success"></span><span class="cmd">npm run dev</span><span class="who">Claude</span><span class="port">localhost:5173</span><span class="el">12:04</span><div class="icon-btn" title="출력 보기" aria-label="출력 보기"><i data-lucide="square-terminal" class="i14"></i></div><div class="icon-btn" title="다시 시작" aria-label="다시 시작"><i data-lucide="refresh-cw" class="i14"></i></div><div class="icon-btn" title="중지" aria-label="중지"><i data-lucide="x" class="i14"></i></div></div>
+              <div class="job-row" data-spec="작업 / 종료"><span class="dot"></span><span class="cmd c-secondary">npm test -- --watch</span><span class="who">사용자</span><span class="el">종료 · 3분 전</span></div>
+              <div class="job-row" data-spec="작업 / 실패"><span class="dot danger"></span><span class="cmd">npm run storybook</span><span class="who">Claude</span><span class="c-danger t-callout">exit 1</span><span class="el">0:08</span></div>
+            </div>
+          </div>
+          <div class="p13-sec"><div class="t-section">prob-row · 문제 패널 (TS-02)</div>
+            <div class="p13-panel problems" data-component="ProblemsTab">
+              <div class="prob-head" data-spec="파일 그룹"><i data-lucide="chevron-down" class="i12 c-tertiary"></i><i data-lucide="file-code" class="i14"></i>LoginForm.tsx<span class="c-tertiary t-callout">src/components</span><span class="count-badge">2</span></div>
+              <div class="prob-row selected" data-spec="오류 / 선택"><i data-lucide="octagon-alert" class="i14 c-danger"></i><span class="msg">'message' 속성이 'AuthError | null' 형식에 없습니다.</span><span class="code-id">TS2339</span><span class="loc">27:18</span></div>
+              <div class="prob-row is-hover" data-spec="경고 / hover"><i data-lucide="triangle-alert" class="i14 c-warning"></i><span class="msg">'isLoading'이 선언되었지만 사용되지 않았습니다.</span><span class="code-id">TS6133</span><span class="loc">14:20</span></div>
+              <div class="prob-head"><i data-lucide="chevron-down" class="i12 c-tertiary"></i><i data-lucide="file-code" class="i14"></i>auth.mts<span class="c-tertiary t-callout">src/api</span><span class="count-badge">1</span></div>
+              <div class="prob-row"><i data-lucide="octagon-alert" class="i14 c-danger"></i><span class="msg">'Promise&lt;User&gt;' 형식을 'User'에 할당할 수 없습니다.</span><span class="code-id">TS2322</span><span class="loc">9:3</span></div>
+            </div>
+            <div class="p13-panel problems stale" data-spec="재시작 중 · 흐림 0.5"><div class="prob-row"><i data-lucide="octagon-alert" class="i14 c-danger"></i><span class="msg">재시작 중에는 기존 진단을 흐리게 유지</span><span class="code-id">TS2339</span><span class="loc">27:18</span></div></div>
+          </div>
+          <div class="p13-sec"><div class="t-section">mode-chip · bash / 메모리</div>
+            <x-composer static mode-input="mode-bash"><div class="field"><span class="mode-chip bash"><i data-lucide="square-terminal" class="i12"></i>bash</span>npm run typecheck</div></x-composer>
+            <x-composer static mode-input="mode-memory"><div class="field"><span class="mode-chip memory"><i data-lucide="book-open" class="i12"></i>메모리</span>커밋 메시지는 한국어로 작성</div></x-composer>
+          </div>
+        </div>
+        <div class="p13-cat-col">
+          <div class="p13-sec"><div class="t-section">pr-card · 열림 / 초안 / 병합됨 / 생성 중 (PR-02)</div>
+            <div class="pr-card" data-component="PrCard" data-spec="PR / 열림"><div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#42</span><span class="pill success">열림</span><span class="spacer"></span><span class="host-pill">GitHub</span></div><div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div><div class="pr-meta"><span class="row-flex p13-gap-xs c-success"><i data-lucide="circle-check"></i>3/3</span><span>승인 1</span><span class="spacer"></span><span class="mono">→ main</span></div><div class="pr-actions"><button class="btn secondary sm"><i data-lucide="pencil" class="i12"></i>PR 수정</button><button class="btn plain sm"><i data-lucide="external-link" class="i12"></i>브라우저에서 열기</button></div></div>
+            <div class="pr-card" data-spec="PR / 초안"><div class="pr-top"><i data-lucide="git-pull-request-draft" class="i14 c-secondary"></i><span class="num">#43</span><span class="pill">초안</span><span class="spacer"></span><span class="host-pill">Gitea</span></div><div class="pr-title ellipsis">[refactor] 인증 훅 분리</div><div class="pr-meta"><span>체크 없음</span><span class="spacer"></span><span class="mono">→ main</span></div></div>
+            <div class="pr-card" data-spec="PR / 병합됨"><div class="pr-top"><i data-lucide="git-merge" class="i14 c-accent"></i><span class="num">#41</span><span class="pill accent">병합됨</span><span class="spacer"></span><span class="host-pill">GitHub</span></div><div class="pr-title ellipsis">[fix] 토큰 만료 처리</div></div>
+            <div class="pr-card" data-spec="PR / 생성 중 스켈레톤" data-note="Claude가 gh/tea/MCP 실행 중 · PR URL을 받으면 열림 카드로 (PR-07)"><div class="pr-top"><i data-lucide="git-pull-request-create-arrow" class="i14 c-secondary"></i><span class="c-secondary">PR 만드는 중…</span><span class="spacer"></span><span class="spinner"></span></div><div class="skeleton p13-sk-lg"></div><div class="skeleton p13-sk-sm"></div></div>
+          </div>
+          <div class="p13-sec"><div class="t-section">checkpoint-btn · 되감기 (CH-13)</div>
+            <div class="p13-cp-stage">
+              <div class="msg-row" data-spec="사용자 메시지 + 체크포인트 hover"><button class="checkpoint-btn is-hover" title="여기로 되감기 Esc Esc" aria-label="이 메시지로 되감기"><i data-lucide="flag" class="i12"></i></button><div class="msg-user">비밀번호 보기 토글도 추가해줘.</div></div>
+              <div class="rewind-mark" data-spec="되감은 자리">여기로 되감음 · 14:02</div>
+              <div class="rewind-option on" data-spec="되감기 선택지 / 선택"><span class="radio on"></span><div class="col-flex p13-gap-0"><b class="t-headline">대화와 코드 모두</b><span class="t-callout c-secondary">파일 3개를 14:02 상태로 되돌립니다</span></div></div>
+              <div class="rewind-option"><span class="radio"></span><div class="col-flex p13-gap-0"><b class="t-headline">대화만</b><span class="t-callout c-secondary">코드는 그대로 둡니다</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: v0.2에서 추가된 공통 클래스(components.css 끝부분, DESIGN_SYSTEM 11.19~11.28)의 상태 모음. 페이지에서 같은 역할을 새 클래스로 만들지 말고 이것을 씁니다.</p>
+        <ul>
+          <li><b>todo-strip</b>(11.19): 대화 헤더 아래 고정 L3 카드. 접힘 32px 헤더 + 미터 48px. 펼침 행 22px — 완료 <code>check</code>(채운 원) · 진행 중 액센트 링 + 굵게 · 대기 빈 원 · 방금 바뀐 행 <code>.flash</code>.</li>
+          <li><b>turn-summary</b>(11.20): 턴 끝에 붙는 변경 요약. [모두 검토] Secondary · [모두 stage] Plain · [이 턴 되돌리기] Destructive Plain + <code>history</code>.</li>
+          <li><b>hook-line</b>(11.23): 도구 카드 아래 24px. 차단되면 <code>.blocked</code> + <code>octagon-alert</code>, 카드는 R3 테두리.</li>
+          <li><b>job-row</b>(11.22): 상태 점(실행 <code>--success</code> · 종료 흐림 · 실패 <code>--danger</code>) + 명령 + 주체 + 포트 + 경과. 다시 시작은 <code>refresh-cw</code>.</li>
+          <li><b>prob-row</b>(11.25): 파일 그룹 헤더 24px + 행 22px(메시지 · <code>TS2339</code> · 줄:열). 재시작 중에는 <code>.problems.stale</code>로 0.5.</li>
+          <li><b>pr-card</b>(11.26): 열림 <code>--success</code> · 초안 기본 캡슐 + <code>git-pull-request-draft</code> · 병합됨 액센트 + <code>git-merge</code> · 생성 중 스켈레톤.</li>
+          <li><b>mode-chip</b>: 입력창 맨 앞 <code>!</code> → bash(<code>--warning</code> 테두리), <code>#</code> → 메모리(<code>--info</code> 테두리).</li>
+          <li><b>checkpoint-btn</b>(11.21): 사용자 메시지 왼쪽 32px 바깥에 hover 시 나타나는 24px 원형 <code>flag</code>. 되감기 시트의 선택지는 <code>.rewind-option</code>, 되감은 자리에는 <code>.rewind-mark</code>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="frame" data-name="13-19 v0.2 컴포넌트 카탈로그 · 다크" data-prd="CH-11, CH-12, CH-13, CH-14, CH-15, TS-02, PR-02, 11.19~11.28" data-theme="dark" style="width:1440px;height:760px;">
+      <div class="cmp p13-page p13-catalog">
+        <div class="p13-cat-col">
+          <div class="p13-sec"><div class="t-section">todo-strip · 접힘 / 펼침 (CH-11)</div>
+            <div class="todo-strip" data-component="TodoList" data-spec="작업 목록 / 접힘 · 진행 중"><div class="todo-head"><i data-lucide="list-todo" class="i14"></i><b>작업 3/5</b><span class="t-now">· 폼 검증 추가 중</span><span class="meter accent" style="--p:0.6;"><i></i></span><i data-lucide="chevron-down" class="i12 c-tertiary"></i></div></div>
+            <div class="todo-strip" data-component="TodoList" data-spec="작업 목록 / 펼침">
+              <div class="todo-head"><i data-lucide="list-todo" class="i14"></i><b>작업 3/5</b><span class="t-now">· 폼 검증 추가 중</span><span class="meter accent" style="--p:0.6;"><i></i></span><i data-lucide="chevron-up" class="i12 c-tertiary"></i></div>
+              <div class="todo-list">
+                <div class="todo-item done" data-spec="완료"><span class="box"><i data-lucide="check" class="i12"></i></span>LoginForm 컴포넌트 만들기</div>
+                <div class="todo-item done"><span class="box"><i data-lucide="check" class="i12"></i></span>useAuth 훅 연결</div>
+                <div class="todo-item now flash" data-spec="진행 중 · 방금 갱신(flash)"><span class="box"></span>폼 검증 추가</div>
+                <div class="todo-item" data-spec="대기"><span class="box"></span>에러 메시지 표시</div>
+                <div class="todo-item"><span class="box"></span>타입 검사</div>
+              </div>
+            </div>
+          </div>
+          <div class="p13-sec"><div class="t-section">turn-summary (CH-12)</div>
+            <div class="turn-summary" data-component="TurnChangeSummary">
+              <div class="turn-head"><i data-lucide="git-compare" class="i14"></i><span class="ttl">이 턴에서 파일 3개 변경</span><span class="stat"><span class="c-success">+42</span> <span class="c-danger">−8</span></span><span class="spacer"></span><span class="t-caption c-tertiary">체크포인트 14:02</span></div>
+              <div class="turn-files">
+                <div class="turn-file is-hover"><i data-lucide="file-code" class="i14"></i><span class="fname">LoginForm.tsx</span><span class="fpath">src/components</span><span class="stat c-success">+31</span><span class="gbadge a">A</span></div>
+                <div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">useAuth.mts</span><span class="fpath">src/hooks</span><span class="stat"><span class="c-success">+9</span> <span class="c-danger">−6</span></span><span class="gbadge m">M</span></div>
+                <div class="turn-file"><i data-lucide="file-code" class="i14"></i><span class="fname">App.tsx</span><span class="fpath">src</span><span class="stat"><span class="c-success">+2</span> <span class="c-danger">−2</span></span><span class="gbadge m">M</span></div>
+              </div>
+              <div class="turn-actions"><button class="btn sm secondary"><i data-lucide="git-compare" class="i12"></i>모두 검토</button><button class="btn sm plain"><i data-lucide="plus" class="i12"></i>모두 stage</button><span class="spacer"></span><button class="btn sm destructive-plain"><i data-lucide="history" class="i12"></i>이 턴 되돌리기</button></div>
+            </div>
+          </div>
+          <div class="p13-sec"><div class="t-section">hook-line · 통과 / 차단 (CH-15)</div>
+            <div class="tool r1"><div class="tool-head"><i data-lucide="file-pen-line" class="i14"></i><span class="tname">Edit</span><span class="target">src/components/LoginForm.tsx</span><span class="stat"><span class="c-success">+12</span> <span class="c-danger">−2</span></span><i data-lucide="chevron-right" class="chev"></i></div></div>
+            <div class="hook-line" data-component="HookLine" data-spec="hook / 통과"><i data-lucide="webhook"></i>PostToolUse · <span class="mono">format.sh</span><span class="c-success row-flex"><i data-lucide="circle-check"></i></span>0.3초</div>
+            <div class="tool r3"><div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">git push --force</span><i data-lucide="chevron-down" class="chev"></i></div></div>
+            <div class="hook-line blocked" data-component="HookLine" data-spec="hook / 차단"><i data-lucide="webhook"></i>PreToolUse · <span class="mono">guard.sh</span><i data-lucide="octagon-alert"></i>차단됨 · <span class="c-link">출력 보기</span></div>
+          </div>
+        </div>
+        <div class="p13-cat-col">
+          <div class="p13-sec"><div class="t-section">job-row · 실행 / 종료 / 실패 (CH-14)</div>
+            <div class="p13-panel" data-component="JobsTab">
+              <div class="job-row is-hover" data-spec="작업 / 실행 중"><span class="dot success"></span><span class="cmd">npm run dev</span><span class="who">Claude</span><span class="port">localhost:5173</span><span class="el">12:04</span><div class="icon-btn" title="출력 보기" aria-label="출력 보기"><i data-lucide="square-terminal" class="i14"></i></div><div class="icon-btn" title="다시 시작" aria-label="다시 시작"><i data-lucide="refresh-cw" class="i14"></i></div><div class="icon-btn" title="중지" aria-label="중지"><i data-lucide="x" class="i14"></i></div></div>
+              <div class="job-row" data-spec="작업 / 종료"><span class="dot"></span><span class="cmd c-secondary">npm test -- --watch</span><span class="who">사용자</span><span class="el">종료 · 3분 전</span></div>
+              <div class="job-row" data-spec="작업 / 실패"><span class="dot danger"></span><span class="cmd">npm run storybook</span><span class="who">Claude</span><span class="c-danger t-callout">exit 1</span><span class="el">0:08</span></div>
+            </div>
+          </div>
+          <div class="p13-sec"><div class="t-section">prob-row · 문제 패널 (TS-02)</div>
+            <div class="p13-panel problems" data-component="ProblemsTab">
+              <div class="prob-head" data-spec="파일 그룹"><i data-lucide="chevron-down" class="i12 c-tertiary"></i><i data-lucide="file-code" class="i14"></i>LoginForm.tsx<span class="c-tertiary t-callout">src/components</span><span class="count-badge">2</span></div>
+              <div class="prob-row selected" data-spec="오류 / 선택"><i data-lucide="octagon-alert" class="i14 c-danger"></i><span class="msg">'message' 속성이 'AuthError | null' 형식에 없습니다.</span><span class="code-id">TS2339</span><span class="loc">27:18</span></div>
+              <div class="prob-row is-hover" data-spec="경고 / hover"><i data-lucide="triangle-alert" class="i14 c-warning"></i><span class="msg">'isLoading'이 선언되었지만 사용되지 않았습니다.</span><span class="code-id">TS6133</span><span class="loc">14:20</span></div>
+              <div class="prob-head"><i data-lucide="chevron-down" class="i12 c-tertiary"></i><i data-lucide="file-code" class="i14"></i>auth.mts<span class="c-tertiary t-callout">src/api</span><span class="count-badge">1</span></div>
+              <div class="prob-row"><i data-lucide="octagon-alert" class="i14 c-danger"></i><span class="msg">'Promise&lt;User&gt;' 형식을 'User'에 할당할 수 없습니다.</span><span class="code-id">TS2322</span><span class="loc">9:3</span></div>
+            </div>
+            <div class="p13-panel problems stale" data-spec="재시작 중 · 흐림 0.5"><div class="prob-row"><i data-lucide="octagon-alert" class="i14 c-danger"></i><span class="msg">재시작 중에는 기존 진단을 흐리게 유지</span><span class="code-id">TS2339</span><span class="loc">27:18</span></div></div>
+          </div>
+          <div class="p13-sec"><div class="t-section">mode-chip · bash / 메모리</div>
+            <x-composer static mode-input="mode-bash"><div class="field"><span class="mode-chip bash"><i data-lucide="square-terminal" class="i12"></i>bash</span>npm run typecheck</div></x-composer>
+            <x-composer static mode-input="mode-memory"><div class="field"><span class="mode-chip memory"><i data-lucide="book-open" class="i12"></i>메모리</span>커밋 메시지는 한국어로 작성</div></x-composer>
+          </div>
+        </div>
+        <div class="p13-cat-col">
+          <div class="p13-sec"><div class="t-section">pr-card · 열림 / 초안 / 병합됨 / 생성 중 (PR-02)</div>
+            <div class="pr-card" data-component="PrCard" data-spec="PR / 열림"><div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#42</span><span class="pill success">열림</span><span class="spacer"></span><span class="host-pill">GitHub</span></div><div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div><div class="pr-meta"><span class="row-flex p13-gap-xs c-success"><i data-lucide="circle-check"></i>3/3</span><span>승인 1</span><span class="spacer"></span><span class="mono">→ main</span></div><div class="pr-actions"><button class="btn secondary sm"><i data-lucide="pencil" class="i12"></i>PR 수정</button><button class="btn plain sm"><i data-lucide="external-link" class="i12"></i>브라우저에서 열기</button></div></div>
+            <div class="pr-card" data-spec="PR / 초안"><div class="pr-top"><i data-lucide="git-pull-request-draft" class="i14 c-secondary"></i><span class="num">#43</span><span class="pill">초안</span><span class="spacer"></span><span class="host-pill">Gitea</span></div><div class="pr-title ellipsis">[refactor] 인증 훅 분리</div><div class="pr-meta"><span>체크 없음</span><span class="spacer"></span><span class="mono">→ main</span></div></div>
+            <div class="pr-card" data-spec="PR / 병합됨"><div class="pr-top"><i data-lucide="git-merge" class="i14 c-accent"></i><span class="num">#41</span><span class="pill accent">병합됨</span><span class="spacer"></span><span class="host-pill">GitHub</span></div><div class="pr-title ellipsis">[fix] 토큰 만료 처리</div></div>
+            <div class="pr-card" data-spec="PR / 생성 중 스켈레톤" data-note="Claude가 gh/tea/MCP 실행 중 · PR URL을 받으면 열림 카드로 (PR-07)"><div class="pr-top"><i data-lucide="git-pull-request-create-arrow" class="i14 c-secondary"></i><span class="c-secondary">PR 만드는 중…</span><span class="spacer"></span><span class="spinner"></span></div><div class="skeleton p13-sk-lg"></div><div class="skeleton p13-sk-sm"></div></div>
+          </div>
+          <div class="p13-sec"><div class="t-section">checkpoint-btn · 되감기 (CH-13)</div>
+            <div class="p13-cp-stage">
+              <div class="msg-row" data-spec="사용자 메시지 + 체크포인트 hover"><button class="checkpoint-btn is-hover" title="여기로 되감기 Esc Esc" aria-label="이 메시지로 되감기"><i data-lucide="flag" class="i12"></i></button><div class="msg-user">비밀번호 보기 토글도 추가해줘.</div></div>
+              <div class="rewind-mark" data-spec="되감은 자리">여기로 되감음 · 14:02</div>
+              <div class="rewind-option on" data-spec="되감기 선택지 / 선택"><span class="radio on"></span><div class="col-flex p13-gap-0"><b class="t-headline">대화와 코드 모두</b><span class="t-callout c-secondary">파일 3개를 14:02 상태로 되돌립니다</span></div></div>
+              <div class="rewind-option"><span class="radio"></span><div class="col-flex p13-gap-0"><b class="t-headline">대화만</b><span class="t-callout c-secondary">코드는 그대로 둡니다</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 13-18을 다크 테마로. 작업 목록·입력창의 유리, 문제 행 선택색, PR 상태 캡슐, 실패 작업 점의 대비를 확인합니다.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

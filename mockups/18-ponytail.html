@@ -1,0 +1,1154 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>18 ponytail · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+/* ================================================================
+   18 ponytail — .p18- 접두어, 토큰만 사용
+   ================================================================ */
+
+/* 작업 띠 (PonytailBand) — hook-line 높이와 같은 --bar-sm(24px) */
+.p18-band {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--bar-sm);
+  padding: 0 var(--space-5);
+  font: 500 11px/24px var(--font-ui);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.p18-metrics { display: flex; align-items: center; gap: var(--space-4); flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.p18-actions { display: flex; align-items: center; gap: var(--space-1); margin-left: auto; flex-shrink: 0; }
+.p18-warn { color: var(--warning); }
+.p18-ok   { color: var(--success); }
+.p18-err  { color: var(--danger); }
+.p18-sep  { width: 1px; height: 10px; background: var(--separator); margin: 0 var(--space-1); }
+
+/* 작업 띠 버튼 (일반 cfg보다 작은 조용한 형태) */
+.p18-btn {
+  height: 20px;
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-xs);
+  font: 500 11px/20px var(--font-ui);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: default;
+}
+.p18-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.p18-btn svg.lucide { width: 10px; height: 10px; }
+
+/* 펼침 띠 (위로 자라며, 팝오버 아님) */
+.p18-expanded {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5) var(--space-2);
+  border-bottom: 1px solid var(--separator);
+  font: 400 11.5px/18px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.p18-act-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.p18-cols { display: flex; gap: var(--space-6); align-items: flex-start; flex-wrap: wrap; }
+.p18-col { display: flex; flex-direction: column; gap: 2px; min-width: 72px; }
+.p18-col-title {
+  font: 600 10px/14px var(--font-ui);
+  color: var(--text-tertiary);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.p18-col-val  { font: 500 12.5px/16px var(--font-ui); color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.p18-col-sub  { font: 400 11px/14px var(--font-ui); color: var(--text-secondary); }
+.p18-col-warn { color: var(--warning); }
+.p18-col-ok   { color: var(--success); }
+.p18-col-err  { color: var(--danger); }
+.p18-caller-row {
+  display: flex; align-items: center; gap: var(--space-3);
+  font: 400 11px/16px var(--font-mono);
+  color: var(--text-link); cursor: default;
+}
+.p18-caller-row:hover { text-decoration: underline; }
+
+/* 스파크라인 (최근 20턴, 구독이면 API 환산값) */
+.p18-spark { display: flex; align-items: flex-end; gap: 1px; height: 22px; }
+.p18-spark span { width: 5px; border-radius: 1px 1px 0 0; background: var(--accent-subtle); min-height: 2px; }
+.p18-spark span.last { background: var(--accent); }
+
+/* 설정 바 ponytail 캡슐 (BarMenu 패턴과 동일) */
+.p18-cfg-pony { /* .cfg 그대로 씀, 별도 색 변형 없음 */ }
+.p18-cfg-pony.off { opacity: 0.55; }
+.p18-cfg-pony.warn-hook { color: var(--warning); }
+
+/* 캡슐 상태 비교 근접 프레임용 */
+.p18-cfg-states { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); }
+.p18-cfg-row { display: flex; align-items: center; gap: var(--space-4); }
+.p18-cfg-label { font: 500 11px/14px var(--font-ui); color: var(--text-tertiary); width: 80px; flex-shrink: 0; }
+
+/* 캡슐 메뉴 */
+.p18-lvl-item { display: flex; flex-direction: column; gap: 1px; }
+.p18-lvl-name { font: 500 13px/18px var(--font-ui); }
+.p18-lvl-desc { font: 400 11px/14px var(--font-ui); color: var(--text-tertiary); }
+.menu-item.on .p18-lvl-desc { opacity: 0.75; }
+.p18-menu-foot {
+  padding: var(--space-3) var(--space-4) var(--space-3);
+  border-top: 1px solid var(--separator);
+  display: flex; flex-direction: column; gap: var(--space-2);
+  font: 400 11px/14px var(--font-ui); color: var(--text-tertiary);
+}
+.p18-menu-foot-row { display: flex; align-items: center; gap: var(--space-3); }
+.p18-menu-foot a { color: var(--text-link); text-decoration: none; }
+.p18-menu-turn-hint { color: var(--text-tertiary); }
+
+/* 미설치 안내 카드 */
+.p18-install-card {
+  display: flex; flex-direction: column; gap: var(--space-5);
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--separator), var(--shadow-md);
+  max-width: 400px;
+}
+.p18-card-head { display: flex; align-items: center; gap: var(--space-4); }
+.p18-card-ico {
+  width: 40px; height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+  color: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.p18-card-title { font: 600 15px/20px var(--font-ui); }
+.p18-card-body  { font: 400 13px/19px var(--font-ui); color: var(--text-secondary); }
+.p18-card-actions { display: flex; gap: var(--space-3); align-items: center; }
+
+/* 설정 섹션 ponytail 전용 */
+.p18-version { font: 400 11.5px/16px var(--font-mono); color: var(--text-secondary); }
+.p18-env-lock {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  height: var(--control-sm); padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--warning-subtle); color: var(--warning);
+  font: 500 11.5px/1 var(--font-ui);
+}
+
+/* 근접 프레임 래퍼 */
+.p18-demo-band {
+  border-radius: var(--radius-md);
+  background: var(--bg-window);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  overflow: hidden;
+}
+.p18-demo-label {
+  font: 600 11px/14px var(--font-ui);
+  color: var(--text-secondary);
+  padding: var(--space-4) var(--space-5) var(--space-2);
+}
+.p18-demo-hint {
+  font: 400 10.5px/14px var(--font-ui);
+  color: var(--text-tertiary);
+}
+
+/* 설정 창 - 12-settings.html 패턴 재사용 */
+.p18-win { grid-template-rows: var(--titlebar-h) minmax(0, 1fr); }
+.p18-tb { padding: 0 var(--space-6); }
+.p18-title { flex: 1; text-align: center; font: 600 13px/18px var(--font-ui); }
+.p18-tb-pad { width: 64px; flex: none; }
+.p18-win .settings-nav { border-right: 0; padding: var(--space-4); }
+.p18-win .settings-body { padding: var(--inset-dialog) var(--inset-page); gap: var(--stack-xl); }
+.p18-sec { display: flex; flex-direction: column; gap: var(--stack-sm); }
+.p18-gt { font: 600 11px/14px var(--font-ui); color: var(--text-secondary); padding: 0 var(--inset-card); }
+
+/* 커맨드 팔레트 (07-B 패턴 재사용) */
+.p18-palette {
+  position: absolute; z-index: 20;
+  top: 56px; left: 50%; transform: translateX(-50%);
+  width: 600px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-raised);
+  box-shadow: var(--glass-edge), var(--glass-highlight), var(--shadow-lg);
+  overflow: hidden;
+}
+.p18-pal-input {
+  display: flex; align-items: center; gap: var(--space-4);
+  height: 44px; padding: 0 var(--space-5);
+  border-bottom: 1px solid var(--separator);
+  font: 400 13px/1 var(--font-ui);
+}
+.p18-pal-input svg.lucide { width: 14px; height: 14px; color: var(--text-tertiary); }
+.p18-pal-query { color: var(--text-primary); }
+.p18-pal-section { font: 600 10px/14px var(--font-ui); color: var(--text-tertiary); letter-spacing: 0.05em; text-transform: uppercase; padding: var(--space-3) var(--space-5) var(--space-1); }
+.p18-pal-item {
+  display: flex; align-items: center; gap: var(--space-4);
+  height: 40px; padding: 0 var(--space-5);
+  font: 400 13px/1 var(--font-ui);
+  cursor: default;
+}
+.p18-pal-item:hover, .p18-pal-item.on { background: var(--accent-subtle); color: var(--accent); }
+.p18-pal-item svg.lucide { width: 14px; height: 14px; color: var(--text-tertiary); flex-shrink: 0; }
+.p18-pal-item.on svg.lucide { color: var(--accent); }
+.p18-pal-item .p18-pal-cmd { font: 500 11px/1 var(--font-mono); color: var(--text-tertiary); margin-left: auto; }
+.p18-pal-item.on .p18-pal-cmd { color: var(--accent); opacity: 0.7; }
+.p18-pal-foot {
+  display: flex; align-items: center; gap: var(--space-5);
+  height: var(--bar-sm); padding: 0 var(--space-5);
+  border-top: 1px solid var(--separator);
+  font: 400 11px/1 var(--font-ui); color: var(--text-tertiary);
+}
+
+/* 토스트 */
+.p18-toasts { display: flex; flex-direction: column; gap: var(--space-3); }
+.p18-toast {
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-raised);
+  box-shadow: var(--glass-edge), var(--shadow-lg);
+  font: 400 12.5px/18px var(--font-ui);
+  max-width: 420px;
+}
+.p18-toast svg.lucide { width: 14px; height: 14px; flex-shrink: 0; }
+.p18-toast.ok svg.lucide { color: var(--success); }
+.p18-toast.err svg.lucide { color: var(--danger); }
+.p18-toast.warn svg.lucide { color: var(--warning); }
+.p18-toast .p18-toast-action { margin-left: auto; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main class="board">
+
+<!-- ================================================================== -->
+<section class="group" data-title="18-A 설정 바 · ponytail 캡슐" data-desc="PT-06, PT-02, PT-05, PT-09. 기존 BarMenu 패턴과 동일한 캡슐이 설정 바에 추가됩니다. 권한 모드 캡슐 바로 뒤, ctx 앞 배치.">
+
+  <div class="frame" data-name="18-01 캡슐 상태" data-prd="PT-06, PT-02, PT-05, PT-09, PT-10" style="width:560px;height:520px">
+    <div class="cmp surface">
+      <div class="p18-cfg-states">
+
+        <div class="p18-cfg-row">
+          <span class="p18-cfg-label">off</span>
+          <div class="configbar" style="padding:0" data-spec="ConfigBar / ponytail off" data-note="off 는 규칙이 꺼진 상태. 캡슐은 흐림(opacity 0.55)으로 '있지만 비활성'임을 표시">
+            <span class="cfg" data-spec="모델"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg" data-spec="권한 모드"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="cfg p18-cfg-pony off" data-component="PonytailCapsule" aria-label="ponytail 레벨: off" title="ponytail off" data-spec="캡슐 / off" data-note="opacity 0.55 · ● 흐림으로 꺼짐 표시"><i data-lucide="scissors"></i>ponytail off<i data-lucide="chevron-down"></i></span>
+          </div>
+        </div>
+
+        <div class="p18-cfg-row">
+          <span class="p18-cfg-label">lite</span>
+          <div class="configbar" style="padding:0" data-spec="ConfigBar / ponytail lite">
+            <span class="cfg"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="cfg p18-cfg-pony" data-component="PonytailCapsule" aria-label="ponytail 레벨: lite" title="ponytail lite" data-spec="캡슐 / lite"><i data-lucide="scissors"></i>lite<i data-lucide="chevron-down"></i></span>
+          </div>
+        </div>
+
+        <div class="p18-cfg-row">
+          <span class="p18-cfg-label">full</span>
+          <div class="configbar" style="padding:0">
+            <span class="cfg"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="cfg p18-cfg-pony" data-component="PonytailCapsule" aria-label="ponytail 레벨: full" title="ponytail full (기본)" data-spec="캡슐 / full (기본값)"><i data-lucide="scissors"></i>full<i data-lucide="chevron-down"></i></span>
+          </div>
+        </div>
+
+        <div class="p18-cfg-row">
+          <span class="p18-cfg-label">ultra</span>
+          <div class="configbar" style="padding:0">
+            <span class="cfg"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="cfg p18-cfg-pony" data-component="PonytailCapsule" aria-label="ponytail 레벨: ultra" title="ponytail ultra" data-spec="캡슐 / ultra"><i data-lucide="scissors"></i>ultra<i data-lucide="chevron-down"></i></span>
+          </div>
+        </div>
+
+        <div class="p18-cfg-row">
+          <span class="p18-cfg-label" style="color:var(--text-secondary)">세션 전<br>예정 레벨</span>
+          <div class="configbar" style="padding:0" data-spec="ConfigBar / 세션 전" data-note="첫 메시지 전. 예정 레벨(기본값 또는 직전 선택). 캡슐에 이탤릭 대신 기울어진 별도 표시 없음 — 값이 같은 형태, 메뉴 안 바닥글로 '세션 전' 명시">
+            <span class="cfg"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="cfg p18-cfg-pony" data-component="PonytailCapsule" aria-label="ponytail 레벨: full (예정)" title="ponytail full — 메시지 전, 환경 변수로 설정" data-spec="캡슐 / 세션 전 예정" data-note="PT-07: 첫 메시지 전 변경은 env 설정, 턴 소모 없음. 메뉴 바닥글에 구분"><i data-lucide="scissors"></i>full<i data-lucide="chevron-down"></i></span>
+          </div>
+        </div>
+
+        <div class="p18-cfg-row">
+          <span class="p18-cfg-label" style="color:var(--text-secondary)">변경 대기<br>(응답 중)</span>
+          <div class="configbar" style="padding:0" data-spec="ConfigBar / 변경 대기" data-note="응답 중 레벨 변경 시: 현재 레벨 유지 + '· 대기' 표시. 변경은 응답 후 자동 적용(PT-08)">
+            <span class="cfg"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="cfg p18-cfg-pony" data-component="PonytailCapsule" aria-label="ponytail 레벨: full (ultra로 변경 대기)" title="응답이 끝나면 /ponytail ultra를 보냅니다" data-spec="캡슐 / 변경 대기" data-note="PT-08: 응답 중 레벨 선택 → 큐에 넣기. 현재 레벨 유지 + '· 대기' 보조 표시"><i data-lucide="scissors"></i>full<span class="c-tertiary" style="font-size:10.5px">· 대기</span><i data-lucide="chevron-down"></i></span>
+          </div>
+        </div>
+
+        <div class="p18-cfg-row">
+          <span class="p18-cfg-label" style="color:var(--warning)">훅 문제</span>
+          <div class="configbar" style="padding:0" data-spec="ConfigBar / 훅 문제" data-note="PT-05: node 없음 등 훅 오류. 경고색 + '?' 표시. 툴팁에 원인 + '설정에서 보기'">
+            <span class="cfg"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="cfg p18-cfg-pony warn-hook" data-component="PonytailCapsule" aria-label="ponytail 훅 문제" title="ponytail 규칙을 불러오지 못했습니다 · node를 찾지 못했습니다 · 설정에서 보기" data-spec="캡슐 / 훅 문제"><i data-lucide="scissors"></i>ponytail ?<i data-lucide="chevron-down"></i></span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+    <span class="pin" style="left:525px;top:128px">1</span>
+    <span class="pin" style="left:525px;top:295px">2</span>
+    <span class="pin" style="left:525px;top:405px">3</span>
+    <div class="notes">
+      <p><b>상황</b>: 설정 바에 추가되는 ponytail 레벨 캡슐 — 7가지 상태 비교. 권한 모드 캡슐 바로 뒤, ctx 앞에 배치(DS 11.11 순서 유지).</p>
+      <p><span class="pin-ref">1</span><b>off</b>: 규칙이 꺼진 상태. opacity 0.55로 흐리게. 텍스트는 "ponytail off" 전체를 표시해 무엇이 꺼진지 명확히.</p>
+      <p><span class="pin-ref">2</span><b>세션 전 예정</b>: 형태 그대로, 메뉴 바닥글에서 "아직 시작 전" 구분. 첫 메시지 전 변경은 env 설정으로 처리 — 턴 0개 소모(PT-07).</p>
+      <p><span class="pin-ref">3</span><b>훅 문제</b>: <code>--warning</code> 색. 툴팁 = 원인 + "설정에서 보기". 지표는 계속 셈.</p>
+      <ul>
+        <li><b>아이콘</b>: <code>scissors</code> (Lucide) — "불필요한 코드를 잘라낸다"는 ponytail의 핵심 가치 표현. 이 아이콘이 DS 9.4 ponytail 개념 아이콘으로 추가됩니다.</li>
+        <li>좁은 입력창(대화 패널 420px): 캡슐은 아이콘 + 값만 남기고 "ponytail" 접두어는 툴팁으로 이동. 지금 다른 캡슐과 같은 규칙.</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+<!-- ================================================================== -->
+<section class="group" data-title="18-B 캡슐 메뉴" data-desc="PT-06, PT-07, PT-08, PT-11. 4단계 레벨 선택 + 새 대화 기본값 바로가기 + 설정 링크. 바닥글은 세션 상태에 따라 3종.">
+
+  <div class="frame" data-name="18-02 캡슐 메뉴" data-prd="PT-06, PT-07, PT-08, PT-11" style="width:600px;height:800px">
+    <div class="cmp surface" style="gap:var(--space-8)">
+
+      <!-- 세션 전 (첫 메시지 전) -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+        <div class="p18-demo-label">바닥글 A — 세션 전 (첫 메시지 전, PT-07)</div>
+        <div class="menu" data-component="PonytailLevelMenu" data-spec="메뉴 / 세션 전" style="position:relative;width:240px" data-note="MenuContent side=top · composer-wrap 기준 bottom calc(100% + 4px)">
+          <div class="menu-content" style="position:static;box-shadow:var(--shadow-md)">
+            <div class="menu-item" data-spec="off 항목">
+              <div class="radio"></div>
+              <div class="p18-lvl-item">
+                <span class="p18-lvl-name" style="opacity:0.55">off</span>
+                <span class="p18-lvl-desc" style="opacity:0.55">ponytail 규칙 없음</span>
+              </div>
+            </div>
+            <div class="menu-item" data-spec="lite 항목">
+              <div class="radio"></div>
+              <div class="p18-lvl-item">
+                <span class="p18-lvl-name">lite</span>
+                <span class="p18-lvl-desc">핵심 규칙만 · 빠른 작업에</span>
+              </div>
+            </div>
+            <div class="menu-item on" data-spec="full 항목 (선택됨)">
+              <div class="radio on"></div>
+              <div class="p18-lvl-item">
+                <span class="p18-lvl-name">full</span>
+                <span class="p18-lvl-desc">전체 규칙 · 기본값</span>
+              </div>
+            </div>
+            <div class="menu-item" data-spec="ultra 항목">
+              <div class="radio"></div>
+              <div class="p18-lvl-item">
+                <span class="p18-lvl-name">ultra</span>
+                <span class="p18-lvl-desc">극단적 절약 모드</span>
+              </div>
+            </div>
+            <div class="p18-menu-foot" data-spec="바닥글 A / 세션 전">
+              <div class="p18-menu-foot-row"><i data-lucide="scissors" style="width:11px;height:11px"></i>첫 메시지 전 · 환경 변수로 설정 (턴 없음)</div>
+              <div class="p18-menu-foot-row" style="gap:var(--space-4);margin-top:var(--space-1)">
+                <span>새 대화 기본: <b>full</b></span>
+                <a href="#" class="text-link">설정…</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 세션 중 (첫 메시지 후, 응답 대기) -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+        <div class="p18-demo-label">바닥글 B — 세션 중 (PT-08, 턴 소모)</div>
+        <div class="menu" style="position:relative;width:240px">
+          <div class="menu-content" style="position:static;box-shadow:var(--shadow-md)">
+            <div class="menu-item" ><div class="radio"></div><div class="p18-lvl-item"><span class="p18-lvl-name" style="opacity:0.55">off</span><span class="p18-lvl-desc" style="opacity:0.55">ponytail 규칙 없음</span></div></div>
+            <div class="menu-item" ><div class="radio"></div><div class="p18-lvl-item"><span class="p18-lvl-name">lite</span><span class="p18-lvl-desc">핵심 규칙만 · 빠른 작업에</span></div></div>
+            <div class="menu-item on"><div class="radio on"></div><div class="p18-lvl-item"><span class="p18-lvl-name">full</span><span class="p18-lvl-desc">전체 규칙 · 기본값</span></div></div>
+            <div class="menu-item" ><div class="radio"></div><div class="p18-lvl-item"><span class="p18-lvl-name">ultra</span><span class="p18-lvl-desc">극단적 절약 모드</span></div></div>
+            <div class="p18-menu-foot" data-spec="바닥글 B / 세션 중">
+              <div class="p18-menu-foot-row p18-menu-turn-hint"><i data-lucide="triangle-alert" style="width:11px;height:11px;color:var(--warning)"></i>변경 시 <code>/ponytail &lt;레벨&gt;</code> 전송 (턴 1개)</div>
+              <div class="p18-menu-foot-row" style="gap:var(--space-4);margin-top:var(--space-1)">
+                <span>새 대화 기본: <b>full</b></span>
+                <a href="#" class="text-link">설정…</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 응답 중 (대기열에 넣기) -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+        <div class="p18-demo-label">바닥글 C — 응답 중 (PT-08, 대기열)</div>
+        <div class="menu" style="position:relative;width:240px">
+          <div class="menu-content" style="position:static;box-shadow:var(--shadow-md)">
+            <div class="menu-item" ><div class="radio"></div><div class="p18-lvl-item"><span class="p18-lvl-name" style="opacity:0.55">off</span><span class="p18-lvl-desc" style="opacity:0.55">ponytail 규칙 없음</span></div></div>
+            <div class="menu-item" ><div class="radio"></div><div class="p18-lvl-item"><span class="p18-lvl-name">lite</span><span class="p18-lvl-desc">핵심 규칙만 · 빠른 작업에</span></div></div>
+            <div class="menu-item on"><div class="radio on"></div><div class="p18-lvl-item"><span class="p18-lvl-name">full</span><span class="p18-lvl-desc">전체 규칙 · 기본값</span></div></div>
+            <div class="menu-item" ><div class="radio"></div><div class="p18-lvl-item"><span class="p18-lvl-name">ultra</span><span class="p18-lvl-desc">극단적 절약 모드</span></div></div>
+            <div class="p18-menu-foot" data-spec="바닥글 C / 응답 중">
+              <div class="p18-menu-foot-row c-secondary"><i data-lucide="clock" style="width:11px;height:11px"></i>응답이 끝나면 자동으로 전송됩니다</div>
+              <div class="p18-menu-foot-row" style="gap:var(--space-4);margin-top:var(--space-1)">
+                <span>새 대화 기본: <b>full</b></span>
+                <a href="#" class="text-link">설정…</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <span class="pin" style="left:565px;top:72px">1</span>
+    <span class="pin" style="left:565px;top:360px">2</span>
+    <span class="pin" style="left:565px;top:610px">3</span>
+    <div class="notes">
+      <p><b>상황</b>: 설정 바 ponytail 캡슐을 클릭했을 때 나타나는 메뉴. 입력창 위로 올라옴(<code>side="top"</code>).</p>
+      <p><span class="pin-ref">1</span><b>세션 전</b>: "환경 변수로 설정 (턴 없음)". 선택과 동시에 env 주입만 → 0 턴.</p>
+      <p><span class="pin-ref">2</span><b>세션 중</b>: <code>/ponytail &lt;레벨&gt;</code> 전송 예고를 경고색 아이콘과 함께 표시(DS P5 — 턴을 쓰는 동작은 미리 밝힘). 선택하면 즉시 전송.</p>
+      <p><span class="pin-ref">3</span><b>응답 중</b>: 대기열에 넣고 "응답이 끝나면 자동으로 전송". 캡슐에 '· 대기' 보조 텍스트(18-01).</p>
+      <ul>
+        <li>바닥글 공통: "새 대화 기본: full" + [설정…] 링크 → 설정 › Claude Code › ponytail 섹션 직접 이동.</li>
+        <li>값 이름은 CLI 그대로 (off/lite/full/ultra). 뜻은 한국어 두 번째 줄.</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+<!-- ================================================================== -->
+<section class="group" data-title="18-C 작업 띠 · 접힘" data-desc="PT-14, PT-15, PT-16, PT-17, PT-18, PT-22. 입력창 바로 위 단일 줄. 배경·테두리 없음, caption 글자, 경고만 색.">
+
+  <div class="frame" data-name="18-03 작업 띠 접힘 — 앱 전체 (일반)" data-prd="PT-14, PT-15, PT-16" style="width:1440px;height:900px">
+    <div class="app">
+      <x-titlebar></x-titlebar>
+      <div class="app-body">
+        <x-activitybar active="explorer"></x-activitybar>
+        <x-explorer></x-explorer>
+        <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        <x-chat state="running">
+          <template class="messages">
+            <div class="msg-user">LoginForm 로그인 버튼 클릭 시 네트워크 오류 처리 추가해줘</div>
+            <div class="msg-claude">
+              <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+              <p>네트워크 오류 처리를 추가하겠습니다.</p>
+              <div class="tool-card">
+                <div class="tool-head"><i data-lucide="file-pen" class="i14"></i><span class="tc-name">Edit</span><span class="tc-path">src/components/LoginForm.tsx</span><span class="pill success">완료</span></div>
+              </div>
+              <div class="tool-card">
+                <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tc-name">Bash</span><span class="tc-path">npm run typecheck</span><span class="pill success">통과</span></div>
+              </div>
+            </div>
+          </template>
+          <x-composer state="running" model="Opus 5.5" effort="high">
+            <!-- 작업 띠 (접힘, 일반) — hook-line 바로 위에 위치 -->
+            <div class="p18-band" data-component="PonytailBand" data-spec="작업 띠 / 접힘 / 일반" data-note="높이 --bar-sm(24px), 배경 없음, caption 글자. hook-line 계열 맨 아래(입력창에 가장 가까움)">
+              <div class="p18-metrics">
+                <span data-spec="누적 비용 (API키 로그인)" data-note="PT-15: 구독이면 숨김. 여기는 API키 로그인 상태">$2.34</span>
+                <span class="c-tertiary" data-spec="직전 턴 비용">직전 $0.31</span>
+                <span data-spec="에이전트 시간">8분</span>
+                <span data-spec="재사용률">재사용 78%</span>
+                <span class="p18-ok" data-spec="테스트 통과"><i data-lucide="check" style="width:10px;height:10px"></i>테스트 48개</span>
+              </div>
+              <div class="p18-actions">
+                <span class="p18-btn" data-spec="리뷰 버튼" title="/ponytail-review 전송 (턴 1개)" aria-label="리뷰"><i data-lucide="search"></i>리뷰</span>
+                <span class="p18-btn" data-spec="전체 점검 버튼" title="/ponytail-audit 전송 (턴 1개)" aria-label="전체 점검"><i data-lucide="shield-check"></i>전체 점검</span>
+                <span class="p18-btn" data-spec="보드 버튼" title="board.html 재생성 후 기본 브라우저로 열기" aria-label="보드"><i data-lucide="layout-dashboard"></i>보드</span>
+                <span class="p18-sep"></span>
+                <span class="p18-btn p18-expand-btn" data-spec="펼치기 버튼" title="자세히 (⌃ 펼침)" aria-label="작업 띠 펼치기"><i data-lucide="chevron-up"></i></span>
+                <span class="p18-btn p18-expand-btn" data-spec="더보기 버튼" title="더보기" aria-label="더보기"><i data-lucide="ellipsis"></i></span>
+              </div>
+            </div>
+          </x-composer>
+        </x-chat>
+      </div>
+      <x-statusbar state="running" ctx="28" cost="$2.34" reset="14:30" cli="ok" ts="ok"></x-statusbar>
+    </div>
+    <span class="pin" style="left:1078px;top:734px">1</span>
+    <span class="pin" style="left:1078px;top:762px">2</span>
+    <div class="notes">
+      <p><b>상황</b>: 일반 대화 중, 여러 턴이 지난 상태(API키 로그인). 작업 띠가 입력창 바로 위 한 줄로 조용히 자리잡음.</p>
+      <p><span class="pin-ref">1</span>비용·직전·시간: API키 로그인일 때만 보임. 구독이면 이 세 항목 숨김(PT-15).</p>
+      <p><span class="pin-ref">2</span>테스트 통과: <code>--success</code> 색. 중복·호출자 경고, 테스트 실패는 경고·위험색으로.</p>
+    </div>
+  </div>
+
+  <div class="frame" data-name="18-04 작업 띠 접힘 — 상태 변형" data-prd="PT-14, PT-15, PT-16, PT-17, PT-18, PT-22" style="width:680px;height:860px">
+    <div class="cmp surface" style="gap:var(--space-6)">
+
+      <!-- 첫 턴 전 (버튼만) -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">① 첫 턴 전 — 버튼만 (PT-14)</div>
+        <div class="p18-demo-band">
+          <div class="p18-band" data-component="PonytailBand" data-spec="작업 띠 / 세션 전" data-note="지표 자리 비움. 이미 존재하는 브랜치 변경을 바로 리뷰 가능하게 버튼 노출">
+            <div class="p18-metrics"></div>
+            <div class="p18-actions">
+              <span class="p18-btn" title="/ponytail-review 전송 (턴 1개)" aria-label="리뷰"><i data-lucide="search"></i>리뷰</span>
+              <span class="p18-btn" title="/ponytail-audit 전송 (턴 1개)" aria-label="전체 점검"><i data-lucide="shield-check"></i>전체 점검</span>
+              <span class="p18-btn" title="board.html 열기" aria-label="보드"><i data-lucide="layout-dashboard"></i>보드</span>
+              <span class="p18-sep"></span>
+              <span class="p18-btn p18-expand-btn" title="자세히" aria-label="작업 띠 펼치기"><i data-lucide="chevron-up"></i></span>
+              <span class="p18-btn p18-expand-btn" title="더보기" aria-label="더보기"><i data-lucide="ellipsis"></i></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 경고 있음: 중복 + 열린 호출자 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">② 경고 있음 (PT-17, PT-18)</div>
+        <div class="p18-demo-band">
+          <div class="p18-band" data-component="PonytailBand" data-spec="작업 띠 / 경고 있음">
+            <div class="p18-metrics">
+              <span>$2.34</span>
+              <span class="c-tertiary">직전 $0.31</span>
+              <span>8분</span>
+              <span class="p18-warn" data-spec="중복 의심 경고" data-note="1개 이상일 때 경고색으로 표시"><i data-lucide="copy" style="width:10px;height:10px"></i>중복? 1</span>
+              <span class="p18-warn" data-spec="열린 호출자 경고" data-note="삭제·이름 바뀐 정의를 아직 부르는 호출자가 있음"><i data-lucide="triangle-alert" style="width:10px;height:10px"></i>호출자 2</span>
+            </div>
+            <div class="p18-actions">
+              <span class="p18-btn" title="/ponytail-review 전송 (턴 1개)" aria-label="리뷰"><i data-lucide="search"></i>리뷰</span>
+              <span class="p18-btn" title="/ponytail-audit 전송 (턴 1개)" aria-label="전체 점검"><i data-lucide="shield-check"></i>전체 점검</span>
+              <span class="p18-btn" title="board.html 열기" aria-label="보드"><i data-lucide="layout-dashboard"></i>보드</span>
+              <span class="p18-sep"></span>
+              <span class="p18-btn p18-expand-btn" title="자세히" aria-label="작업 띠 펼치기"><i data-lucide="chevron-up"></i></span>
+              <span class="p18-btn p18-expand-btn" title="더보기" aria-label="더보기"><i data-lucide="ellipsis"></i></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 테스트 실패 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">③ 테스트 실패 (PT-16)</div>
+        <div class="p18-demo-band">
+          <div class="p18-band" data-component="PonytailBand" data-spec="작업 띠 / 테스트 실패">
+            <div class="p18-metrics">
+              <span>$3.10</span>
+              <span class="c-tertiary">직전 $0.54</span>
+              <span>12분</span>
+              <span class="p18-err" data-spec="테스트 실패"><i data-lucide="x" style="width:10px;height:10px"></i>3개 실패</span>
+            </div>
+            <div class="p18-actions">
+              <span class="p18-btn" title="/ponytail-review 전송" aria-label="리뷰"><i data-lucide="search"></i>리뷰</span>
+              <span class="p18-btn" title="/ponytail-audit 전송" aria-label="전체 점검"><i data-lucide="shield-check"></i>전체 점검</span>
+              <span class="p18-btn" title="보드 열기" aria-label="보드"><i data-lucide="layout-dashboard"></i>보드</span>
+              <span class="p18-sep"></span>
+              <span class="p18-btn p18-expand-btn" title="자세히" aria-label="펼치기"><i data-lucide="chevron-up"></i></span>
+              <span class="p18-btn p18-expand-btn" title="더보기" aria-label="더보기"><i data-lucide="ellipsis"></i></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 구독 로그인 (비용 없음) -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">④ 구독 로그인 — 비용 숨김 (PT-15)</div>
+        <div class="p18-demo-band">
+          <div class="p18-band" data-component="PonytailBand" data-spec="작업 띠 / 구독 로그인" data-note="비용·직전 항목 없음. 시간·재사용·테스트는 표시">
+            <div class="p18-metrics">
+              <span>8분</span>
+              <span>재사용 78%</span>
+              <span class="p18-ok"><i data-lucide="check" style="width:10px;height:10px"></i>테스트 48개</span>
+            </div>
+            <div class="p18-actions">
+              <span class="p18-btn" title="/ponytail-review 전송" aria-label="리뷰"><i data-lucide="search"></i>리뷰</span>
+              <span class="p18-btn" title="/ponytail-audit 전송" aria-label="전체 점검"><i data-lucide="shield-check"></i>전체 점검</span>
+              <span class="p18-btn" title="보드 열기" aria-label="보드"><i data-lucide="layout-dashboard"></i>보드</span>
+              <span class="p18-sep"></span>
+              <span class="p18-btn p18-expand-btn" title="자세히" aria-label="펼치기"><i data-lucide="chevron-up"></i></span>
+              <span class="p18-btn p18-expand-btn" title="더보기" aria-label="더보기"><i data-lucide="ellipsis"></i></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 560px 폭: 비용·직전·시간 숨김 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">⑤ 560px 미만 — 비용·직전·시간 숨김 (PT-14) <span class="p18-demo-hint">확정 기준값</span></div>
+        <div class="p18-demo-band" style="max-width:540px">
+          <div class="p18-band" style="padding:0 var(--space-4)" data-spec="작업 띠 / 560px 미만" data-note="560px 기준: 비용·직전·에이전트시간 숨김. 재사용·테스트·경고는 유지">
+            <div class="p18-metrics">
+              <span>재사용 78%</span>
+              <span class="p18-ok"><i data-lucide="check" style="width:10px;height:10px"></i>테스트 48개</span>
+            </div>
+            <div class="p18-actions">
+              <span class="p18-btn" title="/ponytail-review 전송" aria-label="리뷰"><i data-lucide="search"></i>리뷰</span>
+              <span class="p18-btn" title="/ponytail-audit 전송" aria-label="전체 점검"><i data-lucide="shield-check"></i>전체 점검</span>
+              <span class="p18-btn" title="보드 열기" aria-label="보드"><i data-lucide="layout-dashboard"></i>보드</span>
+              <span class="p18-sep"></span>
+              <span class="p18-btn p18-expand-btn" title="자세히" aria-label="펼치기"><i data-lucide="chevron-up"></i></span>
+              <span class="p18-btn p18-expand-btn" title="더보기" aria-label="더보기"><i data-lucide="ellipsis"></i></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 440px 폭: 리뷰·전체점검·보드 → ⋯ 안으로 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">⑥ 440px 미만 — 액션 버튼 overflow (PT-14) <span class="p18-demo-hint">확정 기준값</span></div>
+        <div class="p18-demo-band" style="max-width:420px">
+          <div class="p18-band" style="padding:0 var(--space-4)" data-spec="작업 띠 / 440px 미만" data-note="440px 기준: 리뷰·전체점검·보드를 ⋯ 메뉴 안으로 이동. 경고 항목은 마지막까지 남음">
+            <div class="p18-metrics">
+              <span class="p18-warn"><i data-lucide="triangle-alert" style="width:10px;height:10px"></i>호출자 2</span>
+            </div>
+            <div class="p18-actions">
+              <span class="p18-btn p18-expand-btn" title="자세히" aria-label="펼치기"><i data-lucide="chevron-up"></i></span>
+              <span class="p18-btn p18-expand-btn" title="더보기 (리뷰, 전체 점검, 보드 포함)" aria-label="더보기"><i data-lucide="ellipsis"></i></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ⋯ 더보기 메뉴 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">⑦ [⋯] 더보기 메뉴 (PT-22)</div>
+        <div class="menu" style="position:relative;width:220px">
+          <div class="menu-content" style="position:static;box-shadow:var(--shadow-md)">
+            <div class="menu-item" data-spec="리뷰 항목"><i data-lucide="search"></i>리뷰<span class="c-tertiary" style="margin-left:auto;font-size:10.5px">턴 1개</span></div>
+            <div class="menu-item" data-spec="전체 점검 항목"><i data-lucide="shield-check"></i>전체 점검<span class="c-tertiary" style="margin-left:auto;font-size:10.5px">턴 1개</span></div>
+            <div class="menu-item" data-spec="보드 항목"><i data-lucide="layout-dashboard"></i>보드</div>
+            <div class="menu-sep"></div>
+            <div class="menu-item" data-spec="띠 숨기기 항목" data-note="PT-22: .ponytail-band 파일에 off 써서 CLI와 공유"><i data-lucide="eye-off"></i>작업 띠 숨기기</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <span class="pin" style="left:640px;top:42px">1</span>
+    <span class="pin" style="left:640px;top:188px">2</span>
+    <span class="pin" style="left:640px;top:600px">3</span>
+    <div class="notes">
+      <p><b>상황</b>: 작업 띠 접힘 상태 변형 7종 비교. 조용한 단일 줄이 기본이며 경고·오류만 색으로 튐.</p>
+      <p><span class="pin-ref">1</span>세션 전: 지표 자리 완전히 비움. 기존 커밋 diff를 바로 리뷰할 수 있도록 버튼은 항상 노출.</p>
+      <p><span class="pin-ref">2</span>경고: 중복 의심은 <code>--warning</code>, 테스트 실패는 <code>--danger</code>. 경고 항목은 폭이 좁아져도 마지막까지 유지.</p>
+      <p><span class="pin-ref">3</span>폭 기준 확정: 입력창 컨테이너 560px 미만이면 비용·직전·시간 숨김; 440px 미만이면 리뷰·전체점검·보드 → [⋯] 안으로.</p>
+    </div>
+  </div>
+
+</section>
+
+<!-- ================================================================== -->
+<section class="group" data-title="18-D 작업 띠 · 펼침" data-desc="PT-19, PT-20, PT-21. 위로 자라는 고정 영역(팝오버 아님). 바깥 클릭으로 닫히지 않음.">
+
+  <div class="frame" data-name="18-05 작업 띠 펼침" data-prd="PT-19, PT-20, PT-21, PT-18" style="width:760px;height:600px">
+    <div class="cmp surface" style="gap:var(--space-6)">
+
+      <!-- 펼침: 전체 지표 열 + 스파크라인 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">API키 로그인 · 전체 지표</div>
+        <div class="p18-demo-band">
+          <div class="p18-expanded" data-component="PonytailBandExpanded" data-spec="작업 띠 / 펼침" data-note="PT-19: 위로 자라는 고정 영역. [⌄ 접기]로만 닫힘. 전역 펼침 여부 기억.">
+            <!-- 동작 줄 -->
+            <div class="p18-act-row" data-spec="동작 줄">
+              <span class="p18-btn" title="Markdown으로 복사 (PT-21)" aria-label="Markdown 복사"><i data-lucide="clipboard"></i>Markdown 복사</span>
+              <span class="p18-btn" title="/ponytail-review 전송 (턴 1개)" aria-label="리뷰"><i data-lucide="search"></i>리뷰</span>
+              <span class="p18-btn" title="/ponytail-audit 전송 (턴 1개)" aria-label="전체 점검"><i data-lucide="shield-check"></i>전체 점검</span>
+              <span class="p18-btn" title="/ponytail-debt 전송 (턴 1개)" aria-label="부채 목록"><i data-lucide="list-todo"></i>부채 목록</span>
+              <span class="p18-btn" title="board.html 열기" aria-label="보드"><i data-lucide="layout-dashboard"></i>보드</span>
+              <span class="p18-sep"></span>
+              <span class="p18-btn p18-expand-btn" title="접기" aria-label="작업 띠 접기"><i data-lucide="chevron-down"></i></span>
+            </div>
+            <!-- 지표 열 -->
+            <div class="p18-cols" data-spec="지표 열">
+              <div class="p18-col" data-spec="비용 열">
+                <span class="p18-col-title">비용</span>
+                <span class="p18-col-val">$2.34</span>
+                <span class="p18-col-sub">직전 $0.31</span>
+                <span class="p18-col-sub">턴당 평균 $0.18</span>
+              </div>
+              <div class="p18-col" data-spec="토큰 열">
+                <span class="p18-col-title">토큰</span>
+                <span class="p18-col-val">142K</span>
+                <span class="p18-col-sub">출력 38K</span>
+                <span class="p18-col-sub">13턴</span>
+              </div>
+              <div class="p18-col" data-spec="에이전트 시간 열">
+                <span class="p18-col-title">에이전트 시간</span>
+                <span class="p18-col-val">8분</span>
+                <span class="p18-col-sub">턴당 평균 37초</span>
+              </div>
+              <div class="p18-col" data-spec="재사용 열">
+                <span class="p18-col-title">재사용</span>
+                <span class="p18-col-val">78%</span>
+                <span class="p18-col-sub">14개 사용 · 4개 새로</span>
+                <span class="p18-col-sub c-secondary" style="font-size:10.5px;font-family:var(--font-mono)">fmtDate ≈ formatDate</span>
+              </div>
+              <div class="p18-col" data-spec="열린 호출자 열">
+                <span class="p18-col-title">열린 호출자</span>
+                <span class="p18-col-val p18-col-warn">2개</span>
+                <div class="p18-caller-list">
+                  <span class="p18-caller-row" title="에디터에서 이 줄 열기 (openAt)" data-note="PT-18: 누르면 에디터에서 그 줄 열기"><i data-lucide="external-link" style="width:10px;height:10px;flex-shrink:0"></i>src/App.tsx:34</span>
+                  <span class="p18-caller-row" title="에디터에서 이 줄 열기"><i data-lucide="external-link" style="width:10px;height:10px;flex-shrink:0"></i>src/hooks/useAuth.mts:12</span>
+                </div>
+              </div>
+              <div class="p18-col" data-spec="테스트 열">
+                <span class="p18-col-title">테스트</span>
+                <span class="p18-col-val p18-col-ok"><i data-lucide="check" style="width:11px;height:11px"></i>48개 통과</span>
+                <span class="p18-col-sub">마지막 실행 3분 전</span>
+              </div>
+              <!-- 스파크라인 (PT-20) -->
+              <div class="p18-col" data-spec="턴별 비용 스파크라인 (PT-20)">
+                <span class="p18-col-title">턴별 비용</span>
+                <div class="p18-spark" data-note="최근 20턴. 마지막이 accent, 나머지 accent-subtle. 높이는 비율">
+                  <span style="height:30%"></span><span style="height:50%"></span><span style="height:35%"></span><span style="height:60%"></span><span style="height:40%"></span><span style="height:25%"></span><span style="height:70%"></span><span style="height:45%"></span><span style="height:55%"></span><span style="height:38%"></span><span style="height:62%"></span><span style="height:48%"></span><span style="height:43%"></span><span style="height:80%"></span><span style="height:52%"></span><span style="height:44%"></span><span style="height:67%"></span><span style="height:41%"></span><span style="height:58%"></span><span class="last" style="height:100%"></span>
+                </div>
+                <span class="p18-col-sub">20턴 · 최근 $0.31</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 구독 로그인: 비용 열 제목 변경 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">구독 로그인 · 비용 열 표기 변경 (PT-15)</div>
+        <div class="p18-demo-band">
+          <div class="p18-expanded" data-spec="작업 띠 / 펼침 / 구독">
+            <div class="p18-act-row">
+              <span class="p18-btn" aria-label="Markdown 복사"><i data-lucide="clipboard"></i>Markdown 복사</span>
+              <span class="p18-btn" aria-label="리뷰"><i data-lucide="search"></i>리뷰</span>
+              <span class="p18-btn" aria-label="전체 점검"><i data-lucide="shield-check"></i>전체 점검</span>
+              <span class="p18-btn" aria-label="부채 목록"><i data-lucide="list-todo"></i>부채 목록</span>
+              <span class="p18-btn" aria-label="보드"><i data-lucide="layout-dashboard"></i>보드</span>
+              <span class="p18-sep"></span>
+              <span class="p18-btn p18-expand-btn" aria-label="접기"><i data-lucide="chevron-down"></i></span>
+            </div>
+            <div class="p18-cols">
+              <div class="p18-col" data-spec="API 환산 비용 열 (구독)" data-note="구독이면 제목 'API 환산 비용'으로, 보조 '청구되지 않는 환산값' 추가">
+                <span class="p18-col-title">API 환산 비용</span>
+                <span class="p18-col-val">$2.34</span>
+                <span class="p18-col-sub">직전 $0.31</span>
+                <span class="p18-col-sub" style="color:var(--text-tertiary);font-size:10.5px">청구되지 않는 환산값</span>
+              </div>
+              <div class="p18-col">
+                <span class="p18-col-title">토큰</span>
+                <span class="p18-col-val">142K</span>
+                <span class="p18-col-sub">13턴</span>
+              </div>
+              <div class="p18-col">
+                <span class="p18-col-title">에이전트 시간</span>
+                <span class="p18-col-val">8분</span>
+              </div>
+              <div class="p18-col" data-spec="턴별 API 환산 비용 스파크라인 (구독)">
+                <span class="p18-col-title">턴별 API 환산 비용</span>
+                <div class="p18-spark">
+                  <span style="height:30%"></span><span style="height:50%"></span><span style="height:35%"></span><span style="height:60%"></span><span style="height:70%"></span><span style="height:45%"></span><span style="height:55%"></span><span style="height:80%"></span><span style="height:52%"></span><span class="last" style="height:100%"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <span class="pin" style="left:725px;top:225px">1</span>
+    <span class="pin" style="left:725px;top:265px">2</span>
+    <div class="notes">
+      <p><b>상황</b>: [⌃ 펼치기] 누름. 작업 띠가 위로 자라 대화 영역이 그만큼 줄어듦. 팝오버가 아니므로 바깥 클릭으로 닫히지 않음(PT-19). 펼침 여부는 전역 기억.</p>
+      <p><span class="pin-ref">1</span>열린 호출자: 파일:줄 클릭 시 에디터에서 그 줄을 열어 바로 확인·수정 가능(PT-18, <code>openAt</code>).</p>
+      <p><span class="pin-ref">2</span>스파크라인: 최근 20턴, 마지막 막대만 accent. 구독이면 제목 "턴별 API 환산 비용"으로 변경.</p>
+      <ul>
+        <li>열은 값이 있는 것만 보임 — 재사용·호출자·테스트는 값이 생겼을 때부터(원본 동일).</li>
+        <li>부채 목록 버튼은 ADE 추가 항목. <code>/ponytail-debt</code> 전송(턴 1개).</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+<!-- ================================================================== -->
+<section class="group" data-title="18-E 설정 › Claude Code › ponytail" data-desc="PT-27, PT-11, PT-22, PT-25, PT-24, PT-04, PT-05. Claude Code 설정 페이지 맨 아래에 ponytail 섹션 추가.">
+
+  <div class="frame" data-name="18-06 설정 › Claude Code (ponytail 켜짐)" data-prd="PT-27, PT-11, PT-22, PT-25, PT-24" style="width:760px;height:760px">
+    <div class="app p18-win" data-component="SettingsWindow">
+      <div class="titlebar p18-tb"><div class="traffic"><i></i><i></i><i></i></div><div class="p18-title">Claude Code</div><div class="p18-tb-pad"></div></div>
+      <div class="settings">
+        <nav class="settings-nav">
+          <div class="input sm" style="margin-bottom:var(--space-4)"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">검색</span></div>
+          <div class="list-row"><i data-lucide="settings"></i><span>일반</span></div>
+          <div class="list-row selected"><i data-lucide="square-terminal"></i><span>Claude Code</span></div>
+          <div class="list-row"><i data-lucide="message-square-plus"></i><span>새 대화 기본값</span></div>
+          <div class="list-row"><i data-lucide="columns-3"></i><span>레이아웃</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal"></i><span>커밋 메시지</span></div>
+          <div class="list-row"><i data-lucide="gauge"></i><span>사용량</span></div>
+          <div class="list-row"><i data-lucide="folder-git-2"></i><span>프로젝트</span></div>
+          <div class="list-row"><i data-lucide="keyboard"></i><span>단축키</span></div>
+        </nav>
+        <div class="settings-body" style="overflow-y:auto">
+
+          <!-- 기존 섹션: 실행 파일 (요약) -->
+          <div class="p18-sec">
+            <div class="p18-gt">실행 파일</div>
+            <div class="form-group">
+              <div class="form-row"><div class="label"><span>claude 실행 파일</span><span class="hint" style="font-family:var(--font-mono);font-size:11.5px">/opt/homebrew/bin/claude</span></div><div style="display:flex;align-items:center;gap:var(--space-3)"><span class="pill success"><i data-lucide="check" class="i12"></i>자동 탐지됨</span><button class="btn sm secondary">변경…</button></div></div>
+              <div class="form-row"><div class="label"><span>버전</span></div><div style="display:flex;align-items:center;gap:var(--space-3)"><span class="mono num">2.1.278</span><span class="pill success">호환</span><button class="btn sm secondary"><i data-lucide="refresh-cw" class="i12"></i>업데이트</button></div></div>
+            </div>
+          </div>
+
+          <!-- ponytail 섹션 -->
+          <div class="p18-sec">
+            <div class="p18-gt" data-spec="섹션 제목 / ponytail">ponytail</div>
+            <div class="form-group" data-component="PonytailSection" data-spec="ponytail 설정 그룹 / 켜짐">
+
+              <!-- 버전 + 상태 -->
+              <div class="form-row" data-spec="버전 행 (PT-27)">
+                <div class="label"><span>ponytail</span><span class="hint">Claude Code CLI에도 적용됩니다</span></div>
+                <div style="display:flex;align-items:center;gap:var(--space-3)">
+                  <span class="p18-version">5.3.2</span>
+                  <span class="pill success"><i data-lucide="check" class="i12"></i>설치됨</span>
+                </div>
+              </div>
+
+              <!-- 새 대화 기본 레벨 -->
+              <div class="form-row" data-spec="기본 레벨 행 (PT-11)">
+                <div class="label"><span>새 대화 기본 레벨</span><span class="hint">이후 새로 여는 대화에 적용됩니다.</span></div>
+                <span class="select" data-component="Select" data-note="off / lite / full / ultra · config.json 에 저장">full<i data-lucide="chevrons-up-down"></i></span>
+              </div>
+
+              <!-- 작업 띠 보이기 -->
+              <div class="form-row" data-spec="작업 띠 보이기 (PT-22)">
+                <div class="label"><span>작업 띠 보이기</span><span class="hint"><code class="mono" style="font-size:11px">~/.claude/.ponytail-band</code> — Claude Code CLI와 공유됩니다.</span></div>
+                <span class="toggle on" data-component="Toggle"></span>
+              </div>
+
+              <!-- 작업 기록 남기기 -->
+              <div class="form-row" data-spec="작업 기록 남기기 (PT-25)">
+                <div class="label"><span>작업 기록 남기기</span><span class="hint">턴마다 <code class="mono" style="font-size:11px">~/.config/ponytail/band/</code>에 행을 씁니다.</span></div>
+                <span class="toggle on" data-component="Toggle"></span>
+              </div>
+
+              <!-- 보드 열기 -->
+              <div class="form-row" data-spec="보드 열기 (PT-24)">
+                <div class="label"><span>보드</span><span class="hint">CLI와 ADE 작업이 한 페이지에 모입니다.</span></div>
+                <button class="btn sm secondary" data-note="board.html 재생성 → 기본 브라우저로 열기"><i data-lucide="layout-dashboard" class="i12"></i>보드 열기</button>
+              </div>
+
+              <!-- Claude Code에서 끄기 -->
+              <div class="form-row" data-spec="Claude Code에서 끄기 (PT-04)" data-note="CLI 명령을 실행해 settings.json 의 plugins 에서 ponytail 비활성화. ADE는 계속 읽기만 함">
+                <div class="label"><span>Claude Code에서 끄기</span><span class="hint">이 ADE 설정은 영향 받지 않습니다. 다시 켜려면 터미널에서 <code class="mono" style="font-size:11px">claude plugin enable ponytail</code>을 실행하세요.</span></div>
+                <button class="btn sm secondary" data-note="claude plugin disable ponytail 실행">Claude Code에서 끄기</button>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+    <span class="pin" style="left:730px;top:348px">1</span>
+    <span class="pin" style="left:730px;top:462px">2</span>
+    <span class="pin" style="left:730px;top:548px">3</span>
+    <div class="notes">
+      <p><b>상황</b>: 설정 › Claude Code, ponytail이 정상 설치·켜짐 상태. 기존 설정 섹션(실행 파일) 아래에 ponytail 섹션 추가.</p>
+      <p><span class="pin-ref">1</span>기본 레벨 선택: <code>off/lite/full/ultra</code>. <code>config.json</code>의 <code>defaultMode</code> 키만 씀.</p>
+      <p><span class="pin-ref">2</span>작업 기록 끄기: 프라이버시 고려. 꺼도 지표 계산은 계속(원본 동일, PT-25).</p>
+      <p><span class="pin-ref">3</span>"Claude Code에서 끄기": CLI 명령 실행. ADE 자체 동작과는 독립. hint에 다시 켜는 방법 표시.</p>
+    </div>
+  </div>
+
+  <div class="frame" data-name="18-07 설정 · ponytail 다른 상태" data-prd="PT-03, PT-04, PT-05, PT-11, PT-27" style="width:760px;height:720px">
+    <div class="cmp surface" style="gap:var(--space-6)">
+
+      <!-- 미설치 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">① 미설치</div>
+        <div class="form-group" style="max-width:640px" data-spec="ponytail 섹션 / 미설치">
+          <div class="form-row">
+            <div class="label"><span>ponytail</span><span class="hint">Claude Code CLI에도 적용됩니다</span></div>
+            <div style="display:flex;align-items:center;gap:var(--space-3)">
+              <span class="pill warning" data-note="미설치 상태"><i data-lucide="triangle-alert" class="i12"></i>설치 안 됨</span>
+              <button class="btn sm" data-note="터미널 탭 열고 설치 명령 실행 안내(18-08)">설치…</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 꺼짐 (CLI에서 비활성) -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">② 꺼짐 (Claude Code에서 비활성)</div>
+        <div class="form-group" style="max-width:640px" data-spec="ponytail 섹션 / 꺼짐">
+          <div class="form-row">
+            <div class="label"><span>ponytail</span><span class="hint">Claude Code CLI에도 적용됩니다</span></div>
+            <div style="display:flex;align-items:center;gap:var(--space-3)">
+              <span class="p18-version">5.3.2</span>
+              <span class="pill" style="opacity:0.65">비활성</span>
+              <button class="btn sm secondary" data-note="claude plugin enable ponytail 실행">Claude Code에서 켜기</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 환경 변수 우선 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">③ 환경 변수 우선 (PONYTAIL_DEFAULT_MODE)</div>
+        <div class="form-group" style="max-width:640px" data-spec="ponytail 섹션 / 환경변수 우선">
+          <div class="form-row">
+            <div class="label"><span>새 대화 기본 레벨</span><span class="hint" style="color:var(--warning)">환경 변수 <code class="mono" style="font-size:11px">PONYTAIL_DEFAULT_MODE=lite</code>가 이 설정보다 우선합니다.</span></div>
+            <div style="display:flex;align-items:center;gap:var(--space-3)">
+              <span class="p18-env-lock" data-note="환경 변수 우선이면 Select 비활성 + lock 뱃지"><i data-lucide="lock" class="i12"></i>lite (env)</span>
+            </div>
+          </div>
+          <div class="form-row" style="opacity:0.5"><div class="label"><span>작업 띠 보이기</span></div><span class="toggle on"></span></div>
+        </div>
+      </div>
+
+      <!-- 원장 형식 다름 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">④ 원장 형식 다름 (PT-23, 리스크 R3)</div>
+        <div class="form-group" style="max-width:640px" data-spec="ponytail 섹션 / 원장 형식 다름">
+          <div class="form-row" style="background:var(--warning-subtle);border-radius:var(--radius-lg) var(--radius-lg) 0 0">
+            <div class="label"><span style="color:var(--warning)"><i data-lucide="triangle-alert" class="i12" style="color:var(--warning)"></i> 원장 형식이 달라 기록을 멈췄습니다</span><span class="hint">ponytail 5.4.0으로 업데이트하면 기록이 재개됩니다.</span></div>
+          </div>
+          <div class="form-row"><div class="label"><span>작업 기록 남기기</span></div><span class="toggle" data-note="경고 상태에서는 Off로 표시"></span></div>
+        </div>
+      </div>
+
+      <!-- 훅 문제 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p18-demo-label">⑤ 훅 문제 (PT-05)</div>
+        <div class="form-group" style="max-width:640px" data-spec="ponytail 섹션 / 훅 문제">
+          <div class="form-row">
+            <div class="label"><span>ponytail</span></div>
+            <div style="display:flex;align-items:center;gap:var(--space-3)">
+              <span class="p18-version">5.3.2</span>
+              <span class="pill warning"><i data-lucide="triangle-alert" class="i12"></i>훅 오류</span>
+            </div>
+          </div>
+          <div class="form-row" style="background:var(--warning-subtle)">
+            <div class="label"><span style="color:var(--warning)">node를 찾지 못했습니다</span><span class="hint">ponytail 훅이 Node.js를 사용합니다. <code class="mono" style="font-size:11px">node --version</code>으로 확인하세요.</span></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: ponytail 설정 섹션의 5가지 예외 상태. 모두 같은 위치(Claude Code 설정 페이지의 ponytail 섹션).</p>
+      <ul>
+        <li>미설치: [설치…] 버튼 → 미설치 안내 흐름(18-08)과 연결.</li>
+        <li>환경 변수 우선: Select 대신 잠금 뱃지 + 환경 변수 값 표시. 원본 설정은 수정 불가.</li>
+        <li>원장 형식 다름: 경고색 행 + 기록 중단. 업데이트 방법 안내(R3 리스크 대응).</li>
+        <li>훅 문제: 원인 + 확인 방법 hint. 규칙 주입은 계속되지 않으므로 캡슐도 경고색.</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+<!-- ================================================================== -->
+<section class="group" data-title="18-F 미설치 시작 안내 카드" data-desc="PT-03. 앱 첫 실행 또는 설치 전 대화 탭에서 1회 표시. 터미널 탭에서 설치 진행.">
+
+  <div class="frame" data-name="18-08 미설치 안내 카드 + 설치 흐름" data-prd="PT-03" style="width:1440px;height:900px">
+    <div class="app">
+      <x-titlebar></x-titlebar>
+      <div class="app-body">
+        <x-activitybar active="explorer"></x-activitybar>
+        <x-explorer></x-explorer>
+        <div class="main"><x-editor></x-editor><x-terminal active="terminal"></x-terminal></div>
+        <x-chat>
+          <template class="messages">
+            <!-- 미설치 안내 카드 (1회, 첫 메시지 전 가장 아래) -->
+            <div data-component="PonytailInstallCard" data-spec="미설치 안내 카드 (PT-03)" data-note="dismissAfterInstall: 설치 완료 또는 '다시 보지 않기' 클릭 시 사라짐. 로컬 저장으로 1회 표시">
+              <div class="p18-install-card" style="margin:var(--space-6) auto 0">
+                <div class="p18-card-head">
+                  <div class="p18-card-ico"><i data-lucide="scissors" style="width:20px;height:20px"></i></div>
+                  <span class="p18-card-title">ponytail 설치</span>
+                </div>
+                <p class="p18-card-body">Claude가 꼭 필요한 만큼만 코드를 쓰게 하는 Claude Code 플러그인입니다. 터미널에서 설치 명령 두 개를 실행합니다.</p>
+                <div class="p18-card-actions">
+                  <button class="btn" data-note="터미널 탭 열고 설치 명령 포커스 (아래 터미널 탭 참조)">설치</button>
+                  <button class="btn secondary" data-note="~/.claude/.ade-no-ponytail-card 파일 생성 → 이후 표시 안 함">다시 보지 않기</button>
+                </div>
+              </div>
+            </div>
+          </template>
+          <x-composer model="Opus 5.5" effort="high"></x-composer>
+        </x-chat>
+      </div>
+      <x-statusbar ctx="5" cli="ok" ts="ok"></x-statusbar>
+    </div>
+    <!-- 완료 토스트 (설치 후) -->
+    <div style="position:absolute;bottom:48px;right:24px;z-index:30">
+      <div class="p18-toast ok" data-component="Toast" data-spec="완료 토스트 / 설치 완료" data-note="터미널에서 'ponytail installed successfully' 감지 시 표시. 카드 자동 사라짐">
+        <i data-lucide="circle-check"></i>
+        <span>ponytail 5.3.2가 설치됐습니다</span>
+      </div>
+    </div>
+    <span class="pin" style="left:1053px;top:350px">1</span>
+    <span class="pin" style="left:1053px;top:540px">2</span>
+    <div class="notes">
+      <p><b>상황</b>: ponytail 미설치 상태에서 대화 탭을 열면 메시지 영역 맨 아래에 안내 카드 1회 표시. 이후 같은 앱에서 다시 보이지 않음.</p>
+      <p><span class="pin-ref">1</span>[설치] 클릭 → 하단 터미널 탭 활성화 + 설치 명령어(<code>npm i -g ponytail; claude plugin install ponytail</code>) 표시. 사용자가 직접 실행하게 함(ADE는 실행하지 않음).</p>
+      <p><span class="pin-ref">2</span>설치 완료 감지: 터미널 출력에서 "ponytail installed" 문자열을 감지하면 완료 토스트 + 카드 사라짐 + 캡슐 나타남.</p>
+    </div>
+  </div>
+
+</section>
+
+<!-- ================================================================== -->
+<section class="group" data-title="18-G 커맨드 팔레트 ponytail 항목" data-desc="PT-13. ⌘K 팔레트에서 'ponytail' 검색 시 나타나는 항목들.">
+
+  <div class="frame" data-name="18-09 커맨드 팔레트 ponytail 검색" data-prd="PT-13" style="width:1440px;height:900px">
+    <div class="app" style="filter:brightness(0.85)">
+      <x-titlebar></x-titlebar>
+      <div class="app-body">
+        <x-activitybar active="explorer"></x-activitybar>
+        <x-explorer></x-explorer>
+        <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        <x-chat></x-chat>
+      </div>
+      <x-statusbar ctx="18" cli="ok" ts="ok"></x-statusbar>
+    </div>
+    <!-- 스크림 -->
+    <div style="position:absolute;inset:0;background:var(--scrim);z-index:19"></div>
+    <!-- 팔레트 -->
+    <div class="p18-palette" data-component="CommandPalette" data-spec="커맨드 팔레트 / ponytail 검색">
+      <div class="p18-pal-input">
+        <i data-lucide="search"></i>
+        <span class="p18-pal-query">ponytail</span>
+      </div>
+      <div style="max-height:360px;overflow-y:auto">
+        <div class="p18-pal-section">레벨</div>
+        <div class="p18-pal-item on" data-spec="ponytail: full (현재)" data-note="현재 레벨에 on 표시">
+          <i data-lucide="scissors"></i>
+          <span>ponytail: full</span>
+          <span class="pill" style="font-size:10.5px;height:18px;padding:0 var(--space-3)">현재</span>
+          <span class="p18-pal-cmd">/ponytail full</span>
+        </div>
+        <div class="p18-pal-item" data-spec="ponytail: lite">
+          <i data-lucide="scissors"></i>
+          <span>ponytail: lite</span>
+          <span class="p18-pal-cmd">/ponytail lite</span>
+        </div>
+        <div class="p18-pal-item" data-spec="ponytail: ultra">
+          <i data-lucide="scissors"></i>
+          <span>ponytail: ultra</span>
+          <span class="p18-pal-cmd">/ponytail ultra</span>
+        </div>
+        <div class="p18-pal-item" data-spec="ponytail: off">
+          <i data-lucide="scissors" style="opacity:0.5"></i>
+          <span style="opacity:0.7">ponytail: off</span>
+          <span class="p18-pal-cmd">/ponytail off</span>
+        </div>
+        <div class="p18-pal-section">작업</div>
+        <div class="p18-pal-item" data-spec="ponytail: 리뷰">
+          <i data-lucide="search"></i>
+          <span>ponytail: 리뷰</span>
+          <span class="c-tertiary" style="font-size:10.5px;margin-left:var(--space-2)">턴 1개</span>
+          <span class="p18-pal-cmd">/ponytail-review</span>
+        </div>
+        <div class="p18-pal-item" data-spec="ponytail: 전체 점검">
+          <i data-lucide="shield-check"></i>
+          <span>ponytail: 전체 점검</span>
+          <span class="c-tertiary" style="font-size:10.5px;margin-left:var(--space-2)">턴 1개</span>
+          <span class="p18-pal-cmd">/ponytail-audit</span>
+        </div>
+        <div class="p18-pal-item" data-spec="ponytail: 부채 목록">
+          <i data-lucide="list-todo"></i>
+          <span>ponytail: 부채 목록</span>
+          <span class="c-tertiary" style="font-size:10.5px;margin-left:var(--space-2)">턴 1개</span>
+          <span class="p18-pal-cmd">/ponytail-debt</span>
+        </div>
+        <div class="p18-pal-item" data-spec="ponytail: 보드 열기">
+          <i data-lucide="layout-dashboard"></i>
+          <span>ponytail: 보드 열기</span>
+          <span class="p18-pal-cmd">board.html</span>
+        </div>
+        <div class="p18-pal-item" data-spec="ponytail: Markdown 복사">
+          <i data-lucide="clipboard"></i>
+          <span>ponytail: Markdown 복사</span>
+        </div>
+        <div class="p18-pal-section">설정</div>
+        <div class="p18-pal-item" data-spec="ponytail: 작업 띠 숨기기/보이기">
+          <i data-lucide="eye-off"></i>
+          <span>ponytail: 작업 띠 숨기기</span>
+          <span class="p18-pal-cmd">/ponytail band off</span>
+        </div>
+        <div class="p18-pal-item" data-spec="ponytail: 설정 열기">
+          <i data-lucide="settings"></i>
+          <span>ponytail: 설정 열기</span>
+        </div>
+      </div>
+      <div class="p18-pal-foot">
+        <span><kbd class="kbd">⏎</kbd>실행</span>
+        <span><kbd class="kbd">↑↓</kbd>이동</span>
+        <span><kbd class="kbd">Esc</kbd>닫기</span>
+      </div>
+    </div>
+    <span class="pin" style="left:1022px;top:170px">1</span>
+    <div class="notes">
+      <p><b>상황</b>: <code>⌘K</code> 팔레트에서 "ponytail" 입력. ponytail 관련 명령이 그룹화되어 나타남(PT-13).</p>
+      <p><span class="pin-ref">1</span>현재 레벨에 "현재" 뱃지. 레벨 변경 항목은 CLI 명령 이름을 오른쪽에 표시(DS P1 — Claude Code 친화, 값 이름은 CLI 그대로).</p>
+      <ul>
+        <li>턴을 쓰는 명령(리뷰, 전체 점검, 부채)은 "턴 1개" 보조 텍스트 표시(DS P5).</li>
+        <li>레벨 4개 · 작업 5개 · 설정 2개 = 총 11개 항목.</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+<!-- ================================================================== -->
+<section class="group" data-title="18-H 토스트" data-desc="PT-21, PT-22, PT-23, PT-24. 작업 결과 / 실패 알림.">
+
+  <div class="frame" data-name="18-10 토스트 모음" data-prd="PT-21, PT-23, PT-24" style="width:560px;height:340px">
+    <div class="cmp surface">
+      <div class="p18-toasts" style="padding:var(--space-6)">
+
+        <div class="p18-toast ok" data-component="Toast" data-spec="복사 토스트 (PT-21)">
+          <i data-lucide="circle-check"></i>
+          <span>작업을 Markdown으로 복사했습니다</span>
+        </div>
+
+        <div class="p18-toast err" data-component="Toast" data-spec="레벨 변경 실패 토스트">
+          <i data-lucide="octagon-alert"></i>
+          <span>ponytail 레벨을 바꾸지 못했습니다</span>
+        </div>
+
+        <div class="p18-toast err" data-component="Toast" data-spec="보드 열기 실패 토스트 (PT-24)">
+          <i data-lucide="octagon-alert"></i>
+          <span>보드를 열지 못했습니다</span>
+          <button class="btn sm secondary p18-toast-action" data-note="Finder에서 ~/.config/ponytail/band/ 열기">폴더 열기</button>
+        </div>
+
+        <div class="p18-toast warn" data-component="Toast" data-spec="원장 쓰기 실패 토스트 (PT-23)" data-note="같은 탭에서 반복하지 않음(1회)">
+          <i data-lucide="triangle-alert"></i>
+          <span>ponytail 작업 기록을 쓰지 못했습니다</span>
+        </div>
+
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 각 동작 결과 알림 토스트 4종. 오른쪽 하단에 표시.</p>
+      <ul>
+        <li>Markdown 복사: 성공 피드백, 자동 사라짐.</li>
+        <li>보드 열기 실패: [폴더 열기]로 원장 폴더를 Finder에서 확인 가능.</li>
+        <li>원장 쓰기 실패: 같은 탭에서 1회만 표시(반복 방해 없음).</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

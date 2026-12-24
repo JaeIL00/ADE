@@ -1,0 +1,2011 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>22 병합 준비 패러다임 · Claude ADE 목업</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    /* ===== 22 병합 준비 패러다임 ===== */
+
+    /* 흐름 밴드 */
+    /* 흐름 띠: 기존 ReviewFlowBar 모양(rounded-lg · bg-surface-sunken · px-4) · 높이 --bar-md · 구분선 없음 */
+    .p22-fb { display: flex; align-items: center; gap: 0; padding: 0 var(--space-4); background: var(--bg-surface-sunken); border-radius: var(--radius-lg); min-height: var(--bar-md); flex-shrink: 0; font: 500 11px/var(--bar-md) var(--font-ui); overflow: hidden; }
+    /* 전체 창: 입력창 캡슐 윗면 8px 위에 떠 있음 (캡슐 윗면 = 패널 바닥에서 122px, 절대 좌표) */
+    .chat > .p22-fb { position: absolute; z-index: 7; left: var(--inset-content); right: var(--inset-content); bottom: 130px; box-shadow: var(--shadow-sm); }
+    .p22-fb-step { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border-radius: var(--radius-sm); color: var(--text-tertiary); white-space: nowrap; }
+    .p22-fb-step i { width: 12px; height: 12px; }
+    .p22-fb-step.done { color: var(--success); }
+    .p22-fb-step.active { color: var(--accent); font-weight: 600; background: var(--accent-subtle); }
+    .p22-fb-step.blocked { color: var(--danger); }
+    .p22-fb-sep { color: var(--separator); padding: 0 var(--space-1); font-size: 14px; }
+    .p22-fb-evid { font: 500 11px/16px var(--font-mono); color: var(--accent); padding: 0 var(--space-2); }
+    .p22-fb-spacer { flex: 1; }
+
+    /* 위험도 배지 */
+    .p22-risk { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-sm); font: 600 10px/16px var(--font-mono); border: 1px solid; }
+    .p22-risk.r0 { background: var(--bg-surface); color: var(--text-secondary); border-color: var(--separator); }
+    .p22-risk.r1 { background: var(--success-subtle); color: var(--success); border-color: var(--success); }
+    .p22-risk.r2 { background: var(--warning-subtle); color: var(--warning); border-color: var(--warning); }
+    .p22-risk.r3 { background: var(--danger-subtle); color: var(--danger); border-color: var(--danger); }
+
+    /* 커밋 칩 */
+    .p22-cchip { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-sm); font: 500 11px/16px var(--font-mono); background: var(--success-subtle); color: var(--success); border: 1px solid var(--success); }
+    .p22-cchip.dim { background: var(--bg-window); color: var(--text-tertiary); border: 1px dashed var(--separator); }
+    .p22-cchip.pre { background: var(--warning-subtle); color: var(--warning); border: 1px dashed var(--warning); }
+
+    /* 출처 기호 */
+    .p22-sym { font: 700 13px/18px var(--font-mono); display: inline-block; min-width: 18px; text-align: center; }
+    .p22-sym.obs { color: var(--accent); }
+    .p22-sym.rule { color: var(--warning); }
+    .p22-sym.ai { color: var(--info); }
+    .p22-sym.human { color: var(--success); }
+    .p22-sym.ci { color: var(--text-tertiary); }
+
+    /* 증거 표시 */
+    .p22-evid-mark { font: 600 10px/14px var(--font-mono); padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--accent-subtle); color: var(--accent); }
+
+    /* 판정 행 */
+    .p22-vrow { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--bg-window); border-radius: var(--radius-md); border-left: 3px solid var(--separator); }
+    .p22-vrow.crit { border-left-color: var(--danger); }
+    .p22-vrow.warn { border-left-color: var(--warning); }
+    .p22-vrow.ok { border-left-color: var(--success); }
+    .p22-vrow-label { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding-top: var(--space-1); }
+    .p22-vrow-body { flex: 1; display: flex; flex-direction: column; gap: var(--space-1); }
+    .p22-vrow-title { font: 600 13px/18px var(--font-ui); }
+    .p22-vrow-evid { font: 400 12px/16px var(--font-ui); color: var(--text-secondary); }
+    .p22-vrow-actions { display: flex; gap: var(--space-2); padding-top: var(--space-2); flex-wrap: wrap; }
+
+    /* 리뷰 계획 카드 */
+    .p22-rplan { background: var(--bg-window); border-radius: var(--radius-md); border: 1px solid var(--separator); overflow: hidden; }
+    .p22-rplan-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--separator); background: var(--bg-surface); }
+    .p22-rplan-title { font: 600 13px/18px var(--font-ui); display: flex; align-items: center; gap: var(--space-2); }
+    .p22-rplan-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); font: 400 13px/18px var(--font-ui); border-top: 1px solid var(--separator); }
+    .p22-rplan-skill { font: 600 12px/16px var(--font-mono); padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--warning-subtle); color: var(--warning); }
+    .p22-rplan-skill.ai { background: var(--info-subtle); color: var(--info); }
+    .p22-rplan-scope { font: 400 12px/16px var(--font-mono); color: var(--text-secondary); }
+
+    /* 수렴 대시보드 */
+    .p22-conv { background: var(--bg-window); border-radius: var(--radius-md); border: 1px solid var(--separator); padding: var(--space-4); }
+    .p22-conv-title { font: 600 13px/18px var(--font-ui); margin-bottom: var(--space-3); display: flex; align-items: center; gap: var(--space-2); }
+    .p22-conv-rounds { display: flex; gap: var(--space-5); }
+    .p22-conv-round { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+    .p22-conv-dots { display: flex; gap: var(--space-1); align-items: center; }
+    .p22-dot { width: 10px; height: 10px; border-radius: var(--radius-full); display: inline-block; flex-shrink: 0; }
+    .p22-dot.ok { background: var(--success); }
+    .p22-dot.warn { background: var(--warning); }
+    .p22-dot.crit { background: var(--danger); }
+    .p22-dot.empty { background: transparent; border: 1px solid var(--text-tertiary); }
+    .p22-conv-label { font: 400 11px/14px var(--font-ui); color: var(--text-tertiary); }
+
+    /* 개입 카드 */
+    .p22-interv { background: var(--warning-subtle); border: 1px solid var(--warning); border-radius: var(--radius-md); padding: var(--space-4); display: flex; align-items: flex-start; gap: var(--space-3); }
+    .p22-interv i { flex-shrink: 0; color: var(--warning); margin-top: 2px; }
+    .p22-interv-body { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
+    .p22-interv-title { font: 600 13px/18px var(--font-ui); color: var(--warning); }
+    .p22-interv-desc { font: 400 12px/18px var(--font-ui); color: var(--text-secondary); }
+
+    /* 병합 시트 */
+    .p22-ms { background: var(--bg-window); border-radius: var(--radius-md); border: 1px solid var(--separator); overflow: hidden; }
+    .p22-ms-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--separator); background: var(--bg-surface); }
+    .p22-ms-title { font: 700 15px/20px var(--font-ui); flex: 1; }
+    .p22-ms-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--separator); font: 400 13px/18px var(--font-ui); }
+    .p22-ms-row i { flex-shrink: 0; }
+    .p22-ms-row.pass i { color: var(--success); }
+    .p22-ms-row.fail i { color: var(--danger); }
+    .p22-ms-row.warn i { color: var(--warning); }
+    .p22-ms-row .p22-ms-label { flex: 1; }
+    .p22-ms-foot { display: flex; gap: var(--space-3); justify-content: flex-end; padding: var(--space-4) var(--space-5); border-top: 1px solid var(--separator); }
+
+    /* 차단 배너 */
+    .p22-block { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-md); border: 1px solid; }
+    .p22-block.danger { background: var(--danger-subtle); border-color: var(--danger); }
+    .p22-block.warn { background: var(--warning-subtle); border-color: var(--warning); }
+    .p22-block.info { background: var(--info-subtle); border-color: var(--info); }
+    .p22-block i { flex-shrink: 0; margin-top: 2px; }
+    .p22-block.danger i { color: var(--danger); }
+    .p22-block.warn i { color: var(--warning); }
+    .p22-block.info i { color: var(--info); }
+    .p22-block-body { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
+    .p22-block-title { font: 600 13px/18px var(--font-ui); }
+    .p22-block-desc { font: 400 12px/18px var(--font-ui); color: var(--text-secondary); }
+
+    /* 모니터링 밴드 */
+    .p22-monitor { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--success-subtle); border: 1px solid var(--success); border-radius: var(--radius-md); font: 500 12px/16px var(--font-ui); color: var(--success); }
+    .p22-monitor-days { font: 600 11px/14px var(--font-mono); background: var(--success); color: var(--bg-window); padding: 1px var(--space-2); border-radius: var(--radius-sm); }
+
+    /* 규칙 승격 카드 */
+    .p22-promo { background: var(--accent-subtle); border: 1px solid var(--accent); border-radius: var(--radius-md); padding: var(--space-4); display: flex; align-items: flex-start; gap: var(--space-3); }
+    .p22-promo i { flex-shrink: 0; color: var(--accent); margin-top: 2px; }
+    .p22-promo-body { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
+    .p22-promo-title { font: 600 13px/18px var(--font-ui); color: var(--accent); }
+    .p22-promo-desc { font: 400 12px/18px var(--font-ui); color: var(--text-secondary); }
+    .p22-promo-actions { display: flex; gap: var(--space-2); padding-top: var(--space-2); }
+
+    /* 검토 패널 (우측) */
+    .p22-review { width: 500px; flex-shrink: 0; border-left: 1px solid var(--separator); display: flex; flex-direction: column; overflow: hidden; background: var(--bg-surface); }
+    .p22-review-tabs { display: flex; height: var(--bar-md); border-bottom: 1px solid var(--separator); flex-shrink: 0; }
+    .p22-review-tab { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-5); font: 500 12px/var(--bar-md) var(--font-ui); color: var(--text-secondary); border-bottom: 2px solid transparent; }
+    .p22-review-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .p22-review-body { flex: 1; overflow: auto; padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
+    .p22-review-readonly { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); background: var(--info-subtle); font: 400 12px/16px var(--font-ui); color: var(--info); border-bottom: 1px solid var(--separator); flex-shrink: 0; }
+    .p22-review-readonly i { flex-shrink: 0; }
+    .p22-review-section { font: 600 11px/14px var(--font-ui); text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-tertiary); padding-bottom: var(--space-2); border-bottom: 1px solid var(--separator); margin-bottom: var(--space-2); }
+
+    /* 위험 파일 행 */
+    .p22-rfile { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); font: 400 12px/16px var(--font-mono); }
+    .p22-rfile.r3 { background: var(--danger-subtle); }
+    .p22-rfile.r2 { background: var(--warning-subtle); }
+    .p22-rfile.r1 { background: var(--success-subtle); }
+    .p22-rfile-name { flex: 1; }
+    .p22-rfile-reason { font: 400 11px/14px var(--font-ui); color: var(--text-tertiary); }
+
+    /* 작업 공간 그리드 */
+    .p22-ws-grid { grid-area: chat; border-radius: var(--radius-pane); box-shadow: 0 0 0 1px var(--separator); align-content: start; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-5); padding: var(--space-6); background: var(--bg-surface); overflow: auto; }
+    .p22-ws-card { background: var(--bg-window); border-radius: var(--radius-lg); border: 1px solid var(--separator); overflow: hidden; display: flex; flex-direction: column; }
+    .p22-ws-card.my-turn { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .p22-ws-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--separator); min-height: var(--bar-md); }
+    .p22-ws-dot { width: 10px; height: 10px; border-radius: var(--radius-full); flex-shrink: 0; }
+    .p22-ws-name { font: 600 12px/16px var(--font-mono); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .p22-ws-fb { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--separator); font: 400 11px/16px var(--font-ui); color: var(--text-tertiary); min-height: var(--bar-sm); }
+    .p22-ws-step { padding: 1px var(--space-2); border-radius: var(--radius-sm); font: 500 11px/14px var(--font-ui); }
+    .p22-ws-step.done { color: var(--success); }
+    .p22-ws-step.active { color: var(--accent); font-weight: 600; background: var(--accent-subtle); }
+    .p22-ws-body { padding: var(--space-3) var(--space-4); flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
+    .p22-ws-actions { padding: var(--space-2) var(--space-4); border-top: 1px solid var(--separator); display: flex; gap: var(--space-2); }
+
+    /* 작업 공간 색 (ansi 토큰 활용) */
+    .p22-wsc-1 { background: var(--ansi-blue); }
+    .p22-wsc-2 { background: var(--ansi-cyan); }
+    .p22-wsc-3 { background: var(--ansi-magenta); }
+    .p22-wsc-4 { background: var(--ansi-green); }
+
+    /* 흐름 사다리 (22-A) */
+    .p22-ladder { display: flex; flex-direction: column; gap: 0; }
+    .p22-ladder-step { display: flex; align-items: flex-start; gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--separator); }
+    .p22-ladder-step:last-child { border-bottom: none; }
+    .p22-ladder-num { width: 32px; height: 32px; border-radius: var(--radius-full); background: var(--accent-subtle); color: var(--accent); font: 700 13px/32px var(--font-ui); text-align: center; flex-shrink: 0; }
+    .p22-ladder-num.human { background: var(--success-subtle); color: var(--success); }
+    .p22-ladder-body { flex: 1; display: flex; flex-direction: column; gap: var(--space-1); padding-top: var(--space-1); }
+    .p22-ladder-title { font: 600 14px/20px var(--font-ui); }
+    .p22-ladder-desc { font: 400 12px/18px var(--font-ui); color: var(--text-secondary); }
+    .p22-ladder-tags { display: flex; gap: var(--space-2); flex-wrap: wrap; padding-top: var(--space-1); }
+
+    /* 범례 표 */
+    .p22-legend { display: flex; flex-direction: column; gap: var(--space-2); }
+    .p22-legend-row { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--bg-window); }
+    .p22-legend-sym { font: 700 16px/20px var(--font-mono); min-width: 24px; text-align: center; }
+    .p22-legend-label { font: 600 12px/16px var(--font-ui); flex: none; min-width: 60px; }
+    .p22-legend-desc { font: 400 12px/18px var(--font-ui); color: var(--text-secondary); flex: 1; }
+
+    /* 작업 공간 레일 (p17에서 p22로 복사) */
+    .app, .cmp { --p22-ws-1: var(--ansi-cyan); --p22-ws-2: var(--ansi-magenta); --p22-ws-3: var(--ansi-blue); --p22-ws-4: var(--ansi-green); }
+    .p22-wsdot { width: 8px; height: 8px; border-radius: 50%; background: var(--ws); flex: none; display: inline-block; }
+    .p22-cap { padding: 0; gap: 0; color: var(--text-primary); }
+    .p22-cap-name { display: flex; align-items: center; gap: var(--space-2); height: 100%; padding: 0 var(--space-3) 0 var(--space-4); border-radius: var(--radius-full) 0 0 var(--radius-full); max-width: 220px; }
+    .p22-cap-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 160px; font-weight: 600; }
+    .p22-cap-num { display: flex; align-items: center; height: 100%; padding: 0 var(--space-4) 0 var(--space-3); box-shadow: inset 1px 0 0 var(--separator); color: var(--text-tertiary); }
+    .app.p22-railed .app-body { grid-template-columns: 52px var(--activitybar-w) var(--side-w, 240px) minmax(var(--chat-min), 1fr) var(--review-w); grid-template-areas: "rail act side chat review"; }
+    .app.p22-railed.p22-hub .app-body { grid-template-columns: 52px minmax(0, 1fr); grid-template-areas: "rail chat"; }
+    .app.p22-railed.no-side .app-body { grid-template-columns: 52px var(--activitybar-w) minmax(var(--chat-min), 1fr) var(--review-w); grid-template-areas: "rail act chat review"; }
+    .p22-rail { grid-area: rail; margin: calc(-1 * var(--pane-gap)) 0; background: var(--bg-surface-sunken); display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: var(--space-4) 0; }
+    .p22-rail-sep { width: 24px; height: 1px; background: var(--separator); flex: none; }
+    .p22-ri, .p22-ri-btn { position: relative; width: 36px; height: 36px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; flex: none; }
+    .p22-ri { font: 700 12px/1 var(--font-ui); letter-spacing: 0.02em; color: var(--ws); background: color-mix(in srgb, var(--ws) 16%, transparent); }
+    .p22-ri.active { box-shadow: 0 0 0 2px var(--ws, var(--text-secondary)); }
+    .p22-ri.active::before { content: ""; position: absolute; left: -8px; top: 8px; bottom: 8px; width: 3px; border-radius: var(--radius-full); background: var(--text-primary); }
+    .p22-ri-btn { color: var(--text-secondary); }
+    .p22-mark { display: inline-flex; align-items: center; gap: var(--space-2); height: 20px; padding: 0 var(--space-3); border-radius: var(--radius-full); background: var(--bg-hover); font: 500 11.5px/1 var(--font-ui); color: var(--text-primary); white-space: nowrap; min-width: 0; }
+    .p22-mark b { font-weight: 600; }
+    .p22-sec-head { display: flex; align-items: center; padding: var(--space-2) var(--inset-panel); gap: var(--space-2); }
+    .p22-ctx { position: absolute; left: 0; right: 0; top: var(--titlebar-h); height: 3px; background: var(--ws); z-index: 6; }
+
+    /* 내 차례 */
+    .p22-my-turn { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--accent-subtle); border-radius: var(--radius-md); border: 1px solid var(--accent); font: 600 13px/18px var(--font-ui); color: var(--accent); }
+
+    /* 도구 카드 증거 버전 */
+    .p22-tool-evid { background: var(--bg-window); border-radius: var(--radius-md); border: 1px solid var(--separator); overflow: hidden; }
+    .p22-tool-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); font: 500 12px/16px var(--font-ui); }
+
+    /* 위험도 행렬 */
+    .p22-matrix { border: 1px solid var(--separator); border-radius: var(--radius-md); overflow: hidden; font: 400 12px/16px var(--font-ui); }
+    .p22-matrix-row { display: grid; grid-template-columns: 120px repeat(4, 1fr); }
+    .p22-matrix-row + .p22-matrix-row { border-top: 1px solid var(--separator); }
+    .p22-matrix-row.head { background: var(--bg-surface); font-weight: 600; }
+    .p22-matrix-cell { padding: var(--space-2) var(--space-3); }
+    .p22-matrix-cell.check { color: var(--success); font-weight: 700; text-align: center; }
+    .p22-matrix-cell.dash { color: var(--text-tertiary); text-align: center; }
+  </style>
+</head>
+<body>
+<main class="board">
+
+  <!-- 22-A -->
+  <section class="group" data-title="22-A 흐름 모델 개요" data-desc="단계 사다리, 개입 지점, 출처 기호 범례, 저장소 유형별 필수 단계">
+
+    <div class="frame" data-name="22-A-1 흐름 사다리 · 단계별 설명" data-prd="PR-01, PR-02" style="width:900px;height:700px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;gap:var(--space-8);height:100%">
+        <div style="flex:1;display:flex;flex-direction:column;gap:var(--space-4)">
+          <div style="font:700 18px/24px var(--font-ui);margin-bottom:var(--space-2)">병합 준비 흐름 사다리</div>
+          <div class="p22-ladder">
+            <div class="p22-ladder-step">
+              <div class="p22-ladder-num">①</div>
+              <div class="p22-ladder-body">
+                <div class="p22-ladder-title">요청 <span style="font-weight:400;color:var(--text-tertiary);font-size:12px">Claude가 처리</span></div>
+                <div class="p22-ladder-desc">작업 공간 생성, 흐름 밴드가 처음으로 나타남. 위험도 0으로 초기화.</div>
+                <div class="p22-ladder-tags"><span class="pill">자동</span></div>
+              </div>
+            </div>
+            <div class="p22-ladder-step">
+              <div class="p22-ladder-num">②</div>
+              <div class="p22-ladder-body">
+                <div class="p22-ladder-title">작업 <span style="font-weight:400;color:var(--text-tertiary);font-size:12px">Claude가 처리</span></div>
+                <div class="p22-ladder-desc">파일 수정·추가 중. 위험 파일 감지 시 위험도 배지 실시간 갱신.</div>
+                <div class="p22-ladder-tags"><span class="pill">자동</span><span class="p22-risk r2" style="font-size:10px">위험 2</span></div>
+              </div>
+            </div>
+            <div class="p22-ladder-step">
+              <div class="p22-ladder-num">③</div>
+              <div class="p22-ladder-body">
+                <div class="p22-ladder-title">증거 <span style="font-weight:400;color:var(--text-tertiary);font-size:12px">Claude가 처리</span></div>
+                <div class="p22-ladder-desc">도구 카드에 <span class="p22-evid-mark">■ 증거로 기록</span> 표시. 완료 시 증거 슬롯 채워짐.</div>
+                <div class="p22-ladder-tags"><span class="pill">자동</span><span class="p22-fb-evid">2/2</span></div>
+              </div>
+            </div>
+            <div class="p22-ladder-step">
+              <div class="p22-ladder-num">④</div>
+              <div class="p22-ladder-body">
+                <div class="p22-ladder-title">PR <span style="font-weight:400;color:var(--text-tertiary);font-size:12px">Claude + <b>지시</b></span></div>
+                <div class="p22-ladder-desc">[PR 만들기] 버튼. 증거 표가 PR 본문에 삽입됨.</div>
+                <div class="p22-ladder-tags"><span class="pill warning">지시</span></div>
+              </div>
+            </div>
+            <div class="p22-ladder-step">
+              <div class="p22-ladder-num">⑤</div>
+              <div class="p22-ladder-body">
+                <div class="p22-ladder-title">리뷰 <span style="font-weight:400;color:var(--text-tertiary);font-size:12px">Claude가 처리</span></div>
+                <div class="p22-ladder-desc">리뷰 계획 카드 → AI 스킬 순차 실행 → 발견 사항 쌓임.</div>
+                <div class="p22-ladder-tags"><span class="pill">자동</span><span class="pill info">Q-3: 즉시 시작</span></div>
+              </div>
+            </div>
+            <div class="p22-ladder-step">
+              <div class="p22-ladder-num human">⑥</div>
+              <div class="p22-ladder-body">
+                <div class="p22-ladder-title">판정 <span style="font-weight:400;color:var(--text-tertiary);font-size:12px"><b>판단 필요</b></span></div>
+                <div class="p22-ladder-desc">리뷰 완료 → 내 차례. 각 발견 사항에 고침/기각/나중 선택. 사실 기반 차단만 허용.</div>
+                <div class="p22-ladder-tags"><span class="pill success">판단</span><span class="pill info">Q-1: 사실 기반만</span></div>
+              </div>
+            </div>
+            <div class="p22-ladder-step">
+              <div class="p22-ladder-num human">⑦</div>
+              <div class="p22-ladder-body">
+                <div class="p22-ladder-title">병합 <span style="font-weight:400;color:var(--text-tertiary);font-size:12px"><b>병합 필요</b></span></div>
+                <div class="p22-ladder-desc">병합 시트 확인 후 [병합] 버튼. 병합 후 7일 모니터링 밴드 표시.</div>
+                <div class="p22-ladder-tags"><span class="pill success">병합</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="width:280px;display:flex;flex-direction:column;gap:var(--space-5)">
+          <div>
+            <div style="font:600 12px/16px var(--font-ui);text-transform:uppercase;letter-spacing:.08em;color:var(--text-tertiary);margin-bottom:var(--space-3)">사람 개입 지점</div>
+            <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+              <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--bg-window);border-radius:var(--radius-md);border-left:3px solid var(--warning)">
+                <i data-lucide="git-branch" style="color:var(--warning);flex-shrink:0"></i>
+                <div><div style="font:600 12px/16px var(--font-ui)">지시</div><div style="font:400 11px/14px var(--font-ui);color:var(--text-secondary)">PR 만들기 요청</div></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--bg-window);border-radius:var(--radius-md);border-left:3px solid var(--success)">
+                <i data-lucide="eye" style="color:var(--success);flex-shrink:0"></i>
+                <div><div style="font:600 12px/16px var(--font-ui)">판단</div><div style="font:400 11px/14px var(--font-ui);color:var(--text-secondary)">발견 사항 고침/기각/나중</div></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--bg-window);border-radius:var(--radius-md);border-left:3px solid var(--success)">
+                <i data-lucide="git-merge" style="color:var(--success);flex-shrink:0"></i>
+                <div><div style="font:600 12px/16px var(--font-ui)">병합</div><div style="font:400 11px/14px var(--font-ui);color:var(--text-secondary)">병합 시트 확인 후 최종 승인</div></div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div style="font:600 12px/16px var(--font-ui);text-transform:uppercase;letter-spacing:.08em;color:var(--text-tertiary);margin-bottom:var(--space-3)">Q 답 적용 (§7)</div>
+            <div style="display:flex;flex-direction:column;gap:var(--space-2);font:400 12px/18px var(--font-ui);color:var(--text-secondary)">
+              <div><b style="color:var(--text-primary)">Q-1</b> 사실 기반 차단만 허용</div>
+              <div><b style="color:var(--text-primary)">Q-2</b> 설정 파일 제외 → doc-only 통과</div>
+              <div><b style="color:var(--text-primary)">Q-3</b> PR 생성 직후 리뷰 즉시 시작</div>
+              <div><b style="color:var(--text-primary)">Q-4</b> skip 허용, 80% 이상 시 보류</div>
+              <div><b style="color:var(--text-primary)">Q-5</b> 커밋 아래 증거 표시</div>
+              <div><b style="color:var(--text-primary)">Q-6</b> 리모트 없을 때 수동 버튼</div>
+              <div><b style="color:var(--text-primary)">Q-7</b> 하이브리드 저장</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes"><p><b>흐름</b>: ①~⑦ 단계가 단일 흐름 밴드 위에 사다리처럼 표시됨. 기존 QueueNotice·PrFlowBand·SkillFlowBand·ReviewFlowBar 4개 밴드를 1개로 통합.</p><p><b>개입</b>: 사람은 지시(④)·판단(⑥)·병합(⑦) 세 지점에만 개입. 나머지는 모두 자동.</p></div>
+      <span class="pin" style="left:16px;top:16px">1</span>
+    </div>
+
+    <div class="frame" data-name="22-A-2 출처 기호 범례 · 위험도 0~3" data-prd="PR-03, PR-04" style="width:860px;height:580px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;gap:var(--space-8);height:100%">
+        <div style="flex:1;display:flex;flex-direction:column;gap:var(--space-5)">
+          <div style="font:700 15px/20px var(--font-ui)">판정 출처 기호</div>
+          <div class="p22-legend">
+            <div class="p22-legend-row">
+              <div class="p22-legend-sym p22-sym obs">■</div>
+              <div class="p22-legend-label">관찰</div>
+              <div class="p22-legend-desc">실제 코드에서 직접 확인한 사실. <code style="font-family:var(--font-mono);font-size:11px">Bash</code>·<code style="font-family:var(--font-mono);font-size:11px">Read</code> 결과 기반.</div>
+            </div>
+            <div class="p22-legend-row">
+              <div class="p22-legend-sym p22-sym rule">▲</div>
+              <div class="p22-legend-label">규칙</div>
+              <div class="p22-legend-desc">프로젝트 규칙·보안 정책·성능 기준에서 도출한 판단.</div>
+            </div>
+            <div class="p22-legend-row">
+              <div class="p22-legend-sym p22-sym ai">◆</div>
+              <div class="p22-legend-label">AI</div>
+              <div class="p22-legend-desc">AI 스킬이 추론한 발견. 사람 검토 권장.</div>
+            </div>
+            <div class="p22-legend-row">
+              <div class="p22-legend-sym p22-sym human">●</div>
+              <div class="p22-legend-label">사람</div>
+              <div class="p22-legend-desc">사람이 직접 판단·기각·승인한 항목.</div>
+            </div>
+            <div class="p22-legend-row">
+              <div class="p22-legend-sym p22-sym ci">◌</div>
+              <div class="p22-legend-label">CI</div>
+              <div class="p22-legend-desc">파이프라인 결과. 통과·실패·보류 상태 반영.</div>
+            </div>
+          </div>
+          <div style="margin-top:var(--space-2)">
+            <div style="font:600 12px/16px var(--font-ui);text-transform:uppercase;letter-spacing:.08em;color:var(--text-tertiary);margin-bottom:var(--space-3)">판정 행 예시</div>
+            <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+              <div class="p22-vrow crit">
+                <div class="p22-vrow-label"><span class="p22-sym rule">▲</span><span class="p22-cchip pre" style="font-size:10px">커밋 전</span></div>
+                <div class="p22-vrow-body">
+                  <div class="p22-vrow-title">JWT 시크릿 하드코딩</div>
+                  <div class="p22-vrow-evid">src/api/auth.mts:14 · <span class="p22-sym rule">▲</span> 보안 규칙 SEC-02</div>
+                  <div class="p22-vrow-actions">
+                    <button class="btn sm danger">고침</button>
+                    <button class="btn sm secondary">기각 (사유 필수)</button>
+                    <button class="btn sm plain">나중</button>
+                  </div>
+                </div>
+              </div>
+              <div class="p22-vrow ok">
+                <div class="p22-vrow-label"><span class="p22-sym obs">■</span><span class="p22-cchip" style="font-size:10px">a1b2c3d</span></div>
+                <div class="p22-vrow-body">
+                  <div class="p22-vrow-title">useAuth 훅 타입 안전</div>
+                  <div class="p22-vrow-evid">src/hooks/useAuth.mts · <span class="p22-sym obs">■</span> typecheck 통과</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="width:300px;display:flex;flex-direction:column;gap:var(--space-5)">
+          <div>
+            <div style="font:700 15px/20px var(--font-ui);margin-bottom:var(--space-4)">위험도 배지 0~3</div>
+            <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+              <div style="display:flex;align-items:center;gap:var(--space-3)">
+                <span class="p22-risk r0"><i data-lucide="shield" style="width:12px;height:12px"></i>위험 0</span>
+                <span style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">변경 없음 / 순수 문서</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:var(--space-3)">
+                <span class="p22-risk r1"><i data-lucide="shield" style="width:12px;height:12px"></i>위험 1</span>
+                <span style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">UI 전용 · 타입 변경</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:var(--space-3)">
+                <span class="p22-risk r2"><i data-lucide="shield-alert" style="width:12px;height:12px"></i>위험 2</span>
+                <span style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">API 경계 · DB 쿼리</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:var(--space-3)">
+                <span class="p22-risk r3"><i data-lucide="shield-alert" style="width:12px;height:12px"></i>위험 3</span>
+                <span style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">인증 경로 · scripts 변경</span>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div style="font:700 15px/20px var(--font-ui);margin-bottom:var(--space-4)">커밋 칩 3 상태</div>
+            <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+              <div style="display:flex;align-items:center;gap:var(--space-3)">
+                <span class="p22-cchip"><i data-lucide="git-commit-horizontal" style="width:11px;height:11px"></i>a1b2c3d</span>
+                <span style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">유효 커밋</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:var(--space-3)">
+                <span class="p22-cchip dim">a1b2c3d</span>
+                <span style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">흐릿 (컨텍스트 없음)</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:var(--space-3)">
+                <span class="p22-cchip pre">커밋 전</span>
+                <span style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">아직 커밋 안 됨</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes"><p><b>출처 기호</b>: 판정 행 왼쪽에 단일 유니코드 문자로 표시. 색상 토큰으로 구분 (obs=accent, rule=warning, ai=info, human=success, ci=tertiary).</p><p><b>커밋 전</b>: 아직 커밋되지 않은 발견에 점선 warning 테두리로 구분 (디자이너 이슈 #3 해결).</p></div>
+      <span class="pin" style="left:16px;top:16px">2</span>
+    </div>
+
+    <div class="frame" data-name="22-A-3 저장소 유형 변형 · 위험도별 필수 단계" data-prd="PR-05" style="width:860px;height:420px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;flex-direction:column;gap:var(--space-5);height:100%">
+        <div style="font:700 15px/20px var(--font-ui)">위험도별 필수 단계 행렬</div>
+        <div class="p22-matrix">
+          <div class="p22-matrix-row head">
+            <div class="p22-matrix-cell">저장소 유형</div>
+            <div class="p22-matrix-cell" style="text-align:center">위험 0</div>
+            <div class="p22-matrix-cell" style="text-align:center">위험 1</div>
+            <div class="p22-matrix-cell" style="text-align:center">위험 2</div>
+            <div class="p22-matrix-cell" style="text-align:center">위험 3</div>
+          </div>
+          <div class="p22-matrix-row">
+            <div class="p22-matrix-cell" style="font-weight:600">표준</div>
+            <div class="p22-matrix-cell dash">—</div>
+            <div class="p22-matrix-cell check">증거</div>
+            <div class="p22-matrix-cell check">증거 + 리뷰</div>
+            <div class="p22-matrix-cell check">증거 + 리뷰 + 판단</div>
+          </div>
+          <div class="p22-matrix-row">
+            <div class="p22-matrix-cell" style="font-weight:600">문서 전용</div>
+            <div class="p22-matrix-cell check">즉시 병합</div>
+            <div class="p22-matrix-cell check">즉시 병합</div>
+            <div class="p22-matrix-cell dash">—</div>
+            <div class="p22-matrix-cell dash">—</div>
+          </div>
+          <div class="p22-matrix-row">
+            <div class="p22-matrix-cell" style="font-weight:600">리모트 없음</div>
+            <div class="p22-matrix-cell check">수동 병합 버튼</div>
+            <div class="p22-matrix-cell check">수동 병합 버튼</div>
+            <div class="p22-matrix-cell check">증거 + 수동</div>
+            <div class="p22-matrix-cell check">전체 + 수동</div>
+          </div>
+          <div class="p22-matrix-row">
+            <div class="p22-matrix-cell" style="font-weight:600">보호 브랜치</div>
+            <div class="p22-matrix-cell dash">—</div>
+            <div class="p22-matrix-cell check">증거</div>
+            <div class="p22-matrix-cell check">증거 + 리뷰</div>
+            <div class="p22-matrix-cell check">전체 필수</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:var(--space-6);font:400 12px/18px var(--font-ui);color:var(--text-secondary)">
+          <div><b style="color:var(--text-primary)">Q-2 적용</b>: 문서 전용 판단 시 설정 파일(package.json scripts 등) 제외</div>
+          <div><b style="color:var(--text-primary)">Q-6 적용</b>: 리모트 없을 때 [로컬 병합] 수동 버튼 제공</div>
+          <div><b style="color:var(--text-primary)">Q-4 적용</b>: 위험 1 증거 단계 skip 허용, 80% 이상 발견 시 보류</div>
+        </div>
+      </div>
+      <div class="notes"><p><b>행렬</b>: 행 = 저장소 유형, 열 = 위험도. 각 셀은 필수 단계를 표시.</p></div>
+      <span class="pin" style="left:16px;top:16px">3</span>
+    </div>
+
+  </section>
+
+  <!-- 22-B-01~03 (뼈대 교체: p22-railed + section.chat + div.main) -->
+  <section class="group" data-title="22-B 사용자 흐름 (전체 창)" data-desc="① 요청 ~ ⑩ 병합 뒤 · 1440×900 전체 창 · 흐름 밴드 + 검토 패널">
+
+    <!-- ① 요청 -->
+    <div class="frame" data-name="22-B-01 ① 요청 · 작업 공간 생성" data-prd="PR-01" style="width:1440px;height:900px">
+      <div class="app p22-railed" style="--side-w:240px">
+        <x-titlebar branch="feat/login-form" ahead="0"></x-titlebar>
+        <div class="app-body">
+          <nav class="p22-rail"><div class="p22-ri-btn" title="모든 작업 공간 개요 ⌃⌘W" aria-label="모든 작업 공간 개요"><i data-lucide="layout-grid" class="i14"></i></div><span class="p22-rail-sep"></span><div class="p22-ri active" style="--ws:var(--p22-ws-1)" title="feat/login-form · 활성" aria-label="feat/login-form · 활성">FL</div><span class="spacer"></span><div class="p22-ri-btn" title="새 작업 공간 ⌥⌘N" aria-label="새 작업 공간"><i data-lucide="plus" class="i14"></i></div></nav>
+          <x-activitybar active="git" git="0"></x-activitybar>
+          <x-explorer></x-explorer>
+          <section class="chat">
+            <div class="chat-header">
+              <span class="title">feat/login-form 병합 준비</span>
+              <span class="pill"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+              <div class="tb-group">
+                <div class="icon-btn" title="대화 목록" aria-label="대화 목록"><i data-lucide="messages-square"></i></div>
+                <div class="icon-btn" title="새 대화" aria-label="새 대화"><i data-lucide="message-square-plus"></i></div>
+              </div>
+            </div>
+            <div class="messages">
+              <div class="msg-user">feat/login-form 브랜치 병합 준비해줘. 로그인 폼 컴포넌트 구현 완료했어.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="md"><p>알겠습니다. <code>feat/login-form</code> 브랜치의 병합 준비를 시작합니다. 변경 파일을 먼저 확인할게요.</p></div>
+                <div class="tool-line"><i data-lucide="file-search"></i>파일 3개 읽음 · <span class="mono">LoginForm.tsx, auth.mts, useAuth.mts</span><i data-lucide="chevron-right" class="i12"></i></div>
+                <div class="md"><p>파일 분석 완료. 위험도를 평가하겠습니다.</p></div>
+              </div>
+            </div>
+            <div class="p22-fb">
+              <span class="p22-fb-step active"><i data-lucide="circle-dot"></i>요청</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">작업</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">증거</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">PR</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">리뷰</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">판정</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">병합</span>
+              <span class="p22-fb-spacer"></span>
+              <span class="p22-risk r0"><i data-lucide="shield" style="width:11px;height:11px"></i>위험 0</span>
+            </div>
+            <x-composer></x-composer>
+          </section>
+          <div class="main" style="display:flex;flex-direction:column;overflow:hidden">
+            <div class="p22-review" style="flex:1;overflow:auto">
+            <div class="p22-review-tabs">
+              <div class="p22-review-tab active"><i data-lucide="git-branch" style="width:14px;height:14px"></i>Git</div>
+              <div class="p22-review-tab">판단 근거</div>
+            </div>
+            <div class="p22-review-body">
+              <div class="p22-review-section">PR</div>
+              <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--bg-window);border-radius:var(--radius-md);border:1px solid var(--separator);color:var(--text-tertiary);font:400 12px/16px var(--font-ui)">
+                <i data-lucide="git-merge" style="width:16px;height:16px"></i>PR 없음 · 작업 완료 후 생성
+              </div>
+              <div class="p22-review-section">위험 파일</div>
+              <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+                <div class="p22-rfile r2"><i data-lucide="file-code" style="width:12px;height:12px;color:var(--warning)"></i><span class="p22-rfile-name">src/api/auth.mts</span><span class="p22-rfile-reason">인증 경로</span><span class="p22-risk r2" style="font-size:10px">위험 2</span></div>
+                <div class="p22-rfile r1"><i data-lucide="file-code" style="width:12px;height:12px;color:var(--success)"></i><span class="p22-rfile-name">src/components/LoginForm.tsx</span><span class="p22-rfile-reason">UI</span><span class="p22-risk r1" style="font-size:10px">위험 1</span></div>
+                <div class="p22-rfile r1"><i data-lucide="file-code" style="width:12px;height:12px;color:var(--success)"></i><span class="p22-rfile-name">src/hooks/useAuth.mts</span><span class="p22-rfile-reason">훅</span><span class="p22-risk r1" style="font-size:10px">위험 1</span></div>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+        <x-statusbar state="normal" five="22" week="15" ctx="12" cost="0.18"></x-statusbar>
+        <div class="p22-ctx" style="--ws:var(--p22-ws-1)"></div>
+      </div>
+      <div class="notes"><p><b>상황</b>: 사용자가 병합 준비를 요청. 흐름 밴드가 처음 나타나며 '요청' 단계가 활성. 위험도 0으로 초기화.</p><p><b>흐름 밴드</b>: 현재 진행만 표시. 판단 근거·증거는 우측 검토 패널에서 처리 (디자이너 이슈 #1 해결).</p></div>
+      <span class="pin" style="left:296px;top:50px">1</span>
+      <span class="pin" style="left:936px;top:50px">2</span>
+    </div>
+
+    <!-- ② 작업 -->
+    <div class="frame" data-name="22-B-02 ② 작업 · 위험도 갱신" data-prd="PR-01, PR-04" style="width:1440px;height:900px">
+      <div class="app p22-railed" style="--side-w:240px">
+        <x-titlebar branch="feat/login-form" ahead="2"></x-titlebar>
+        <div class="app-body">
+          <nav class="p22-rail"><div class="p22-ri-btn" title="모든 작업 공간 개요 ⌃⌘W" aria-label="모든 작업 공간 개요"><i data-lucide="layout-grid" class="i14"></i></div><span class="p22-rail-sep"></span><div class="p22-ri active" style="--ws:var(--p22-ws-1)" title="feat/login-form · 활성" aria-label="feat/login-form · 활성">FL</div><span class="spacer"></span><div class="p22-ri-btn" title="새 작업 공간 ⌥⌘N" aria-label="새 작업 공간"><i data-lucide="plus" class="i14"></i></div></nav>
+          <x-activitybar active="git" git="3"></x-activitybar>
+          <x-explorer></x-explorer>
+          <section class="chat">
+            <div class="chat-header">
+              <span class="title">feat/login-form 병합 준비</span>
+              <span class="pill"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+              <div class="tb-group">
+                <div class="icon-btn" title="대화 목록" aria-label="대화 목록"><i data-lucide="messages-square"></i></div>
+                <div class="icon-btn" title="새 대화" aria-label="새 대화"><i data-lucide="message-square-plus"></i></div>
+              </div>
+            </div>
+            <div class="messages">
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="tool r2">
+                  <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm run typecheck</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-right" class="chev"></i></div>
+                </div>
+                <div class="tool r1">
+                  <div class="tool-head"><i data-lucide="file-plus" class="i14"></i><span class="tname">Write</span><span class="target">src/api/auth.mts</span><span class="stat"><span class="c-success">+12</span></span><i data-lucide="chevron-down" class="chev"></i></div>
+                </div>
+                <div class="tool r1">
+                  <div class="tool-head"><i data-lucide="file-plus" class="i14"></i><span class="tname">Write</span><span class="target">src/components/LoginForm.tsx</span><span class="stat"><span class="c-success">+31</span></span><i data-lucide="chevron-right" class="chev"></i></div>
+                </div>
+                <div class="md"><p>파일 2개 수정 완료. <code>auth.mts</code>에 JWT 처리 추가로 위험도가 2로 올라갔습니다.</p></div>
+              </div>
+            </div>
+            <div class="p22-fb">
+              <span class="p22-fb-step done"><i data-lucide="check"></i>요청</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step active"><i data-lucide="circle-dot"></i>작업</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">증거</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">PR</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">리뷰</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">판정</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">병합</span>
+              <span class="p22-fb-spacer"></span>
+              <span class="p22-risk r2"><i data-lucide="shield-alert" style="width:11px;height:11px"></i>위험 2</span>
+            </div>
+            <x-composer></x-composer>
+          </section>
+          <div class="main" style="display:flex;flex-direction:column;overflow:hidden">
+            <div class="p22-review" style="flex:1;overflow:auto">
+            <div class="p22-review-tabs">
+              <div class="p22-review-tab active"><i data-lucide="git-branch" style="width:14px;height:14px"></i>Git</div>
+              <div class="p22-review-tab">판단 근거</div>
+            </div>
+            <div class="p22-review-body">
+              <div class="p22-review-section">위험 파일</div>
+              <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+                <div class="p22-rfile r3"><i data-lucide="shield-alert" style="width:12px;height:12px;color:var(--danger)"></i><span class="p22-rfile-name">src/api/auth.mts</span><span class="p22-rfile-reason">인증 + JWT</span><span class="p22-risk r3" style="font-size:10px">위험 3</span></div>
+                <div class="p22-rfile r2"><i data-lucide="file-code" style="width:12px;height:12px;color:var(--warning)"></i><span class="p22-rfile-name">src/components/LoginForm.tsx</span><span class="p22-rfile-reason">폼 UI</span><span class="p22-risk r2" style="font-size:10px">위험 2</span></div>
+                <div class="p22-rfile r1"><i data-lucide="file-code" style="width:12px;height:12px;color:var(--success)"></i><span class="p22-rfile-name">src/hooks/useAuth.mts</span><span class="p22-rfile-reason">훅</span><span class="p22-risk r1" style="font-size:10px">위험 1</span></div>
+              </div>
+              <div class="p22-review-section">커밋</div>
+              <div class="git-commit">
+                <div class="commit-box"><i data-lucide="git-commit-horizontal" class="i14"></i><span class="mono">a1b2c3d</span><span class="c-tertiary">feat: JWT 인증 추가</span></div>
+                <div class="commit-box"><i data-lucide="git-commit-horizontal" class="i14"></i><span class="mono">e4f5g6h</span><span class="c-tertiary">feat: 로그인 폼 UI 구현</span></div>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+        <x-statusbar state="normal" five="22" week="15" ctx="28" cost="0.34"></x-statusbar>
+        <div class="p22-ctx" style="--ws:var(--p22-ws-1)"></div>
+      </div>
+      <div class="notes"><p><b>상황</b>: Claude가 파일을 수정하는 중. auth.mts에 JWT 처리 추가로 위험도가 실시간 갱신됨 (0→2→3).</p><p><b>흐름 밴드 오른쪽</b>: 위험도 배지만 표시. 증거 슬롯은 아직 비어 있음.</p></div>
+      <span class="pin" style="left:296px;top:450px">1</span>
+      <span class="pin" style="left:296px;top:820px">2</span>
+    </div>
+
+    <!-- ③ 증거 -->
+    <div class="frame" data-name="22-B-03 ③ 증거 · 도구 카드 증거 기록" data-prd="PR-02" style="width:1440px;height:900px">
+      <div class="app p22-railed" style="--side-w:240px">
+        <x-titlebar branch="feat/login-form" ahead="2"></x-titlebar>
+        <div class="app-body">
+          <nav class="p22-rail"><div class="p22-ri-btn" title="모든 작업 공간 개요 ⌃⌘W" aria-label="모든 작업 공간 개요"><i data-lucide="layout-grid" class="i14"></i></div><span class="p22-rail-sep"></span><div class="p22-ri active" style="--ws:var(--p22-ws-1)" title="feat/login-form · 활성" aria-label="feat/login-form · 활성">FL</div><span class="spacer"></span><div class="p22-ri-btn" title="새 작업 공간 ⌥⌘N" aria-label="새 작업 공간"><i data-lucide="plus" class="i14"></i></div></nav>
+          <x-activitybar active="git" git="3"></x-activitybar>
+          <x-explorer></x-explorer>
+          <section class="chat">
+            <div class="chat-header">
+              <span class="title">feat/login-form 병합 준비</span>
+              <span class="pill"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+              <div class="tb-group">
+                <div class="icon-btn" title="대화 목록" aria-label="대화 목록"><i data-lucide="messages-square"></i></div>
+                <div class="icon-btn" title="새 대화" aria-label="새 대화"><i data-lucide="message-square-plus"></i></div>
+              </div>
+            </div>
+            <div class="messages">
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="md"><p>작업 완료. 위험도 3 파일이 있어 증거를 수집합니다.</p></div>
+                <div class="tool r2" style="margin-top:var(--space-2)">
+                  <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm run test -- auth</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><span class="p22-evid-mark">■ 증거로 기록</span><i data-lucide="chevron-down" class="chev"></i></div>
+                </div>
+                <div class="tool r2" style="margin-top:var(--space-2)">
+                  <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm run typecheck</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><span class="p22-evid-mark">■ 증거로 기록</span><i data-lucide="chevron-right" class="chev"></i></div>
+                </div>
+                <div class="md"><p>증거 2건 수집 완료. 이제 PR을 만들 수 있습니다.</p></div>
+              </div>
+            </div>
+            <div class="p22-fb">
+              <span class="p22-fb-step done"><i data-lucide="check"></i>요청</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>작업</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step active"><i data-lucide="circle-dot"></i>증거 <span class="p22-fb-evid">2/2</span></span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">PR</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">리뷰</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">판정</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">병합</span>
+              <span class="p22-fb-spacer"></span>
+              <span class="p22-risk r3"><i data-lucide="shield-alert" style="width:11px;height:11px"></i>위험 3</span>
+            </div>
+            <x-composer></x-composer>
+          </section>
+          <div class="main" style="display:flex;flex-direction:column;overflow:hidden">
+            <div class="p22-review" style="flex:1;overflow:auto">
+            <div class="p22-review-tabs">
+              <div class="p22-review-tab active"><i data-lucide="git-branch" style="width:14px;height:14px"></i>Git</div>
+              <div class="p22-review-tab">판단 근거</div>
+            </div>
+            <div class="p22-review-body">
+              <div class="p22-review-section">증거 목록</div>
+              <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+                <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3);background:var(--success-subtle);border-radius:var(--radius-sm);font:400 12px/16px var(--font-ui)">
+                  <i data-lucide="circle-check" style="width:14px;height:14px;color:var(--success);flex-shrink:0"></i>
+                  <div><span class="p22-sym obs">■</span> <code style="font-family:var(--font-mono);font-size:11px">npm test -- auth</code> 통과 · 테스트 12개</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3);background:var(--success-subtle);border-radius:var(--radius-sm);font:400 12px/16px var(--font-ui)">
+                  <i data-lucide="circle-check" style="width:14px;height:14px;color:var(--success);flex-shrink:0"></i>
+                  <div><span class="p22-sym obs">■</span> <code style="font-family:var(--font-mono);font-size:11px">typecheck</code> 오류 0개</div>
+                </div>
+              </div>
+              <div class="p22-review-section">위험 파일</div>
+              <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+                <div class="p22-rfile r3"><i data-lucide="shield-alert" style="width:12px;height:12px;color:var(--danger)"></i><span class="p22-rfile-name">src/api/auth.mts</span><span class="p22-risk r3" style="font-size:10px">위험 3</span></div>
+                <div class="p22-rfile r2"><i data-lucide="file-code" style="width:12px;height:12px;color:var(--warning)"></i><span class="p22-rfile-name">src/components/LoginForm.tsx</span><span class="p22-risk r2" style="font-size:10px">위험 2</span></div>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+        <x-statusbar state="normal" five="22" week="15" ctx="35" cost="0.52"></x-statusbar>
+        <div class="p22-ctx" style="--ws:var(--p22-ws-1)"></div>
+      </div>
+      <div class="notes"><p><b>상황</b>: 증거 수집 완료. 도구 카드에 <b>■ 증거로 기록</b> 표시. 흐름 밴드에 2/2 증거 슬롯 채워짐.</p><p><b>PR 버튼</b>: 다음 프레임(22-B-04)에서 표시됨.</p></div>
+      <span class="pin" style="left:296px;top:380px">1</span>
+      <span class="pin" style="left:296px;top:820px">2</span>
+    </div>
+
+  </section>
+
+  <!-- 22-B-04~06 -->
+  <section class="group" data-title="22-B (계속) ④ PR ~ ⑥ AI 리뷰" data-desc="PR 생성·증거 삽입, 리뷰 계획, AI 스킬 진행">
+
+    <!-- ④ PR -->
+    <div class="frame" data-name="22-B-04 ④ PR · PR 만들기 + 증거 표" data-prd="PR-01, PR-02" style="width:1440px;height:900px">
+      <div class="app p22-railed" style="--side-w:240px">
+        <x-titlebar branch="feat/login-form" ahead="2"></x-titlebar>
+        <div class="app-body">
+          <nav class="p22-rail"><div class="p22-ri-btn" title="모든 작업 공간 개요 ⌃⌘W" aria-label="모든 작업 공간 개요"><i data-lucide="layout-grid" class="i14"></i></div><span class="p22-rail-sep"></span><div class="p22-ri active" style="--ws:var(--p22-ws-1)" title="feat/login-form · 활성" aria-label="feat/login-form · 활성">FL</div><span class="spacer"></span><div class="p22-ri-btn" title="새 작업 공간 ⌥⌘N" aria-label="새 작업 공간"><i data-lucide="plus" class="i14"></i></div></nav>
+          <x-activitybar active="git" git="3"></x-activitybar>
+          <x-explorer></x-explorer>
+          <section class="chat">
+            <div class="chat-header">
+              <span class="title">feat/login-form 병합 준비</span>
+              <span class="pill"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+              <div class="tb-group">
+                <div class="icon-btn" title="대화 목록" aria-label="대화 목록"><i data-lucide="messages-square"></i></div>
+                <div class="icon-btn" title="새 대화" aria-label="새 대화"><i data-lucide="message-square-plus"></i></div>
+              </div>
+            </div>
+            <div class="messages">
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="md"><p>증거 2건 수집 완료. PR을 만들 준비가 됐습니다.</p></div>
+                <div style="background:var(--bg-window);border:1px solid var(--accent);border-radius:var(--radius-md);padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3);margin-top:var(--space-2)">
+                  <div style="font:600 14px/20px var(--font-ui);display:flex;align-items:center;gap:var(--space-2)"><i data-lucide="git-merge" style="color:var(--accent)"></i>PR 미리보기</div>
+                  <div style="font:400 13px/18px var(--font-ui);color:var(--text-secondary)"><b style="color:var(--text-primary)">feat: JWT 기반 로그인 폼 구현</b></div>
+                  <div style="font:400 12px/18px var(--font-ui);color:var(--text-secondary);background:var(--bg-surface-sunken);border-radius:var(--radius-sm);padding:var(--space-3)">
+                    <div style="margin-bottom:var(--space-2);font-weight:600;color:var(--text-primary)">증거 표</div>
+                    <table style="width:100%;border-collapse:collapse;font:400 11px/16px var(--font-mono)">
+                      <tr style="border-bottom:1px solid var(--separator)"><th style="text-align:left;padding:var(--space-1) var(--space-2);color:var(--text-tertiary)">종류</th><th style="text-align:left;padding:var(--space-1) var(--space-2);color:var(--text-tertiary)">결과</th><th style="text-align:left;padding:var(--space-1) var(--space-2);color:var(--text-tertiary)">커밋</th></tr>
+                      <tr><td style="padding:var(--space-1) var(--space-2)"><span class="p22-sym obs">■</span> typecheck</td><td style="padding:var(--space-1) var(--space-2);color:var(--success)">통과</td><td style="padding:var(--space-1) var(--space-2)"><span class="p22-cchip" style="font-size:10px">a1b2c3d</span></td></tr>
+                      <tr><td style="padding:var(--space-1) var(--space-2)"><span class="p22-sym obs">■</span> test -- auth</td><td style="padding:var(--space-1) var(--space-2);color:var(--success)">12/12 통과</td><td style="padding:var(--space-1) var(--space-2)"><span class="p22-cchip" style="font-size:10px">a1b2c3d</span></td></tr>
+                    </table>
+                  </div>
+                  <div style="display:flex;gap:var(--space-3)">
+                    <button class="btn accent">PR 만들기</button>
+                    <button class="btn secondary">취소</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="p22-fb">
+              <span class="p22-fb-step done"><i data-lucide="check"></i>요청</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>작업</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>증거 2/2</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step active"><i data-lucide="circle-dot"></i>PR</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">리뷰</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">판정</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">병합</span>
+              <span class="p22-fb-spacer"></span>
+              <span class="p22-risk r3"><i data-lucide="shield-alert" style="width:11px;height:11px"></i>위험 3</span>
+            </div>
+            <x-composer></x-composer>
+          </section>
+          <div class="main" style="display:flex;flex-direction:column;overflow:hidden">
+            <div class="p22-review" style="flex:1;overflow:auto">
+            <div class="p22-review-tabs">
+              <div class="p22-review-tab active"><i data-lucide="git-branch" style="width:14px;height:14px"></i>Git</div>
+              <div class="p22-review-tab">판단 근거</div>
+            </div>
+            <div class="p22-review-body">
+              <div class="p22-review-section">PR 미리보기</div>
+              <div style="display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--bg-window);border-radius:var(--radius-md);border:1px solid var(--accent)">
+                <i data-lucide="git-merge" style="color:var(--accent);flex-shrink:0;margin-top:2px"></i>
+                <div>
+                  <div style="font:600 13px/18px var(--font-ui)">feat: JWT 기반 로그인 폼 구현</div>
+                  <div style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary);margin-top:var(--space-1)">main ← feat/login-form · ↑2 커밋</div>
+                </div>
+              </div>
+              <div class="p22-review-section">증거 슬롯 (2/2)</div>
+              <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+                <div style="display:flex;align-items:center;gap:var(--space-2);font:400 12px/16px var(--font-ui)"><i data-lucide="circle-check" style="width:12px;height:12px;color:var(--success)"></i><span class="p22-sym obs">■</span>typecheck 통과 <span class="p22-cchip" style="font-size:10px">a1b2c3d</span></div>
+                <div style="display:flex;align-items:center;gap:var(--space-2);font:400 12px/16px var(--font-ui)"><i data-lucide="circle-check" style="width:12px;height:12px;color:var(--success)"></i><span class="p22-sym obs">■</span>테스트 12/12 통과 <span class="p22-cchip" style="font-size:10px">a1b2c3d</span></div>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+        <x-statusbar state="normal" five="22" week="15" ctx="38" cost="0.61"></x-statusbar>
+        <div class="p22-ctx" style="--ws:var(--p22-ws-1)"></div>
+      </div>
+      <div class="notes"><p><b>상황</b>: PR 만들기 버튼 표시. 클릭 시 증거 표가 PR 본문에 삽입됨. Q-5 적용: 증거는 커밋 아래에 표시.</p></div>
+      <span class="pin" style="left:296px;top:380px">1</span>
+    </div>
+
+    <!-- ⑤ 리뷰 계획 -->
+    <div class="frame" data-name="22-B-05 ⑤ 리뷰 계획 · 스킬 선택" data-prd="PR-05, CR-01" style="width:1440px;height:900px">
+      <div class="app p22-railed" style="--side-w:240px">
+        <x-titlebar branch="feat/login-form" ahead="2"></x-titlebar>
+        <div class="app-body">
+          <nav class="p22-rail"><div class="p22-ri-btn" title="모든 작업 공간 개요 ⌃⌘W" aria-label="모든 작업 공간 개요"><i data-lucide="layout-grid" class="i14"></i></div><span class="p22-rail-sep"></span><div class="p22-ri active" style="--ws:var(--p22-ws-1)" title="feat/login-form · 활성" aria-label="feat/login-form · 활성">FL</div><span class="spacer"></span><div class="p22-ri-btn" title="새 작업 공간 ⌥⌘N" aria-label="새 작업 공간"><i data-lucide="plus" class="i14"></i></div></nav>
+          <x-activitybar active="git" git="3"></x-activitybar>
+          <x-explorer></x-explorer>
+          <section class="chat">
+            <div class="chat-header">
+              <span class="title">feat/login-form 병합 준비</span>
+              <span class="pill"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+              <div class="tb-group">
+                <div class="icon-btn" title="대화 목록" aria-label="대화 목록"><i data-lucide="messages-square"></i></div>
+                <div class="icon-btn" title="새 대화" aria-label="새 대화"><i data-lucide="message-square-plus"></i></div>
+              </div>
+            </div>
+            <div class="messages">
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="md"><p>PR #42 생성 완료. 위험도 3이므로 보안·코드·성능 리뷰를 제안합니다. 계획을 확인하고 [리뷰 시작]을 눌러 주세요.</p></div>
+                <div class="p22-rplan" style="margin-top:var(--space-2)">
+                  <div class="p22-rplan-head">
+                    <div class="p22-rplan-title"><i data-lucide="cpu" style="width:14px;height:14px;color:var(--info)"></i>리뷰 계획 · PR #42</div>
+                    <button class="btn sm secondary">바꾸기</button>
+                  </div>
+                  <div class="p22-rplan-row">
+                    <span class="p22-rplan-skill">security-review</span>
+                    <span class="p22-rplan-scope">src/api/auth.mts</span>
+                    <span class="p22-sym rule" style="margin-left:auto">▲</span>
+                  </div>
+                  <div class="p22-rplan-row">
+                    <span class="p22-rplan-skill">code-review</span>
+                    <span class="p22-rplan-scope">src/components/, src/hooks/</span>
+                    <span class="p22-sym rule" style="margin-left:auto">▲</span>
+                  </div>
+                  <div class="p22-rplan-row">
+                    <span class="p22-rplan-skill ai">perf-review</span>
+                    <span class="p22-rplan-scope">전체</span>
+                    <span class="p22-sym ai" style="margin-left:auto">◆</span>
+                  </div>
+                  <div style="padding:var(--space-3) var(--space-4);display:flex;gap:var(--space-3);border-top:1px solid var(--separator)">
+                    <button class="btn accent">리뷰 시작</button>
+                    <button class="btn sm plain"><i data-lucide="minus" class="i12"></i>스킵</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="p22-fb">
+              <span class="p22-fb-step done"><i data-lucide="check"></i>요청</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>작업</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>증거 2/2</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>PR #42</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step active"><i data-lucide="circle-dot"></i>리뷰 <span style="color:var(--text-tertiary);font-weight:400">계획</span></span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">판정</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">병합</span>
+              <span class="p22-fb-spacer"></span>
+              <span class="p22-risk r3"><i data-lucide="shield-alert" style="width:11px;height:11px"></i>위험 3</span>
+            </div>
+            <x-composer></x-composer>
+          </section>
+          <div class="main" style="display:flex;flex-direction:column;overflow:hidden">
+            <div class="p22-review" style="flex:1;overflow:auto">
+            <div class="p22-review-tabs">
+              <div class="p22-review-tab active"><i data-lucide="git-branch" style="width:14px;height:14px"></i>Git</div>
+              <div class="p22-review-tab">판단 근거</div>
+            </div>
+            <div class="p22-review-body">
+              <div class="p22-review-section">PR</div>
+              <div style="display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--bg-window);border-radius:var(--radius-md);border:1px solid var(--separator)">
+                <i data-lucide="git-merge" style="color:var(--success);flex-shrink:0;margin-top:2px"></i>
+                <div>
+                  <div style="font:600 13px/18px var(--font-ui)">feat: JWT 기반 로그인 폼 구현</div>
+                  <div style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary);margin-top:var(--space-1)">PR #42 · main ← feat/login-form</div>
+                </div>
+              </div>
+              <div class="p22-review-section">리뷰 계획</div>
+              <div class="p22-rplan">
+                <div class="p22-rplan-row" style="border-top:none">
+                  <span class="p22-rplan-skill">security-review</span><span class="p22-rplan-scope" style="margin-left:auto">auth.mts</span>
+                </div>
+                <div class="p22-rplan-row"><span class="p22-rplan-skill">code-review</span><span class="p22-rplan-scope" style="margin-left:auto">전체</span></div>
+                <div class="p22-rplan-row"><span class="p22-rplan-skill ai">perf-review</span><span class="p22-rplan-scope" style="margin-left:auto">전체</span></div>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+        <x-statusbar state="normal" five="22" week="15" ctx="42" cost="0.73"></x-statusbar>
+        <div class="p22-ctx" style="--ws:var(--p22-ws-1)"></div>
+      </div>
+      <div class="notes"><p><b>상황</b>: PR 생성 직후 리뷰 계획 카드 자동 제시 (Q-3: 즉시 시작). [바꾸기]로 스킬 변경 가능. Q-4: [스킵]으로 건너뛰기 허용.</p></div>
+      <span class="pin" style="left:296px;top:380px">1</span>
+    </div>
+
+    <!-- ⑥ AI 리뷰 -->
+    <div class="frame" data-name="22-B-06 ⑥ AI 리뷰 · 스킬 진행 + 내 차례" data-prd="CR-01, CR-02" style="width:1440px;height:900px">
+      <div class="app p22-railed" style="--side-w:240px">
+        <x-titlebar branch="feat/login-form" ahead="2"></x-titlebar>
+        <div class="app-body">
+          <nav class="p22-rail"><div class="p22-ri-btn" title="모든 작업 공간 개요 ⌃⌘W" aria-label="모든 작업 공간 개요"><i data-lucide="layout-grid" class="i14"></i></div><span class="p22-rail-sep"></span><div class="p22-ri active" style="--ws:var(--p22-ws-1)" title="feat/login-form · 활성" aria-label="feat/login-form · 활성">FL</div><span class="spacer"></span><div class="p22-ri-btn" title="새 작업 공간 ⌥⌘N" aria-label="새 작업 공간"><i data-lucide="plus" class="i14"></i></div></nav>
+          <x-activitybar active="git" git="3"></x-activitybar>
+          <x-explorer></x-explorer>
+          <section class="chat">
+            <div class="chat-header">
+              <span class="title">feat/login-form 병합 준비</span>
+              <span class="pill"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+              <div class="tb-group">
+                <div class="icon-btn" title="대화 목록" aria-label="대화 목록"><i data-lucide="messages-square"></i></div>
+                <div class="icon-btn" title="새 대화" aria-label="새 대화"><i data-lucide="message-square-plus"></i></div>
+              </div>
+            </div>
+            <div class="messages">
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+                  <div class="job-row"><i data-lucide="cpu" style="width:14px;height:14px;color:var(--success)"></i><span class="tname">security-review</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><span style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary)">발견 2건</span></div>
+                  <div class="job-row"><i data-lucide="cpu" style="width:14px;height:14px;color:var(--success)"></i><span class="tname">code-review</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><span style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary)">발견 1건</span></div>
+                  <div class="job-row"><i data-lucide="cpu" style="width:14px;height:14px;color:var(--accent)"></i><span class="tname">perf-review</span><span class="spinner" style="width:12px;height:12px"></span></div>
+                </div>
+                <div class="md" style="margin-top:var(--space-3)"><p>security-review, code-review 완료. perf-review 진행 중 (3/3)…</p></div>
+              </div>
+              <div class="p22-my-turn" style="margin-top:var(--space-2)">
+                <i data-lucide="eye" style="width:16px;height:16px"></i>
+                리뷰 완료 · 발견 3건 · 판단해 주세요
+                <button class="btn sm accent" style="margin-left:auto">판단 패널 열기</button>
+              </div>
+            </div>
+            <div class="p22-fb">
+              <span class="p22-fb-step done"><i data-lucide="check"></i>요청</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>작업</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>증거 2/2</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>PR #42</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>리뷰 3/3</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step active"><i data-lucide="eye"></i>판정 · 내 차례</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">병합</span>
+              <span class="p22-fb-spacer"></span>
+              <span class="p22-risk r3"><i data-lucide="shield-alert" style="width:11px;height:11px"></i>위험 3</span>
+            </div>
+            <x-composer></x-composer>
+          </section>
+          <div class="main" style="display:flex;flex-direction:column;overflow:hidden">
+            <div class="p22-review" style="flex:1;overflow:auto">
+            <div class="p22-review-tabs">
+              <div class="p22-review-tab active">판단 근거 <span class="count-badge">3</span></div>
+              <div class="p22-review-tab"><i data-lucide="git-branch" style="width:14px;height:14px"></i>Git</div>
+            </div>
+            <div class="p22-review-body">
+              <div class="p22-review-section">발견 사항 (3건)</div>
+              <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+                <div class="p22-vrow crit">
+                  <div class="p22-vrow-label"><span class="p22-sym rule">▲</span><span class="p22-cchip pre" style="font-size:10px">커밋 전</span></div>
+                  <div class="p22-vrow-body">
+                    <div class="p22-vrow-title">JWT 시크릿 하드코딩</div>
+                    <div class="p22-vrow-evid">auth.mts:14 · <span class="p22-sym rule">▲</span> SEC-02</div>
+                    <div class="p22-vrow-actions"><button class="btn sm danger">고침</button><button class="btn sm secondary">기각</button><button class="btn sm plain">나중</button></div>
+                  </div>
+                </div>
+                <div class="p22-vrow warn">
+                  <div class="p22-vrow-label"><span class="p22-sym ai">◆</span><span class="p22-cchip" style="font-size:10px">a1b2c3d</span></div>
+                  <div class="p22-vrow-body">
+                    <div class="p22-vrow-title">에러 메시지 과노출</div>
+                    <div class="p22-vrow-evid">auth.mts:28 · <span class="p22-sym ai">◆</span> perf-review 추론</div>
+                    <div class="p22-vrow-actions"><button class="btn sm secondary">고침</button><button class="btn sm plain">기각</button><button class="btn sm plain">나중</button></div>
+                  </div>
+                </div>
+                <div class="p22-vrow ok">
+                  <div class="p22-vrow-label"><span class="p22-sym obs">■</span><span class="p22-cchip" style="font-size:10px">a1b2c3d</span></div>
+                  <div class="p22-vrow-body">
+                    <div class="p22-vrow-title">LoginForm 타입 안전</div>
+                    <div class="p22-vrow-evid">LoginForm.tsx · <span class="p22-sym obs">■</span> typecheck 통과</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+        <x-statusbar state="normal" five="35" week="22" ctx="55" cost="1.24"></x-statusbar>
+        <div class="p22-ctx" style="--ws:var(--p22-ws-1)"></div>
+      </div>
+      <div class="notes"><p><b>상황</b>: 리뷰 3/3 완료 → 흐름 밴드가 '판정·내 차례'로 전환. 판단 근거 패널에 발견 3건. 사람이 각 발견에 고침/기각/나중 선택.</p><p><b>읽기 전용 배너</b>: 리뷰 탭에서 편집 시도 시 표시 (22-C-10 참조).</p></div>
+      <span class="pin" style="left:296px;top:820px">1</span>
+      <span class="pin" style="left:936px;top:50px">2</span>
+    </div>
+
+  </section>
+
+  <!-- 22-B-07~10 -->
+  <section class="group" data-title="22-B (계속) ⑦ 판단 ~ ⑩ 병합 뒤" data-desc="판단, 수정·재리뷰, 병합, 모니터링">
+
+    <!-- ⑦ 판단 -->
+    <div class="frame" data-name="22-B-07 ⑦ 판단 · 발견 처리 + 수정 대화" data-prd="CR-03, CR-04" style="width:1440px;height:900px">
+      <div class="app p22-railed" style="--side-w:240px">
+        <x-titlebar branch="feat/login-form" ahead="2" protected></x-titlebar>
+        <div class="app-body">
+          <nav class="p22-rail"><div class="p22-ri-btn" title="모든 작업 공간 개요 ⌃⌘W" aria-label="모든 작업 공간 개요"><i data-lucide="layout-grid" class="i14"></i></div><span class="p22-rail-sep"></span><div class="p22-ri active" style="--ws:var(--p22-ws-1)" title="feat/login-form · 활성" aria-label="feat/login-form · 활성">FL</div><span class="spacer"></span><div class="p22-ri-btn" title="새 작업 공간 ⌥⌘N" aria-label="새 작업 공간"><i data-lucide="plus" class="i14"></i></div></nav>
+          <x-activitybar active="git" git="3"></x-activitybar>
+          <x-explorer></x-explorer>
+          <section class="chat">
+            <div class="chat-header">
+              <span class="title">feat/login-form 병합 준비</span>
+              <span class="pill"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+              <div class="tb-group">
+                <div class="icon-btn" title="대화 목록" aria-label="대화 목록"><i data-lucide="messages-square"></i></div>
+                <div class="icon-btn" title="새 대화" aria-label="새 대화"><i data-lucide="message-square-plus"></i></div>
+              </div>
+            </div>
+            <div class="messages">
+              <div class="msg-user">JWT 시크릿 고쳐줘. 에러 노출 건은 기각할게 — 내부 도구라 괜찮아.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="md"><p>JWT 시크릿을 환경변수로 이동합니다.</p></div>
+                <div class="tool r3">
+                  <div class="tool-head"><i data-lucide="pencil" class="i14"></i><span class="tname">Edit</span><span class="target">src/api/auth.mts</span><span class="stat"><span class="c-success">+2</span> <span class="c-danger">−1</span></span><span class="p22-evid-mark">■ 증거로 기록</span><i data-lucide="chevron-right" class="chev"></i></div>
+                </div>
+                <div class="md"><p>수정 완료. 에러 노출 건은 사유를 기록하겠습니다: <em>내부 도구 · 외부 노출 없음</em>.</p></div>
+              </div>
+            </div>
+            <div class="p22-fb">
+              <span class="p22-fb-step done"><i data-lucide="check"></i>요청</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>작업</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>증거</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>PR #42</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>리뷰</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step active"><i data-lucide="eye"></i>판정 1라운드</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">병합</span>
+              <span class="p22-fb-spacer"></span>
+              <span class="p22-risk r3"><i data-lucide="shield-alert" style="width:11px;height:11px"></i>위험 3</span>
+            </div>
+            <x-composer></x-composer>
+          </section>
+          <div class="main" style="display:flex;flex-direction:column;overflow:hidden">
+            <div class="p22-review" style="flex:1;overflow:auto">
+            <div class="p22-review-tabs">
+              <div class="p22-review-tab active">판단 근거 <span class="count-badge">1</span></div>
+              <div class="p22-review-tab"><i data-lucide="git-branch" style="width:14px;height:14px"></i>Git</div>
+            </div>
+            <div class="p22-review-body">
+              <div class="p22-review-section">처리 중</div>
+              <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+                <div class="p22-vrow crit" style="opacity:.5">
+                  <div class="p22-vrow-label"><span class="p22-sym obs">■</span><span class="p22-cchip" style="font-size:10px">b3c4d5e</span></div>
+                  <div class="p22-vrow-body"><div class="p22-vrow-title" style="text-decoration:line-through">JWT 시크릿 하드코딩</div><div class="p22-vrow-evid"><span class="pill success" style="font-size:10px">고침 완료</span></div></div>
+                </div>
+                <div class="p22-vrow warn" style="opacity:.5">
+                  <div class="p22-vrow-label"><span class="p22-sym human">●</span></div>
+                  <div class="p22-vrow-body"><div class="p22-vrow-title" style="text-decoration:line-through">에러 메시지 과노출</div><div class="p22-vrow-evid"><span class="pill warning" style="font-size:10px">기각됨</span> 내부 도구</div></div>
+                </div>
+                <div class="p22-vrow ok">
+                  <div class="p22-vrow-label"><span class="p22-sym obs">■</span><span class="p22-cchip" style="font-size:10px">a1b2c3d</span></div>
+                  <div class="p22-vrow-body"><div class="p22-vrow-title">LoginForm 타입 안전</div><div class="p22-vrow-actions"><button class="btn sm plain" style="font-size:11px">확인</button></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+        <x-statusbar state="normal" five="40" week="25" ctx="60" cost="1.56"></x-statusbar>
+        <div class="p22-ctx" style="--ws:var(--p22-ws-1)"></div>
+      </div>
+      <div class="notes"><p><b>상황</b>: 고침 → 커밋 후 발견 행에 성공 칩 표시. 기각 항목은 사유 기록 후 취소선. Q-1: 사실 기반 차단만 허용.</p></div>
+    </div>
+
+    <!-- ⑧ 수정·재리뷰 -->
+    <div class="frame" data-name="22-B-08 ⑧ 수정·재리뷰 · 수렴 대시보드" data-prd="CR-05, CR-06" style="width:1440px;height:900px">
+      <div class="app p22-railed" style="--side-w:240px">
+        <x-titlebar branch="feat/login-form" ahead="3"></x-titlebar>
+        <div class="app-body">
+          <nav class="p22-rail"><div class="p22-ri-btn" title="모든 작업 공간 개요 ⌃⌘W" aria-label="모든 작업 공간 개요"><i data-lucide="layout-grid" class="i14"></i></div><span class="p22-rail-sep"></span><div class="p22-ri active" style="--ws:var(--p22-ws-1)" title="feat/login-form · 활성" aria-label="feat/login-form · 활성">FL</div><span class="spacer"></span><div class="p22-ri-btn" title="새 작업 공간 ⌥⌘N" aria-label="새 작업 공간"><i data-lucide="plus" class="i14"></i></div></nav>
+          <x-activitybar active="git" git="1"></x-activitybar>
+          <x-explorer></x-explorer>
+          <section class="chat">
+            <div class="chat-header">
+              <span class="title">feat/login-form 병합 준비</span>
+              <span class="pill"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+              <div class="tb-group">
+                <div class="icon-btn" title="대화 목록" aria-label="대화 목록"><i data-lucide="messages-square"></i></div>
+                <div class="icon-btn" title="새 대화" aria-label="새 대화"><i data-lucide="message-square-plus"></i></div>
+              </div>
+            </div>
+            <div class="messages">
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="md"><p>수정 후 재리뷰 완료. 발견이 2라운드째 같은 항목을 계속 지적하고 있어 수렴 대시보드를 보여드립니다.</p></div>
+                <div class="p22-conv" style="margin-top:var(--space-2)">
+                  <div class="p22-conv-title"><i data-lucide="activity" style="width:16px;height:16px;color:var(--warning)"></i>수렴 대시보드</div>
+                  <div class="p22-conv-rounds">
+                    <div class="p22-conv-round"><div class="p22-conv-dots"><span class="p22-dot crit"></span><span class="p22-dot warn"></span><span class="p22-dot ok"></span></div><div class="p22-conv-label">라운드 1</div></div>
+                    <div style="display:flex;align-items:center;color:var(--text-tertiary);font-size:14px">›</div>
+                    <div class="p22-conv-round"><div class="p22-conv-dots"><span class="p22-dot warn"></span><span class="p22-dot warn"></span><span class="p22-dot ok"></span></div><div class="p22-conv-label">라운드 2</div></div>
+                    <div style="display:flex;align-items:center;color:var(--text-tertiary);font-size:14px">›</div>
+                    <div class="p22-conv-round"><div class="p22-conv-dots"><span class="p22-dot empty"></span><span class="p22-dot empty"></span><span class="p22-dot empty"></span></div><div class="p22-conv-label">라운드 3</div></div>
+                  </div>
+                </div>
+                <div class="p22-interv" style="margin-top:var(--space-3)">
+                  <i data-lucide="triangle-alert"></i>
+                  <div class="p22-interv-body">
+                    <div class="p22-interv-title">같은 항목 반복 감지 · 개입 권장</div>
+                    <div class="p22-interv-desc">2라운드 연속 동일 발견이 남아 있습니다. 직접 판단하거나 추가 지침을 주세요.</div>
+                    <div style="display:flex;gap:var(--space-2)"><button class="btn sm warning">판단하기</button><button class="btn sm plain">계속 진행</button></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="p22-fb">
+              <span class="p22-fb-step done"><i data-lucide="check"></i>요청</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>작업</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>증거</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>PR #42</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>리뷰 2/3</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step active"><i data-lucide="eye"></i>판정 2라운드</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step">병합</span>
+              <span class="p22-fb-spacer"></span>
+              <span class="p22-risk r3"><i data-lucide="shield-alert" style="width:11px;height:11px"></i>위험 3</span>
+            </div>
+            <x-composer><div class="field">추가 지침 입력…</div></x-composer>
+          </section>
+          <div class="main" style="display:flex;flex-direction:column;overflow:hidden">
+            <div class="p22-review" style="flex:1;overflow:auto">
+            <div class="p22-review-tabs">
+              <div class="p22-review-tab active">판단 근거 <span class="count-badge" style="background:var(--warning)">2</span></div>
+              <div class="p22-review-tab"><i data-lucide="git-branch" style="width:14px;height:14px"></i>Git</div>
+            </div>
+            <div class="p22-review-body">
+              <div class="p22-review-section">반복 발견</div>
+              <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+                <div class="p22-vrow warn">
+                  <div class="p22-vrow-label"><span class="p22-sym rule">▲</span></div>
+                  <div class="p22-vrow-body"><div class="p22-vrow-title">토큰 만료 처리 없음</div><div class="p22-vrow-evid">auth.mts · 2라운드 반복</div><div class="p22-vrow-actions"><button class="btn sm secondary">고침</button><button class="btn sm plain">기각</button></div></div>
+                </div>
+                <div class="p22-vrow warn">
+                  <div class="p22-vrow-label"><span class="p22-sym ai">◆</span></div>
+                  <div class="p22-vrow-body"><div class="p22-vrow-title">리프레시 토큰 미구현</div><div class="p22-vrow-evid">auth.mts · 2라운드 반복</div><div class="p22-vrow-actions"><button class="btn sm secondary">고침</button><button class="btn sm plain">기각</button></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+        <x-statusbar state="normal" five="52" week="30" ctx="70" cost="2.10"></x-statusbar>
+        <div class="p22-ctx" style="--ws:var(--p22-ws-1)"></div>
+      </div>
+      <div class="notes"><p><b>상황</b>: 2라운드 반복 감지 → 개입 카드 표시. 수렴 대시보드에서 라운드별 발견 경향 시각화.</p></div>
+    </div>
+
+    <!-- ⑨ 병합 -->
+    <div class="frame" data-name="22-B-09 ⑨ 병합 · 병합 시트" data-prd="GT-15, PR-07" style="width:1440px;height:900px">
+      <div class="app p22-railed" style="--side-w:240px">
+        <x-titlebar branch="feat/login-form" ahead="3"></x-titlebar>
+        <div class="app-body">
+          <nav class="p22-rail"><div class="p22-ri-btn" title="모든 작업 공간 개요 ⌃⌘W" aria-label="모든 작업 공간 개요"><i data-lucide="layout-grid" class="i14"></i></div><span class="p22-rail-sep"></span><div class="p22-ri active" style="--ws:var(--p22-ws-1)" title="feat/login-form · 활성" aria-label="feat/login-form · 활성">FL</div><span class="spacer"></span><div class="p22-ri-btn" title="새 작업 공간 ⌥⌘N" aria-label="새 작업 공간"><i data-lucide="plus" class="i14"></i></div></nav>
+          <x-activitybar active="git" git="0"></x-activitybar>
+          <x-explorer></x-explorer>
+          <section class="chat">
+            <div class="chat-header">
+              <span class="title">feat/login-form 병합 준비</span>
+              <span class="pill"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+              <div class="tb-group">
+                <div class="icon-btn" title="대화 목록" aria-label="대화 목록"><i data-lucide="messages-square"></i></div>
+                <div class="icon-btn" title="새 대화" aria-label="새 대화"><i data-lucide="message-square-plus"></i></div>
+              </div>
+            </div>
+            <div class="messages">
+              <div class="msg-user">모든 발견 처리 완료. 병합해줘.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="md"><p>병합 시트를 확인해 주세요.</p></div>
+                <div class="p22-ms" style="margin-top:var(--space-2)">
+                  <div class="p22-ms-head"><i data-lucide="git-merge" style="color:var(--success)"></i><div class="p22-ms-title">병합 준비 완료</div><span class="p22-risk r3" style="font-size:10px">위험 3</span></div>
+                  <div class="p22-ms-row pass"><i data-lucide="circle-check"></i><span class="p22-ms-label">리뷰 완료 (3/3 스킬)</span></div>
+                  <div class="p22-ms-row pass"><i data-lucide="circle-check"></i><span class="p22-ms-label">발견 처리 (고침 1, 기각 2)</span></div>
+                  <div class="p22-ms-row pass"><i data-lucide="circle-check"></i><span class="p22-ms-label">증거 2건 · typecheck + 테스트</span></div>
+                  <div class="p22-ms-row warn"><i data-lucide="triangle-alert"></i><span class="p22-ms-label">위험 파일 포함 · <code style="font-size:11px;font-family:var(--font-mono)">auth.mts</code> (위험 3)</span></div>
+                  <div class="p22-ms-row pass"><i data-lucide="circle-check"></i><span class="p22-ms-label">CI 대기 없음</span></div>
+                  <div class="p22-ms-foot">
+                    <button class="btn secondary">취소</button>
+                    <button class="btn accent"><i data-lucide="git-merge" style="width:14px;height:14px"></i>병합 실행</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="p22-fb">
+              <span class="p22-fb-step done"><i data-lucide="check"></i>요청</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>작업</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>증거</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>PR #42</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>리뷰</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>판정</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step active"><i data-lucide="git-merge"></i>병합</span>
+              <span class="p22-fb-spacer"></span>
+              <span class="p22-risk r3"><i data-lucide="shield-alert" style="width:11px;height:11px"></i>위험 3</span>
+            </div>
+            <x-composer></x-composer>
+          </section>
+          <div class="main" style="display:flex;flex-direction:column;overflow:hidden">
+            <div class="p22-review" style="flex:1;overflow:auto">
+            <div class="p22-review-tabs">
+              <div class="p22-review-tab active"><i data-lucide="git-branch" style="width:14px;height:14px"></i>Git</div>
+              <div class="p22-review-tab">판단 근거</div>
+            </div>
+            <div class="p22-review-body">
+              <div class="p22-review-section">병합 요약</div>
+              <div style="display:flex;flex-direction:column;gap:var(--space-2);font:400 12px/18px var(--font-ui)">
+                <div style="display:flex;align-items:center;gap:var(--space-2)"><i data-lucide="git-merge" style="width:12px;height:12px;color:var(--success)"></i>PR #42 → main</div>
+                <div style="display:flex;align-items:center;gap:var(--space-2)"><i data-lucide="git-commit-horizontal" style="width:12px;height:12px;color:var(--text-tertiary)"></i>커밋 3개 · ↑3 ↓0</div>
+                <div style="display:flex;align-items:center;gap:var(--space-2)"><span class="p22-sym rule">▲</span>위험 파일 1개 — 본인 확인 필요</div>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+        <x-statusbar state="normal" five="58" week="35" ctx="75" cost="2.45"></x-statusbar>
+        <div class="p22-ctx" style="--ws:var(--p22-ws-1)"></div>
+      </div>
+      <div class="notes"><p><b>상황</b>: 모든 발견 처리 완료. 병합 시트 표시. 위험 파일 경고 행은 주의만 표시 (차단 아님). [병합 실행] 클릭 시 처리됨.</p></div>
+      <span class="pin" style="left:296px;top:380px">1</span>
+    </div>
+
+    <!-- ⑩ 병합 뒤 -->
+    <div class="frame" data-name="22-B-10 ⑩ 병합 뒤 · 7일 모니터링 + 규칙 승격" data-prd="PR-06" style="width:1440px;height:900px">
+      <div class="app p22-railed" style="--side-w:240px">
+        <x-titlebar branch="main" ahead="0"></x-titlebar>
+        <div class="app-body">
+          <nav class="p22-rail"><div class="p22-ri-btn" title="모든 작업 공간 개요 ⌃⌘W" aria-label="모든 작업 공간 개요"><i data-lucide="layout-grid" class="i14"></i></div><span class="p22-rail-sep"></span><div class="p22-ri active" style="--ws:var(--p22-ws-1)" title="feat/login-form · 활성" aria-label="feat/login-form · 활성">FL</div><span class="spacer"></span><div class="p22-ri-btn" title="새 작업 공간 ⌥⌘N" aria-label="새 작업 공간"><i data-lucide="plus" class="i14"></i></div></nav>
+          <x-activitybar active="git" git="0"></x-activitybar>
+          <x-explorer></x-explorer>
+          <section class="chat">
+            <div class="chat-header">
+              <span class="title">feat/login-form 병합 준비</span>
+              <span class="pill success"><i data-lucide="git-merge" class="i12"></i>병합 완료</span>
+              <div class="tb-group">
+                <div class="icon-btn" title="대화 목록" aria-label="대화 목록"><i data-lucide="messages-square"></i></div>
+                <div class="icon-btn" title="새 대화" aria-label="새 대화"><i data-lucide="message-square-plus"></i></div>
+              </div>
+            </div>
+            <div class="messages">
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="md"><p>PR #42 병합 완료. 7일 모니터링을 시작합니다.</p></div>
+                <div class="p22-monitor" style="margin-top:var(--space-2)">
+                  <i data-lucide="eye" style="width:16px;height:16px"></i>
+                  <span>7일 모니터링 중</span>
+                  <span class="p22-monitor-days">D+1</span>
+                  <span style="flex:1"></span>
+                  <span style="font:400 12px/16px var(--font-ui);color:var(--success)">이상 없음</span>
+                </div>
+                <div class="p22-promo" style="margin-top:var(--space-3)">
+                  <i data-lucide="badge-check"></i>
+                  <div class="p22-promo-body">
+                    <div class="p22-promo-title">규칙 승격 제안</div>
+                    <div class="p22-promo-desc">이번 리뷰에서 JWT 시크릿 규칙(SEC-02)이 2번 적용됐습니다. 프로젝트 규칙으로 승격하면 다음 PR부터 자동 감지됩니다.</div>
+                    <div class="p22-promo-actions">
+                      <button class="btn sm accent">규칙으로 승격</button>
+                      <button class="btn sm plain">나중에</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="p22-fb">
+              <span class="p22-fb-step done"><i data-lucide="check"></i>요청</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>작업</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>증거</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>PR #42</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>리뷰</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>판정</span>
+              <span class="p22-fb-sep">›</span>
+              <span class="p22-fb-step done"><i data-lucide="check"></i>병합</span>
+              <span class="p22-fb-spacer"></span>
+              <span class="p22-monitor" style="font-size:11px;padding:2px var(--space-3);border-radius:var(--radius-sm)"><i data-lucide="eye" style="width:11px;height:11px"></i>모니터링 D+1</span>
+            </div>
+            <x-composer><div class="field">다음 작업 입력…</div></x-composer>
+          </section>
+          <div class="main" style="display:flex;flex-direction:column;overflow:hidden">
+            <div class="p22-review" style="flex:1;overflow:auto">
+            <div class="p22-review-tabs">
+              <div class="p22-review-tab active"><i data-lucide="git-branch" style="width:14px;height:14px"></i>Git</div>
+              <div class="p22-review-tab">판단 근거</div>
+            </div>
+            <div class="p22-review-body">
+              <div class="p22-review-section">병합 완료</div>
+              <div style="display:flex;flex-direction:column;gap:var(--space-2);font:400 12px/18px var(--font-ui)">
+                <div style="display:flex;align-items:center;gap:var(--space-2)"><i data-lucide="circle-check" style="width:12px;height:12px;color:var(--success)"></i>PR #42 main으로 병합</div>
+                <div style="display:flex;align-items:center;gap:var(--space-2)"><i data-lucide="history" style="width:12px;height:12px;color:var(--text-tertiary)"></i>2026-11-11 오후 2:34</div>
+              </div>
+              <div class="p22-review-section">규칙 승격 대기</div>
+              <div style="display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--accent-subtle);border-radius:var(--radius-md);border:1px solid var(--accent)">
+                <i data-lucide="badge-check" style="color:var(--accent);flex-shrink:0;margin-top:2px"></i>
+                <div style="font:400 12px/18px var(--font-ui);color:var(--text-secondary)">SEC-02 JWT 시크릿 규칙 → 프로젝트 규칙으로 승격 가능</div>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+        <x-statusbar state="normal" five="60" week="37" ctx="80" cost="2.68"></x-statusbar>
+        <div class="p22-ctx" style="--ws:var(--p22-ws-1)"></div>
+      </div>
+      <div class="notes"><p><b>상황</b>: 병합 완료. 흐름 밴드가 모두 done. 모니터링 밴드와 규칙 승격 카드 표시. D+1~D+7 동안 이상 감지 시 알림.</p></div>
+      <span class="pin" style="left:296px;top:380px">1</span>
+    </div>
+
+  </section>
+
+  <!-- 22-C-01~05 -->
+  <section class="group" data-title="22-C 컴포넌트 상태" data-desc="흐름 밴드 4 상태, 위험도 배지, 커밋 칩, 리뷰 계획, 발견 행">
+
+    <!-- 22-C-01 흐름 밴드 4 상태 -->
+    <div class="frame" data-name="22-C-01 흐름 밴드 · 4 상태" data-prd="PR-01" style="width:860px;height:380px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;flex-direction:column;gap:var(--space-5)">
+        <div style="font:700 15px/20px var(--font-ui)">흐름 밴드 상태</div>
+
+        <div>
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-tertiary);margin-bottom:var(--space-2)">① 초기 · 요청 단계 활성</div>
+          <div class="p22-fb" style="border-radius:var(--radius-sm);border:1px solid var(--separator)">
+            <span class="p22-fb-step active"><i data-lucide="circle-dot"></i>요청</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step">작업</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step">증거</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step">PR</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step">리뷰</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step">판정</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step">병합</span>
+            <span class="p22-fb-spacer"></span>
+            <span class="p22-risk r0" style="font-size:10px"><i data-lucide="shield" style="width:10px;height:10px"></i>위험 0</span>
+          </div>
+        </div>
+
+        <div>
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-tertiary);margin-bottom:var(--space-2)">③ 증거 수집 중 (2/2)</div>
+          <div class="p22-fb" style="border-radius:var(--radius-sm);border:1px solid var(--separator)">
+            <span class="p22-fb-step done"><i data-lucide="check"></i>요청</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step done"><i data-lucide="check"></i>작업</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step active"><i data-lucide="circle-dot"></i>증거 <span class="p22-fb-evid">2/2</span></span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step">PR</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step">리뷰</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step">판정</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step">병합</span>
+            <span class="p22-fb-spacer"></span>
+            <span class="p22-risk r3" style="font-size:10px"><i data-lucide="shield-alert" style="width:10px;height:10px"></i>위험 3</span>
+          </div>
+        </div>
+
+        <div>
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-tertiary);margin-bottom:var(--space-2)">⑥ 판정 · 내 차례</div>
+          <div class="p22-fb" style="border-radius:var(--radius-sm);border:1px solid var(--accent)">
+            <span class="p22-fb-step done"><i data-lucide="check"></i>요청</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step done"><i data-lucide="check"></i>작업</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step done"><i data-lucide="check"></i>증거</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step done"><i data-lucide="check"></i>PR #42</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step done"><i data-lucide="check"></i>리뷰 3/3</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step active"><i data-lucide="eye"></i>판정 · 내 차례</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step">병합</span>
+            <span class="p22-fb-spacer"></span>
+            <span class="p22-risk r3" style="font-size:10px"><i data-lucide="shield-alert" style="width:10px;height:10px"></i>위험 3</span>
+          </div>
+        </div>
+
+        <div>
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-tertiary);margin-bottom:var(--space-2)">⑦ 완료 · 모니터링</div>
+          <div class="p22-fb" style="border-radius:var(--radius-sm);border:1px solid var(--success)">
+            <span class="p22-fb-step done"><i data-lucide="check"></i>요청</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step done"><i data-lucide="check"></i>작업</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step done"><i data-lucide="check"></i>증거</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step done"><i data-lucide="check"></i>PR</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step done"><i data-lucide="check"></i>리뷰</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step done"><i data-lucide="check"></i>판정</span>
+            <span class="p22-fb-sep">›</span>
+            <span class="p22-fb-step done"><i data-lucide="check"></i>병합</span>
+            <span class="p22-fb-spacer"></span>
+            <span class="p22-monitor" style="font-size:11px;padding:2px var(--space-3);border-radius:var(--radius-sm)"><i data-lucide="eye" style="width:10px;height:10px"></i>모니터링 D+1</span>
+          </div>
+        </div>
+      </div>
+      <div class="notes"><p><b>흐름 밴드</b>: done=success, active=accent+배경, 나머지=tertiary. 오른쪽에 위험도 배지 고정. '내 차례' 상태에서 테두리가 accent.</p></div>
+      <span class="pin" style="left:16px;top:16px">1</span>
+    </div>
+
+    <!-- 22-C-02 위험도 배지 0~3 + 툴팁 -->
+    <div class="frame" data-name="22-C-02 위험도 배지 · 툴팁 포함" data-prd="PR-04" style="width:600px;height:360px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;flex-direction:column;gap:var(--space-5)">
+        <div style="font:700 15px/20px var(--font-ui)">위험도 배지 상태</div>
+        <div style="display:flex;flex-direction:column;gap:var(--space-4)">
+          <div style="display:flex;align-items:flex-start;gap:var(--space-5)">
+            <span class="p22-risk r0"><i data-lucide="shield" style="width:12px;height:12px"></i>위험 0</span>
+            <div style="display:flex;flex-direction:column;gap:var(--space-1)">
+              <div style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">변경 없음 / 순수 문서</div>
+              <div style="background:var(--bg-window);border:1px solid var(--separator);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);font:400 11px/14px var(--font-ui);color:var(--text-secondary)">문서 전용 → 리뷰 없이 즉시 병합 가능</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:var(--space-5)">
+            <span class="p22-risk r1"><i data-lucide="shield" style="width:12px;height:12px"></i>위험 1</span>
+            <div style="display:flex;flex-direction:column;gap:var(--space-1)">
+              <div style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">UI 전용 · 타입 변경</div>
+              <div style="background:var(--bg-window);border:1px solid var(--separator);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);font:400 11px/14px var(--font-ui);color:var(--text-secondary)">증거 수집 필수 (Q-4: skip 허용, 80% 보류)</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:var(--space-5)">
+            <span class="p22-risk r2"><i data-lucide="shield-alert" style="width:12px;height:12px"></i>위험 2</span>
+            <div style="display:flex;flex-direction:column;gap:var(--space-1)">
+              <div style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">API 경계 · DB 쿼리</div>
+              <div style="background:var(--bg-window);border:1px solid var(--separator);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);font:400 11px/14px var(--font-ui);color:var(--text-secondary)">증거 + AI 리뷰 필수</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:var(--space-5)">
+            <span class="p22-risk r3"><i data-lucide="shield-alert" style="width:12px;height:12px"></i>위험 3</span>
+            <div style="display:flex;flex-direction:column;gap:var(--space-1)">
+              <div style="font:400 12px/16px var(--font-ui);color:var(--text-secondary)">인증 경로 · scripts 변경</div>
+              <div style="background:var(--bg-window);border:1px solid var(--separator);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);font:400 11px/14px var(--font-ui);color:var(--text-secondary)">증거 + 보안 리뷰 + 판단 필수</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes"><p><b>위험도</b>: 파일 변경 감지 즉시 갱신. 가장 높은 위험 파일이 전체 위험도를 결정.</p></div>
+      <span class="pin" style="left:16px;top:16px">2</span>
+    </div>
+
+    <!-- 22-C-03 판정 행 + 커밋 칩 -->
+    <div class="frame" data-name="22-C-03 판정 행 · 커밋 칩 3 상태" data-prd="CR-03" style="width:720px;height:420px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;flex-direction:column;gap:var(--space-5)">
+        <div style="font:700 15px/20px var(--font-ui)">판정 행 · 커밋 칩 상태</div>
+        <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+          <div class="p22-vrow crit">
+            <div class="p22-vrow-label"><span class="p22-sym rule">▲</span><span class="p22-cchip pre" style="font-size:10px">커밋 전</span></div>
+            <div class="p22-vrow-body">
+              <div class="p22-vrow-title">JWT 시크릿 하드코딩</div>
+              <div class="p22-vrow-evid">auth.mts:14 · <span class="p22-sym rule">▲</span> SEC-02 · 아직 수정 안 됨</div>
+              <div class="p22-vrow-actions"><button class="btn sm danger">고침</button><button class="btn sm secondary">기각 (사유 필수)</button><button class="btn sm plain">나중</button></div>
+            </div>
+          </div>
+          <div class="p22-vrow warn">
+            <div class="p22-vrow-label"><span class="p22-sym ai">◆</span><span class="p22-cchip dim" style="font-size:10px">b3c4d5e</span></div>
+            <div class="p22-vrow-body">
+              <div class="p22-vrow-title">에러 메시지 과노출</div>
+              <div class="p22-vrow-evid">auth.mts:28 · <span class="p22-sym ai">◆</span> AI 추론 · 흐릿한 커밋 (컨텍스트 부족)</div>
+              <div class="p22-vrow-actions"><button class="btn sm secondary">고침</button><button class="btn sm plain">기각</button></div>
+            </div>
+          </div>
+          <div class="p22-vrow ok">
+            <div class="p22-vrow-label"><span class="p22-sym obs">■</span><span class="p22-cchip" style="font-size:10px">a1b2c3d</span></div>
+            <div class="p22-vrow-body">
+              <div class="p22-vrow-title">LoginForm 타입 안전</div>
+              <div class="p22-vrow-evid">LoginForm.tsx · <span class="p22-sym obs">■</span> typecheck 통과 커밋 a1b2c3d</div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:var(--space-6);font:400 12px/18px var(--font-ui);color:var(--text-secondary)">
+          <div><span class="p22-cchip pre" style="font-size:10px">커밋 전</span> 아직 커밋 안 됨 (점선 warning)</div>
+          <div><span class="p22-cchip dim" style="font-size:10px">b3c4...</span> 흐릿 (컨텍스트 없음)</div>
+          <div><span class="p22-cchip" style="font-size:10px">a1b2c3d</span> 유효 커밋</div>
+        </div>
+      </div>
+      <div class="notes"><p><b>커밋 전</b>: 점선 warning 테두리, '커밋 전' 텍스트. <b>흐릿</b>: 점선 separator, 커밋 해시만 표시. <b>유효</b>: 실선 success. (디자이너 이슈 #3)</p></div>
+      <span class="pin" style="left:16px;top:16px">3</span>
+    </div>
+
+    <!-- 22-C-04 리뷰 계획 카드 -->
+    <div class="frame" data-name="22-C-04 리뷰 계획 카드 · 스킬 편집" data-prd="CR-01" style="width:600px;height:360px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;flex-direction:column;gap:var(--space-5)">
+        <div style="font:700 15px/20px var(--font-ui)">리뷰 계획 카드</div>
+        <div class="p22-rplan">
+          <div class="p22-rplan-head">
+            <div class="p22-rplan-title"><i data-lucide="cpu" style="width:14px;height:14px;color:var(--info)"></i>리뷰 계획 · PR #42</div>
+            <div style="display:flex;gap:var(--space-2)">
+              <button class="btn sm secondary">바꾸기</button>
+              <button class="btn sm plain"><i data-lucide="minus" class="i12"></i>스킵</button>
+            </div>
+          </div>
+          <div class="p22-rplan-row">
+            <span class="p22-rplan-skill">security-review</span>
+            <span class="p22-rplan-scope">src/api/auth.mts</span>
+            <span class="p22-sym rule" style="margin-left:auto">▲</span>
+            <span style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary)">위험 3 → 필수</span>
+          </div>
+          <div class="p22-rplan-row">
+            <span class="p22-rplan-skill">code-review</span>
+            <span class="p22-rplan-scope">전체</span>
+            <span class="p22-sym rule" style="margin-left:auto">▲</span>
+            <span style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary)">표준</span>
+          </div>
+          <div class="p22-rplan-row">
+            <span class="p22-rplan-skill ai">perf-review</span>
+            <span class="p22-rplan-scope">전체</span>
+            <span class="p22-sym ai" style="margin-left:auto">◆</span>
+            <span style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary)">AI 추천</span>
+          </div>
+          <div style="padding:var(--space-3) var(--space-4);display:flex;gap:var(--space-3);border-top:1px solid var(--separator)">
+            <button class="btn accent">리뷰 시작</button>
+            <span style="font:400 12px/18px var(--font-ui);color:var(--text-tertiary);display:flex;align-items:center">Q-4: 위험 1은 skip 허용</span>
+          </div>
+        </div>
+      </div>
+      <div class="notes"><p><b>리뷰 계획</b>: 위험도에 따라 스킬 자동 제안. ▲=규칙 필수, ◆=AI 추천. [바꾸기]로 수동 변경. Q-4: 위험 1 스킵 허용.</p></div>
+      <span class="pin" style="left:16px;top:16px">4</span>
+    </div>
+
+    <!-- 22-C-05 발견 행 위험도 -->
+    <div class="frame" data-name="22-C-05 발견 행 · 위험도별 스타일" data-prd="CR-03" style="width:680px;height:380px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;flex-direction:column;gap:var(--space-5)">
+        <div style="font:700 15px/20px var(--font-ui)">발견 행 · 출처별 스타일</div>
+        <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+          <div style="font:600 11px/14px var(--font-ui);color:var(--danger)">심각 (차단)</div>
+          <div class="p22-vrow crit">
+            <div class="p22-vrow-label"><span class="p22-sym rule">▲</span><span class="p22-cchip pre" style="font-size:10px">커밋 전</span></div>
+            <div class="p22-vrow-body"><div class="p22-vrow-title">JWT 시크릿 하드코딩</div><div class="p22-vrow-evid">auth.mts:14 · SEC-02</div><div class="p22-vrow-actions"><button class="btn sm danger">고침</button><button class="btn sm secondary">기각</button></div></div>
+          </div>
+          <div style="font:600 11px/14px var(--font-ui);color:var(--warning)">경고</div>
+          <div class="p22-vrow warn">
+            <div class="p22-vrow-label"><span class="p22-sym ai">◆</span><span class="p22-cchip" style="font-size:10px">a1b2c3d</span></div>
+            <div class="p22-vrow-body"><div class="p22-vrow-title">에러 메시지 과노출</div><div class="p22-vrow-evid">auth.mts:28 · AI 추론</div><div class="p22-vrow-actions"><button class="btn sm secondary">고침</button><button class="btn sm plain">나중</button></div></div>
+          </div>
+          <div style="font:600 11px/14px var(--font-ui);color:var(--success)">정보 (통과)</div>
+          <div class="p22-vrow ok">
+            <div class="p22-vrow-label"><span class="p22-sym obs">■</span><span class="p22-cchip" style="font-size:10px">a1b2c3d</span></div>
+            <div class="p22-vrow-body"><div class="p22-vrow-title">타입 검사 통과</div><div class="p22-vrow-evid">전체 · typecheck 0 오류</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes"><p><b>발견 행</b>: 왼쪽 테두리 색 = 심각도. 출처 기호 + 커밋 칩 조합으로 추적 가능성 제공.</p></div>
+      <span class="pin" style="left:16px;top:16px">5</span>
+    </div>
+
+  </section>
+
+  <!-- 22-C-06~10 -->
+  <section class="group" data-title="22-C (계속) 수렴·병합·차단·모니터링·읽기전용" data-desc="수렴 대시보드, 병합 시트 3변형, 차단 3변형, 모니터링, 도구카드 증거">
+
+    <!-- 22-C-06 수렴 대시보드 + 개입 카드 -->
+    <div class="frame" data-name="22-C-06 수렴 대시보드 · 개입 카드" data-prd="CR-05" style="width:600px;height:400px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;flex-direction:column;gap:var(--space-4)">
+        <div style="font:700 15px/20px var(--font-ui)">수렴 대시보드</div>
+        <div class="p22-conv">
+          <div class="p22-conv-title"><i data-lucide="activity" style="width:16px;height:16px;color:var(--warning)"></i>수렴 추이 · PR #42</div>
+          <div class="p22-conv-rounds">
+            <div class="p22-conv-round">
+              <div class="p22-conv-dots"><span class="p22-dot crit"></span><span class="p22-dot warn"></span><span class="p22-dot ok"></span></div>
+              <div class="p22-conv-label">라운드 1<br><span style="color:var(--danger);font-weight:600">심각 1</span></div>
+            </div>
+            <div style="display:flex;align-items:center;color:var(--text-tertiary)">›</div>
+            <div class="p22-conv-round">
+              <div class="p22-conv-dots"><span class="p22-dot warn"></span><span class="p22-dot warn"></span><span class="p22-dot ok"></span></div>
+              <div class="p22-conv-label">라운드 2<br><span style="color:var(--warning);font-weight:600">경고 2</span></div>
+            </div>
+            <div style="display:flex;align-items:center;color:var(--text-tertiary)">›</div>
+            <div class="p22-conv-round">
+              <div class="p22-conv-dots"><span class="p22-dot empty"></span><span class="p22-dot empty"></span><span class="p22-dot empty"></span></div>
+              <div class="p22-conv-label">라운드 3<br><span style="color:var(--text-tertiary)">대기</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="p22-interv">
+          <i data-lucide="triangle-alert"></i>
+          <div class="p22-interv-body">
+            <div class="p22-interv-title">반복 감지 · 개입 권장</div>
+            <div class="p22-interv-desc">2라운드 연속 같은 항목이 남아 있습니다. 직접 판단하거나 추가 지침을 주세요.</div>
+            <div style="display:flex;gap:var(--space-2)"><button class="btn sm warning">판단하기</button><button class="btn sm plain">계속 진행</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes"><p><b>수렴</b>: 라운드별 발견 경향 시각화. 감소 추세가 없으면 개입 카드 표시.</p></div>
+      <span class="pin" style="left:16px;top:16px">6</span>
+    </div>
+
+    <!-- 22-C-07 병합 시트 3 변형 -->
+    <div class="frame" data-name="22-C-07 병합 시트 · 3 변형" data-prd="GT-15, PR-07" style="width:1100px;height:460px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;gap:var(--space-6);height:100%">
+
+        <div style="flex:1;display:flex;flex-direction:column;gap:var(--space-3)">
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-tertiary)">A. 모두 통과</div>
+          <div class="p22-ms">
+            <div class="p22-ms-head"><i data-lucide="git-merge" style="color:var(--success)"></i><div class="p22-ms-title">병합 준비 완료</div><span class="p22-risk r1" style="font-size:10px">위험 1</span></div>
+            <div class="p22-ms-row pass"><i data-lucide="circle-check"></i><span class="p22-ms-label">리뷰 완료</span></div>
+            <div class="p22-ms-row pass"><i data-lucide="circle-check"></i><span class="p22-ms-label">발견 처리 완료</span></div>
+            <div class="p22-ms-row pass"><i data-lucide="circle-check"></i><span class="p22-ms-label">증거 2건</span></div>
+            <div class="p22-ms-row pass"><i data-lucide="circle-check"></i><span class="p22-ms-label">CI 통과</span></div>
+            <div class="p22-ms-foot"><button class="btn secondary" style="font-size:12px">취소</button><button class="btn accent" style="font-size:12px"><i data-lucide="git-merge" style="width:12px;height:12px"></i>병합 실행</button></div>
+          </div>
+        </div>
+
+        <div style="flex:1;display:flex;flex-direction:column;gap:var(--space-3)">
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-tertiary)">B. 위험 파일 경고</div>
+          <div class="p22-ms">
+            <div class="p22-ms-head"><i data-lucide="git-merge" style="color:var(--warning)"></i><div class="p22-ms-title">주의 사항 있음</div><span class="p22-risk r3" style="font-size:10px">위험 3</span></div>
+            <div class="p22-ms-row pass"><i data-lucide="circle-check"></i><span class="p22-ms-label">리뷰 완료</span></div>
+            <div class="p22-ms-row pass"><i data-lucide="circle-check"></i><span class="p22-ms-label">발견 처리 완료</span></div>
+            <div class="p22-ms-row warn"><i data-lucide="triangle-alert"></i><span class="p22-ms-label"><code style="font-size:11px;font-family:var(--font-mono)">auth.mts</code> 위험 3 포함</span></div>
+            <div class="p22-ms-row pass"><i data-lucide="circle-check"></i><span class="p22-ms-label">CI 통과</span></div>
+            <div class="p22-ms-foot"><button class="btn secondary" style="font-size:12px">취소</button><button class="btn accent" style="font-size:12px"><i data-lucide="git-merge" style="width:12px;height:12px"></i>병합 실행</button></div>
+          </div>
+        </div>
+
+        <div style="flex:1;display:flex;flex-direction:column;gap:var(--space-3)">
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-tertiary)">C. 차단 (미처리 발견)</div>
+          <div class="p22-ms">
+            <div class="p22-ms-head"><i data-lucide="octagon-alert" style="color:var(--danger)"></i><div class="p22-ms-title">병합 불가</div><span class="p22-risk r3" style="font-size:10px">위험 3</span></div>
+            <div class="p22-ms-row fail"><i data-lucide="octagon-alert"></i><span class="p22-ms-label">심각 발견 미처리 1건</span></div>
+            <div class="p22-ms-row pass"><i data-lucide="circle-check"></i><span class="p22-ms-label">증거 2건</span></div>
+            <div class="p22-ms-row fail"><i data-lucide="octagon-alert"></i><span class="p22-ms-label">CI 실패</span></div>
+            <div class="p22-ms-foot"><button class="btn secondary" style="font-size:12px">취소</button><button class="btn" disabled style="font-size:12px;opacity:.4">병합 실행</button></div>
+          </div>
+        </div>
+
+      </div>
+      <div class="notes"><p><b>병합 시트</b>: PR 병합·작업 공간 병합 공유. A=통과, B=주의(경고만, 차단 아님), C=차단(심각 미처리 or CI 실패). Q-1: 사실 기반 차단만.</p></div>
+      <span class="pin" style="left:16px;top:16px">7</span>
+    </div>
+
+    <!-- 22-C-08 차단 상태 3 변형 -->
+    <div class="frame" data-name="22-C-08 차단 상태 · 3 변형" data-prd="CR-04" style="width:860px;height:380px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;flex-direction:column;gap:var(--space-4)">
+        <div style="font:700 15px/20px var(--font-ui)">차단 상태</div>
+        <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+          <div class="p22-block danger">
+            <i data-lucide="octagon-alert"></i>
+            <div class="p22-block-body">
+              <div class="p22-block-title">심각 발견 미처리 · 병합 불가</div>
+              <div class="p22-block-desc">JWT 시크릿 하드코딩(auth.mts:14)이 아직 처리되지 않았습니다. 고침 또는 사유 있는 기각이 필요합니다.</div>
+              <div style="display:flex;gap:var(--space-2);padding-top:var(--space-2)"><button class="btn sm danger">판정 패널로 이동</button></div>
+            </div>
+          </div>
+          <div class="p22-block warn">
+            <i data-lucide="triangle-alert"></i>
+            <div class="p22-block-body">
+              <div class="p22-block-title">CI 실패 · 병합 보류</div>
+              <div class="p22-block-desc">빌드 파이프라인이 실패했습니다. CI 결과를 확인하고 수정 후 재시도해 주세요.</div>
+              <div style="display:flex;gap:var(--space-2);padding-top:var(--space-2)"><button class="btn sm warning">CI 로그 보기</button><button class="btn sm plain">무시하고 병합</button></div>
+            </div>
+          </div>
+          <div class="p22-block info">
+            <i data-lucide="info"></i>
+            <div class="p22-block-body">
+              <div class="p22-block-title">리뷰 진행 중 · 대기 중</div>
+              <div class="p22-block-desc">AI 리뷰가 완료되지 않았습니다. 완료 후 판단 패널이 열립니다.</div>
+              <div style="display:flex;gap:var(--space-2);padding-top:var(--space-2)"><button class="btn sm plain">리뷰 스킵 (Q-4)</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes"><p><b>차단</b>: danger=심각 미처리, warn=CI 실패, info=리뷰 대기. Q-1: 의견 차이는 차단 근거 아님, 사실만.</p></div>
+      <span class="pin" style="left:16px;top:16px">8</span>
+    </div>
+
+    <!-- 22-C-09 병합 후 모니터링 + 규칙 승격 -->
+    <div class="frame" data-name="22-C-09 병합 후 · 모니터링 + 규칙 승격" data-prd="PR-06" style="width:640px;height:340px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;flex-direction:column;gap:var(--space-4)">
+        <div style="font:700 15px/20px var(--font-ui)">병합 후 컴포넌트</div>
+        <div class="p22-monitor">
+          <i data-lucide="eye" style="width:16px;height:16px"></i>
+          <span>7일 모니터링 중</span>
+          <span class="p22-monitor-days">D+3</span>
+          <span style="flex:1"></span>
+          <span style="font:400 12px/16px var(--font-ui)">이상 없음 · 다음 확인 D+7</span>
+        </div>
+        <div class="p22-promo">
+          <i data-lucide="badge-check"></i>
+          <div class="p22-promo-body">
+            <div class="p22-promo-title">규칙 승격 제안 · SEC-02</div>
+            <div class="p22-promo-desc">이번 리뷰에서 JWT 시크릿 규칙(SEC-02)이 2번 적용됐습니다. 프로젝트 규칙으로 승격하면 다음 PR부터 자동 감지됩니다.</div>
+            <div class="p22-promo-actions">
+              <button class="btn sm accent">규칙으로 승격</button>
+              <button class="btn sm plain">나중에</button>
+              <button class="btn sm plain">무시</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes"><p><b>모니터링</b>: D+1~D+7. 이상 감지 시 danger 배너로 전환. <b>규칙 승격</b>: 반복 패턴을 프로젝트 규칙으로 등록.</p></div>
+      <span class="pin" style="left:16px;top:16px">9</span>
+    </div>
+
+    <!-- 22-C-10 도구 카드 증거 + 읽기 전용 배너 -->
+    <div class="frame" data-name="22-C-10 도구 카드 증거 · 읽기전용 배너" data-prd="PR-02, CR-02" style="width:700px;height:420px">
+      <div class="cmp" style="padding:var(--space-7);background:var(--bg-surface);display:flex;flex-direction:column;gap:var(--space-5)">
+        <div style="font:700 15px/20px var(--font-ui)">도구 카드 증거 표시</div>
+        <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-tertiary)">증거 없는 도구 카드 (일반)</div>
+          <div class="tool r2">
+            <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm run lint</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-right" class="chev"></i></div>
+          </div>
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-tertiary)">증거 기록된 도구 카드</div>
+          <div class="tool r2">
+            <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm test -- auth</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><span class="p22-evid-mark">■ 증거로 기록</span><i data-lucide="chevron-down" class="chev"></i></div>
+          </div>
+          <div class="tool r3">
+            <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm run typecheck</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><span class="p22-evid-mark">■ 증거로 기록</span><i data-lucide="chevron-right" class="chev"></i></div>
+          </div>
+        </div>
+        <div>
+          <div style="font:700 15px/20px var(--font-ui);margin-bottom:var(--space-3)">리뷰 탭 읽기 전용 배너</div>
+          <div style="border:1px solid var(--separator);border-radius:var(--radius-md);overflow:hidden">
+            <div class="p22-review-readonly">
+              <i data-lucide="lock" style="width:14px;height:14px"></i>
+              읽기 전용 · 수정은 작성 대화에서
+            </div>
+            <div style="padding:var(--space-4);font:400 13px/18px var(--font-ui);color:var(--text-secondary)">리뷰 대화 내용 (편집 불가)</div>
+          </div>
+          <div style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary);margin-top:var(--space-2)">디자이너 이슈 #2: 색상만으로 구분하지 않고 자물쇠 아이콘 + 텍스트로 명시</div>
+        </div>
+      </div>
+      <div class="notes"><p><b>증거 표시</b>: 도구 카드 head 오른쪽에 <b>■ 증거로 기록</b> 칩. <b>읽기 전용</b>: lock 아이콘 + 텍스트 배너, 색상만 의존 금지 (디자이너 이슈 #2).</p></div>
+      <span class="pin" style="left:16px;top:16px">10</span>
+    </div>
+
+  </section>
+
+  <!-- 22-D -->
+  <section class="group" data-title="22-D 작업 공간 그리드" data-desc="4개 작업 공간 · 단계 다름 · 내 차례 강조">
+
+    <div class="frame" data-name="22-D-1 모든 작업 공간 개요 · 병합 준비 단계별" data-prd="PR-01" style="width:1440px;height:900px">
+      <div class="app p22-railed p22-hub" style="--side-w:0px">
+        <x-titlebar branch="feat/login-form" ahead="2"></x-titlebar>
+        <div class="app-body">
+          <nav class="p22-rail"><div class="p22-ri-btn" title="모든 작업 공간 개요 ⌃⌘W" aria-label="모든 작업 공간 개요"><i data-lucide="layout-grid" class="i14"></i></div><span class="p22-rail-sep"></span><div class="p22-ri active" style="--ws:var(--p22-ws-1)" title="feat/login-form · 활성" aria-label="feat/login-form · 활성">FL</div><span class="spacer"></span><div class="p22-ri-btn" title="새 작업 공간 ⌥⌘N" aria-label="새 작업 공간"><i data-lucide="plus" class="i14"></i></div></nav>
+          <div class="p22-ws-grid" style="flex:1">
+
+            <!-- WS 1 — 내 차례 (판정) -->
+            <div class="p22-ws-card my-turn">
+              <div class="p22-ws-head">
+                <span class="p22-ws-dot p22-wsc-1"></span>
+                <span class="p22-ws-name">feat/login-form</span>
+                <span class="pill accent" style="font-size:10px">내 차례</span>
+                <span class="p22-risk r3" style="font-size:10px"><i data-lucide="shield-alert" style="width:10px;height:10px"></i>위험 3</span>
+              </div>
+              <div class="p22-ws-fb">
+                <span class="p22-ws-step done">요청</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step done">작업</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step done">증거</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step done">PR</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step done">리뷰</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step active">판정</span>
+              </div>
+              <div class="p22-ws-body">
+                <div style="font:600 12px/16px var(--font-ui);color:var(--accent)">판단이 필요합니다</div>
+                <div style="font:400 11px/14px var(--font-ui);color:var(--text-secondary)">발견 3건 · JWT 시크릿 외 2건</div>
+                <div style="display:flex;flex-direction:column;gap:var(--space-1);margin-top:var(--space-2)">
+                  <div class="p22-rfile r3" style="font-size:11px"><i data-lucide="shield-alert" style="width:10px;height:10px;color:var(--danger)"></i><span class="p22-rfile-name">src/api/auth.mts</span></div>
+                </div>
+              </div>
+              <div class="p22-ws-actions">
+                <button class="btn sm accent" style="flex:1">판단 패널 열기</button>
+              </div>
+            </div>
+
+            <!-- WS 2 — 작업 중 -->
+            <div class="p22-ws-card">
+              <div class="p22-ws-head">
+                <span class="p22-ws-dot p22-wsc-2"></span>
+                <span class="p22-ws-name">feat/dark-mode</span>
+                <span style="margin-left:auto"></span>
+                <span class="p22-risk r1" style="font-size:10px">위험 1</span>
+              </div>
+              <div class="p22-ws-fb">
+                <span class="p22-ws-step done">요청</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step active">작업</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step">증거</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step">PR</span>
+              </div>
+              <div class="p22-ws-body">
+                <div style="font:600 12px/16px var(--font-ui);color:var(--text-secondary)">Claude 작업 중</div>
+                <div style="font:400 11px/14px var(--font-ui);color:var(--text-secondary)">tokens.css 수정 중</div>
+                <div style="display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-2)"><span class="spinner" style="width:12px;height:12px"></span><span style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary)">3개 파일 변경 중…</span></div>
+              </div>
+              <div class="p22-ws-actions">
+                <button class="btn sm secondary" style="flex:1">열기</button>
+              </div>
+            </div>
+
+            <!-- WS 3 — PR 생성 후 리뷰 대기 -->
+            <div class="p22-ws-card">
+              <div class="p22-ws-head">
+                <span class="p22-ws-dot p22-wsc-3"></span>
+                <span class="p22-ws-name">fix/auth-redirect</span>
+                <span style="margin-left:auto"></span>
+                <span class="p22-risk r2" style="font-size:10px">위험 2</span>
+              </div>
+              <div class="p22-ws-fb">
+                <span class="p22-ws-step done">요청</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step done">작업</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step done">증거</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step done">PR #38</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step active">리뷰</span>
+              </div>
+              <div class="p22-ws-body">
+                <div style="font:600 12px/16px var(--font-ui);color:var(--text-secondary)">AI 리뷰 2/3</div>
+                <div style="font:400 11px/14px var(--font-ui);color:var(--text-secondary)">perf-review 실행 중…</div>
+                <div style="display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-2)"><span class="spinner" style="width:12px;height:12px"></span><span style="font:400 11px/14px var(--font-ui);color:var(--text-tertiary)">PR #38 · main ← fix/auth-redirect</span></div>
+              </div>
+              <div class="p22-ws-actions">
+                <button class="btn sm secondary" style="flex:1">열기</button>
+              </div>
+            </div>
+
+            <!-- WS 4 — 완료 (모니터링) -->
+            <div class="p22-ws-card">
+              <div class="p22-ws-head">
+                <span class="p22-ws-dot p22-wsc-4"></span>
+                <span class="p22-ws-name">feat/onboarding</span>
+                <span style="margin-left:auto"></span>
+                <span class="pill success" style="font-size:10px">병합됨</span>
+              </div>
+              <div class="p22-ws-fb">
+                <span class="p22-ws-step done">요청</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step done">작업</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step done">증거</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step done">PR #35</span>
+                <span style="color:var(--text-tertiary)">›</span>
+                <span class="p22-ws-step done">병합</span>
+              </div>
+              <div class="p22-ws-body">
+                <div class="p22-monitor" style="font-size:11px;padding:var(--space-2) var(--space-3)"><i data-lucide="eye" style="width:12px;height:12px"></i>모니터링<span class="p22-monitor-days" style="font-size:10px">D+5</span><span style="flex:1"></span>이상 없음</div>
+              </div>
+              <div class="p22-ws-actions">
+                <button class="btn sm plain" style="flex:1">아카이브</button>
+              </div>
+            </div>
+
+          </div>
+          </div>
+        </div>
+        <x-statusbar state="normal" five="40" week="25" ctx="45" jobs="2" cost="3.20"></x-statusbar>
+        <div class="p22-ctx" style="--ws:var(--p22-ws-1)"></div>
+      </div>
+      <div class="notes"><p><b>상황</b>: 4개 작업 공간 동시 진행. feat/login-form이 '내 차례' 상태 → accent 테두리로 강조. 각 카드에 미니 흐름 밴드 표시.</p><p><b>MEMORY</b>: 화면 하나에서 전환, 겹쳐 쌓기 금지, 그리드·첫 요청 (worktree-ux-strict-scope).</p></div>
+      <span class="pin" style="left:296px;top:150px">1</span>
+      <span class="pin" style="left:620px;top:150px">2</span>
+    </div>
+
+  </section>
+
+  <!-- 22-E -->
+  <section class="group" data-title="22-E 다크 모드" data-desc="판단 패널 · 병합 시트 · data-theme=dark">
+
+    <div class="frame" data-name="22-E-1 판단 패널 · 다크" data-prd="PR-01" style="width:480px">
+      <div class="cmp" data-theme="dark">
+        <div class="p22-review" style="width:480px;height:620px;position:relative;border-radius:var(--radius-md);overflow:hidden">
+          <div class="p22-review-tabs">
+            <button class="p22-rtab active">판단</button>
+            <button class="p22-rtab">리뷰 계획</button>
+            <button class="p22-rtab">발견<span class="pill warning" style="margin-left:var(--space-1);font-size:10px">3</span></button>
+          </div>
+          <div class="p22-review-readonly"><i data-lucide="lock" style="width:12px;height:12px"></i>읽기 전용 · 수정은 작성 대화에서</div>
+          <div style="padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3);overflow-y:auto;flex:1">
+            <div style="font:600 13px/18px var(--font-ui);color:var(--text-primary)">병합 판정</div>
+            <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+              <div class="p22-vrow">
+                <span class="p22-src obs">■</span>
+                <span class="p22-vtext">JWT_SECRET 환경 변수 미설정 — 하드코딩 위험</span>
+                <span class="pill danger" style="font-size:10px">차단</span>
+              </div>
+              <div class="p22-vrow">
+                <span class="p22-src rule">▲</span>
+                <span class="p22-vtext">ESLint no-console 규칙 위반 2건</span>
+                <span class="pill warning" style="font-size:10px">경고</span>
+              </div>
+              <div class="p22-vrow">
+                <span class="p22-src ai">◆</span>
+                <span class="p22-vtext">useAuth 훅 의존성 배열 불완전</span>
+                <span class="pill warning" style="font-size:10px">경고</span>
+              </div>
+            </div>
+            <div class="p22-block-banner blocked">
+              <i data-lucide="octagon-alert" style="width:14px;height:14px"></i>
+              <div><b>병합 차단됨</b><br><span style="font-weight:400">1개 차단 발견 해결 후 재시도하세요</span></div>
+            </div>
+            <div style="display:flex;gap:var(--space-2)">
+              <button class="btn sm danger" style="flex:1" disabled>병합 차단됨</button>
+              <button class="btn sm secondary">무시하고 진행</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes"><p><b>다크 모드</b>: data-theme="dark" 적용. CSS 토큰이 자동으로 다크 값을 사용. 판단 패널 차단 상태.</p></div>
+    </div>
+
+    <div class="frame" data-name="22-E-2 병합 시트 · 다크" data-prd="PR-01" style="width:480px">
+      <div class="cmp" data-theme="dark">
+        <div class="p22-msheet" style="width:480px">
+          <div class="p22-msheet-head">
+            <i data-lucide="git-merge" style="width:14px;height:14px;color:var(--success)"></i>
+            <span style="font:600 13px/18px var(--font-ui)">병합 준비 완료</span>
+            <span class="p22-risk r1" style="margin-left:auto">위험 1</span>
+          </div>
+          <div class="p22-msheet-body">
+            <div class="p22-msheet-row">
+              <span class="p22-msheet-label">브랜치</span>
+              <span class="p22-msheet-value"><code>feat/login-form</code> → <code>main</code></span>
+            </div>
+            <div class="p22-msheet-row">
+              <span class="p22-msheet-label">커밋</span>
+              <div style="display:flex;gap:var(--space-1)">
+                <span class="p22-cchip valid"><i data-lucide="git-commit-horizontal" style="width:10px;height:10px"></i>a1b2c3d</span>
+                <span class="p22-cchip valid"><i data-lucide="git-commit-horizontal" style="width:10px;height:10px"></i>e4f5g6h</span>
+              </div>
+            </div>
+            <div class="p22-msheet-row">
+              <span class="p22-msheet-label">AI 리뷰</span>
+              <span style="display:flex;align-items:center;gap:var(--space-1);font:400 11px/14px var(--font-ui);color:var(--success)"><i data-lucide="circle-check" style="width:12px;height:12px"></i>통과</span>
+            </div>
+            <div class="p22-msheet-row">
+              <span class="p22-msheet-label">CI</span>
+              <span style="display:flex;align-items:center;gap:var(--space-1);font:400 11px/14px var(--font-ui);color:var(--success)"><i data-lucide="circle-check" style="width:12px;height:12px"></i>전체 통과</span>
+            </div>
+            <div class="p22-msheet-row">
+              <span class="p22-msheet-label">판정 출처</span>
+              <span style="font:400 11px/14px var(--font-mono);color:var(--text-secondary)"><span class="p22-src obs">■</span>obs <span class="p22-src rule">▲</span>rule <span class="p22-src ai">◆</span>ai <span class="p22-src human">●</span>human <span class="p22-src ci">◌</span>ci</span>
+            </div>
+          </div>
+          <div style="padding:var(--space-3) var(--space-4);display:flex;gap:var(--space-2)">
+            <button class="btn sm success" style="flex:1"><i data-lucide="git-merge" style="width:12px;height:12px"></i>병합</button>
+            <button class="btn sm secondary">취소</button>
+          </div>
+        </div>
+      </div>
+      <div class="notes"><p><b>다크 모드 병합 시트</b>: 성공 상태. 위험도 1 (낮음). 출처 심볼 범례 포함.</p></div>
+    </div>
+
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

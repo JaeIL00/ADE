@@ -1,0 +1,705 @@
+/* Tailwind 진입점: 기본 테마 없이 디자인 토큰만 등록 */
+@import "tailwindcss" source(none);
+@source "../**/*.{tsx,mts}";
+
+@import "./tokens.css";
+@import "./a11y.css";
+@import "./scrollbar.css";
+
+/* ── 1. 기본 테마 전체 제거 ───────────────────────── */
+@theme {
+  --*: initial;
+}
+
+/* ── 2. 테마 무관 토큰 (원천) ─────────────────────── */
+@theme static {
+  /* 반경 (DESIGN_SYSTEM 6.1): 4px 배수 단계, 크기·역할로 고름 */
+  --radius-xs: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pane: 12px;
+  --radius-xl: 16px;
+  --radius-composer: 20px;
+  --radius-full: 9999px;
+
+  /* 글꼴 패밀리 (4.1) — 웹 폰트 로딩 금지 */
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Apple SD Gothic Neo", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, "D2Coding", monospace;
+
+  /* 타입 스케일 (4.2): DS의 --font-body → 클래스 text-body */
+  --text-large-title: 26px;  --text-large-title--line-height: 32px;  --text-large-title--font-weight: 700;
+  --text-title-1: 20px;      --text-title-1--line-height: 26px;      --text-title-1--font-weight: 600;
+  --text-title-2: 15px;      --text-title-2--line-height: 20px;      --text-title-2--font-weight: 600;
+  --text-headline: 13px;     --text-headline--line-height: 18px;     --text-headline--font-weight: 600;
+  --text-body: 13px;         --text-body--line-height: 20px;
+  --text-chat: 14px;         --text-chat--line-height: 22px;
+  /* 채팅 마크다운 제목 (목업 05-10 "h1·h2는 h3로 낮춤"): 본문보다 한 단계만 위 — 이전엔 h3가 13px로 본문(14)보다 작았음 */
+  --text-chat-heading: 15px; --text-chat-heading--line-height: 22px; --text-chat-heading--font-weight: 600;
+  /* 마크다운 문서 미리보기 h2: title-1(h1)과 chat-heading(h3) 사이 */
+  --text-doc-h2: 17px;       --text-doc-h2--line-height: 24px;       --text-doc-h2--font-weight: 600;
+  --text-tree: 13px;         --text-tree--line-height: 20px;
+  --text-callout: 12px;      --text-callout--line-height: 16px;
+  /* 한글 라벨 최소 12px: 배율 1 외장 모니터에서 11px 한글은 획이 뭉개짐 */
+  --text-caption: 12px;      --text-caption--line-height: 16px;      --text-caption--font-weight: 500;
+  /* 11px는 키캡·기호·숫자 전용 */
+  --text-caption-2: 11px;    --text-caption-2--line-height: 14px;    --text-caption-2--font-weight: 500;
+  /* 정수 px: 12.5px는 배율 1 모니터에서 픽셀 경계에 맞지 않아 흐림 */
+  --text-code: 13px;         --text-code--line-height: 20px;
+  --text-terminal: 13px;     --text-terminal--line-height: 18px;
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* 모션 easing (8.2) */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* 로딩 스피너 (DS 11.0 로딩 상태). 동작 줄이기는 a11y.css가 1회로 제한 */
+  --animate-spin: spin 1s linear infinite;
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Thinking Pulse·스트리밍 캐럿 (DS 8.4). 동작 줄이기는 a11y.css가 멈춤 */
+  --animate-pulse: pulse 1.4s var(--ease-standard) infinite;
+  @keyframes pulse {
+    50% {
+      opacity: 0.45;
+    }
+  }
+
+  /* 창 너비 기준 (10.2 반응형). Electron에서는 뷰포트 = 창 */
+  --breakpoint-compact: 1024px;
+  --breakpoint-regular: 1280px;
+  --breakpoint-wide: 1440px;
+  --breakpoint-xwide: 1920px;
+
+  /* 기본값: preflight와 transition-* 유틸리티가 참조 */
+  --default-font-family: var(--font-ui);
+  --default-mono-font-family: var(--font-mono);
+  --default-transition-duration: 80ms;               /* --duration-instant */
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* ── 3. 테마 의존 토큰 연결 (값은 tokens.css) ───────── */
+@theme inline {
+  /* 배경·표면 */
+  --color-window: var(--bg-window);
+  --color-surface: var(--bg-surface);
+  --color-surface-raised: var(--bg-surface-raised);
+  --color-surface-sunken: var(--bg-surface-sunken);
+  --color-hover: var(--bg-hover);
+  --color-pressed: var(--bg-pressed);
+  --color-selected-inactive: var(--bg-selected-inactive);
+  --color-separator: var(--separator);
+  --color-separator-strong: var(--separator-strong);
+  --color-separator-focus: var(--separator-focus);
+  --color-scrim: var(--scrim);
+  --color-code-surface: var(--code-bg);
+  --color-inline-code: var(--inline-code-bg);
+
+  /* 글자: text-fg, text-fg-secondary … */
+  --color-fg: var(--text-primary);
+  --color-fg-secondary: var(--text-secondary);
+  --color-fg-tertiary: var(--text-tertiary);
+  --color-link: var(--text-link);
+
+  /* 액센트·상태 */
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-accent-fill: var(--accent-fill);
+  --color-accent-fill-hover: var(--accent-fill-hover);
+  --color-on-accent: var(--on-accent);
+  --color-on-danger: var(--on-danger);
+  --color-on-status: var(--on-status);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  /* 작업 공간 정체성 색 (설계 4.8) */
+  --color-ws-1: var(--ws-1);
+  --color-ws-2: var(--ws-2);
+  --color-ws-3: var(--ws-3);
+  --color-ws-4: var(--ws-4);
+  --color-ws-5: var(--ws-5);
+  --color-ws-6: var(--ws-6);
+
+  /* Git·diff */
+  --color-git-modified: var(--git-modified);
+  --color-git-added: var(--git-added);
+  --color-git-untracked: var(--git-untracked);
+  --color-git-deleted: var(--git-deleted);
+  --color-git-renamed: var(--git-renamed);
+  --color-git-conflict: var(--git-conflict);
+  --color-diff-add: var(--diff-add-bg);
+  --color-diff-add-word: var(--diff-add-word);
+  --color-diff-del: var(--diff-del-bg);
+  --color-diff-del-word: var(--diff-del-word);
+
+  /* 간격: DS 숫자 체계 그대로 (p-4 = 8px. Tailwind 관례와 다름에 주의) */
+  --spacing-0: var(--space-0);
+  --spacing-1: var(--space-1);
+  --spacing-2: var(--space-2);
+  --spacing-3: var(--space-3);
+  --spacing-4: var(--space-4);
+  --spacing-5: var(--space-5);
+  --spacing-6: var(--space-6);
+  --spacing-7: var(--space-7);
+  --spacing-8: var(--space-8);
+  --spacing-9: var(--space-9);
+  --spacing-10: var(--space-10);
+
+  /* 의미 간격 (5.2) — 컴포넌트는 이쪽을 먼저 사용 */
+  --spacing-inset-panel: var(--inset-panel);
+  --spacing-inset-content: var(--inset-content);
+  --spacing-inset-card: var(--inset-card);
+  --spacing-inset-dialog: var(--inset-dialog);
+  --spacing-inset-page: var(--inset-page);
+  --spacing-stack-xs: var(--stack-xs);
+  --spacing-stack-sm: var(--stack-sm);
+  --spacing-stack-md: var(--stack-md);
+  --spacing-stack-lg: var(--stack-lg);
+  --spacing-stack-xl: var(--stack-xl);
+  --spacing-pane-gap: var(--pane-gap);
+
+  /* 바·컨트롤 높이 (5.3, 5.4) */
+  --spacing-bar-lg: var(--bar-lg);
+  --spacing-bar-md: var(--bar-md);
+  --spacing-bar-sm: var(--bar-sm);
+  --spacing-control-mini: var(--control-mini);
+  --spacing-control-sm: var(--control-sm);
+  --spacing-control-md: var(--control-md);
+  --spacing-control-lg: var(--control-lg);
+  --spacing-content-max: var(--content-max);
+  --spacing-session-row: var(--session-row-h);
+  --spacing-tree-row: var(--tree-row-h);
+  --spacing-tree-icon: var(--tree-icon);
+  --spacing-alert: var(--alert-w);
+  --spacing-sheet: var(--sheet-w);
+  --spacing-number-field: var(--number-field-w);
+  --spacing-settings-field: var(--settings-field-w);
+  --spacing-settings-pane: var(--settings-pane-max);
+  --spacing-find-input: var(--find-input-w);
+  --spacing-find-status: var(--find-status-w);
+  --spacing-traffic: var(--traffic-inset);
+  --spacing-chat-overview: var(--chat-overview-w);
+}
+
+/* ── 4. variant (8.4): dark: 는 정의하지 않음 ─────── */
+@custom-variant theme-dark (&:where([data-theme=dark], [data-theme=dark] *));
+@custom-variant window-blur (&:where([data-window-focus=blur], [data-window-focus=blur] *));
+@custom-variant tinted (&:where([data-material=tinted], [data-material=tinted] *));
+/* 스플리터 상태 (react-resizable-panels data-separator, DS 10.5) */
+@custom-variant separator-hover (&[data-separator=hover]);
+@custom-variant separator-active (&[data-separator=active]);
+
+/* ── 5. 재질·그림자·창 영역 유틸리티 (8.5) ───────── */
+/* 재질 계층 (DESIGN_SYSTEM 7.1) */
+@utility glass-l1 {
+  background: var(--glass-tint);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+@utility glass-l3 {
+  background: var(--glass-tint-strong);
+  backdrop-filter: blur(32px) saturate(180%);
+  box-shadow: var(--glass-edge), var(--glass-highlight), var(--shadow-lg);
+}
+/* 작은 L3 (툴팁·알약): 같은 가장자리, 그림자만 한 단계 낮음. glass-l3 계열은 그림자를 스스로 가지므로 elevation-*과 함께 쓰지 않음 */
+@utility glass-l3-sm {
+  background: var(--glass-tint-strong);
+  backdrop-filter: blur(32px) saturate(180%);
+  box-shadow: var(--glass-edge), var(--glass-highlight), var(--shadow-md);
+}
+@utility surface-l2 { background: var(--bg-surface); }
+/* 높이가 고정된 긴 목록 행 (Git 변경 수백 개): 화면 밖 행은 배치·그리기를 건너뜀 */
+@utility offscreen-row-sm {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--control-sm);
+}
+/* 투명 배경 체커보드 (목업 04 이미지 보기): 투명한 부분을 배경색과 구분. 앱 표면 색 두 개로 (다크에서도 튀지 않게) */
+/* 끝을 흐리게 (목업 04 탭 바 넘침): 오른쪽에 더 있다는 신호, 40px */
+@utility mask-fade-end {
+  mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
+}
+/* 앞(왼쪽)을 흐리게: 스크롤해 지나간 탭이 있다는 신호 */
+@utility mask-fade-start {
+  mask-image: linear-gradient(to left, black calc(100% - 40px), transparent);
+}
+@utility mask-fade-both {
+  mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent);
+}
+/* 스크롤 막대 숨김 (32px 탭 바에서 겹침 막대가 탭 이름을 가림): 트랙패드·휠 스크롤과 목록 메뉴로 이동 */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility bg-checkerboard {
+  background-color: var(--bg-surface);
+  background-image: conic-gradient(var(--bg-surface-sunken) 25%, transparent 0 50%, var(--bg-surface-sunken) 0 75%, transparent 0);
+  background-size: 16px 16px;
+}
+
+/* 파일 아이콘 (DS 11.3, 디자인 개선 P2-6): 파일 탐색기에서만 평소 흑백, 영역(data-icon-zone)과 상호작용하면 컬러.
+   다른 곳(탭·검색·Git·문제 등)은 늘 컬러
+   - 모양은 그대로 두고 채도만 바꿔 화면이 튀지 않게
+   - hover: 머무름(--icon-dwell) 뒤 들어옴 → 지나가는 커서에는 반응 안 함. 빠질 때는 천천히
+   - 파일을 클릭해 열면 탐색기 사용은 끝나므로 클릭 포커스로는 유지하지 않음.
+     키보드 탐색·이름 입력(:focus-visible)일 때만 포커스로 컬러 */
+@utility file-icon-quiet {
+  filter: var(--file-icon-rest);
+  transition: filter var(--duration-slow) var(--ease-standard);
+  [data-icon-zone]:hover & {
+    filter: none;
+    transition: filter var(--duration-base) var(--ease-standard) var(--icon-dwell);
+  }
+  [data-icon-zone]:has(:focus-visible) & {
+    filter: none;
+    transition-delay: 0ms;
+  }
+}
+/* 떠 있는 패널 (6.3): 가장자리 링 + 그림자 */
+/* 그림자는 패널 간격(--pane-gap 4~6px) 안에 들어와야 함: 패널 그룹이 overflow hidden이라 더 번지면 경계에서 잘린 띠로 보임 */
+@utility pane-edge { box-shadow: var(--pane-edge), var(--shadow-sm); }
+/* 목록형 팝업 (메뉴·선택 상자·트리거 메뉴·팔레트): 뒤가 비치면 읽기 어려워 불투명, 테두리·그림자 한 번에 */
+@utility popover-solid {
+  background: var(--bg-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--separator), var(--shadow-lg);
+}
+@utility modal-l4 {
+  background: var(--bg-surface-raised);
+  box-shadow: var(--shadow-xl);
+}
+
+/* 그림자: Tailwind shadow 네임스페이스와 이름 충돌을 피해 elevation-* 사용 */
+/* 에디터 코드 검색어 강조: Monaco가 클래스 이름의 "/"를 지우므로 불투명도 수식어 대신 전용 유틸리티 */
+@utility search-match {
+  background: color-mix(in srgb, var(--warning) 30%, transparent);
+  border-radius: var(--radius-xs);
+}
+@utility elevation-sm { box-shadow: var(--shadow-sm); }
+/* 입력창 포커스: 후광 + 기본 그림자 (elevation-sm 대신) */
+@utility composer-focus { box-shadow: var(--composer-focus), var(--shadow-sm); }
+@utility elevation-md { box-shadow: var(--shadow-md); }
+@utility elevation-lg { box-shadow: var(--shadow-lg); }
+@utility elevation-xl { box-shadow: var(--shadow-xl); }
+
+/* 타이틀 바 드래그 영역 */
+@utility app-drag { -webkit-app-region: drag; }
+@utility app-no-drag { -webkit-app-region: no-drag; }
+
+/* 최소 클릭 영역 (DS 5.4): 24px보다 작은 축만 ::after로 넓힘. 위치 기준이 필요해 relative·absolute 요소에 씀 */
+@utility hit-area {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, (100% - var(--hit-min)) / 2);
+  }
+}
+
+/* 상태 바 항목 (DS 11.14): 빈 항목은 숨기고, 앞에 보이는 항목이 있는 항목만 왼쪽에 1px 구분선 */
+@utility status-item {
+  position: relative;
+  &:empty {
+    display: none;
+  }
+  &:not(:empty) ~ &:not(:empty)::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--space-4);
+    left: 0;
+    width: 1px;
+    background: var(--separator);
+  }
+}
+
+/* 섹션 라벨 (DS 4.2): 패널 머리글·목록 섹션·설정 묶음 제목. caption semibold + 보조 글자색을 한 곳에서 */
+@utility section-label {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-secondary);
+}
+
+/* 숫자 정렬 (사용량·비용) */
+@utility numeric { font-variant-numeric: tabular-nums; }
+
+/* 좁은 입력창 (대화 최소 420px · 검토 집중·사용량 탭): 설정 캡슐에서 덜 중요한 글은 아이콘만 남김 (읽기 프로그램에는 그대로) */
+@container composer (width < 440px) {
+  [data-composer-compact-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* ponytail 작업 띠 (목업 18-04): 560px 미만이면 비용·시간을 숨기고, 440px 미만이면 동작 버튼은 [⋯] 메뉴에만 */
+@container chat-area (width < 560px) {
+  [data-ponytail-wide] {
+    display: none;
+  }
+}
+@container chat-area (width < 440px) {
+  [data-ponytail-roomy] {
+    display: none;
+  }
+}
+
+/* 겹친 대화 (V2 C5): 머리 한 줄이 제목을 맡음. 개요 열림 상태는 그대로 두고 그리기만 안 함 (UI 모드를 나가면 돌아옴) */
+[data-overlay] [data-component="ChatHeader"],
+[data-overlay] [data-component="ChatOverview"] {
+  display: none;
+}
+/* 겹친 대화 머리가 480px 미만이면 전체 허용 배지는 아이콘만 (읽기 프로그램에는 그대로) */
+@container overlay-head (width < 480px) {
+  [data-overlay-head-compact-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* 선택 중 겹친 대화 투과 (V2 C3): 클릭은 아래 프리뷰로 감 */
+[data-component="ChatTabs"][data-see-through] {
+  opacity: var(--overlay-see-through);
+  pointer-events: none;
+}
+
+/* 좁은 대화 (V2 3.6, 목업 25-12): 가로 스크롤 대신 줄바꿈·경로 줄임. 넓으면(≥ 560) 지금 모양 그대로 */
+[data-diff-review] {
+  display: none;
+}
+@container chat-area (width < 560px) {
+  /* 코드 블록 줄바꿈 기본 켬 — 사용자가 토글로 고르면(data-wrap on/off) 그 블록은 따름 */
+  [data-component="CodeBlock"] pre[data-wrap="auto"] {
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  /* diff: 줄 글만 줄바꿈, 기호 열(--diff-sign-w)은 고정이라 줄 시작이 맞음 */
+  [data-component="DiffPreview"] pre {
+    overflow-x: visible;
+  }
+  [data-diff-text] {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  [data-diff-review] {
+    display: block;
+  }
+  /* 컨테이너 자신에는 변수를 줄 수 없어 안쪽 ChatPanel에 */
+  [data-component="ChatPanel"] {
+    --user-bubble-max: 100%;
+  }
+}
+@container chat-area (width < 440px) {
+  [data-component="AutoRequestBlock"] dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-tool-dir] {
+    display: none;
+  }
+  /* 자리는 남김: 바뀐 줄 수가 오른쪽 끝에 그대로 */
+  [data-change-dir] {
+    visibility: hidden;
+  }
+}
+
+/* 대화 개요 열: 대화 칸이 대화 최소 폭(420) + 개요 폭보다 좁으면 대화를 밀지 않고 오른쪽 위에 겹침 */
+@container chat-area (width < 700px) {
+  [data-component="ChatOverview"] {
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    z-index: 20;
+    max-width: 100%;
+    border-left: 0;
+    background: var(--bg-surface-raised);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+/* 입력창 진행 글 (남는 자리만): 글자 한두 개로 잘린 조각("승…")은 뜻이 없음 → 자리가 모자라면 단계 글부터, 더 모자라면 전부 숨김 (경과 초는 자르지 않음) */
+@container turn-progress (width < 120px) {
+  [data-turn-progress-step] {
+    display: none;
+  }
+}
+@container turn-progress (width < 32px) {
+  [data-component="TurnProgress"] {
+    display: none;
+  }
+}
+
+/* 마크다운 분할 보기: 소스 커서가 있는 블록을 미리보기에서 1.2s 강조 후 페이드 (목업 04-07, 1.2s + --duration-base) */
+@keyframes sync-flash {
+  0%,
+  83% {
+    background-color: var(--accent-subtle);
+    box-shadow: 0 0 0 4px var(--accent-subtle);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+[data-sync-flash] {
+  border-radius: var(--radius-xs);
+  animation: sync-flash calc(1200ms + var(--duration-base)) var(--ease-standard) forwards;
+}
+
+/* 상태 바 "저장됨" (목업 04-15 ③): 2s 보인 뒤 --duration-base 페이드 (2000 / 2240 ≈ 89%) */
+@keyframes saved-notice {
+  0%,
+  89% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+[data-component="SavedNotice"] {
+  animation: saved-notice calc(2000ms + var(--duration-base)) var(--ease-standard) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-component="SavedNotice"] {
+    animation-timing-function: step-end;
+  }
+}
+
+/* 이동한 줄 강조 (목업 04-12): 문제 행·대화 경로로 연 줄을 1.2s 강조 후 페이드 — 줄 전체 배경 (Monaco 줄 꾸밈) */
+@keyframes reveal-flash {
+  0%,
+  83% {
+    background-color: var(--accent-subtle);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.monaco-editor .reveal-flash {
+  animation: reveal-flash calc(1200ms + var(--duration-base)) var(--ease-standard) forwards;
+}
+/* 동작 줄이기: 페이드 없이 바로 보였다가 1.2s 뒤 사라짐 (목업 04-12) */
+@media (prefers-reduced-motion: reduce) {
+  .monaco-editor .reveal-flash {
+    animation-timing-function: step-end;
+  }
+}
+
+/* 다시 들어온 첨부 강조 (목업 03: 같은 파일을 다시 놓으면 추가 대신 기존 칩을 잠깐 강조 — 200ms 유지 + --duration-base 페이드) */
+@keyframes attachment-flash {
+  0%,
+  45% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 0 6px var(--accent-subtle);
+  }
+  100% {
+    box-shadow:
+      0 0 0 2px transparent,
+      0 0 0 6px transparent;
+  }
+}
+[data-attachment-flash] {
+  z-index: 1;
+  animation: attachment-flash calc(200ms + var(--duration-base)) var(--ease-standard) forwards;
+}
+
+/* 보관함 개수 강조 (목업 10-06): 대화를 보관하면 개수가 1s 동안 --accent, 이후 --duration-base로 원래 색 — 행이 어디로 갔는지 */
+@keyframes archive-count-flash {
+  0%,
+  80% {
+    color: var(--accent);
+  }
+  100% {
+    color: var(--text-tertiary);
+  }
+}
+[data-archive-flash] {
+  animation: archive-count-flash calc(1000ms + var(--duration-base)) var(--ease-standard) forwards;
+}
+
+/* Approval Glow (DS 8.3, 목업 06-01): 승인 카드가 나타나면 테두리 바깥이 --warning으로 2s 주기 한 번씩 밝아짐, 3회 후 정지
+   카드 그림자(--shadow-md)는 유지. 창이 비활성이면 멈췄다가 돌아오면 남은 횟수를 이어서 (사용자가 볼 때 환기) */
+@keyframes approval-glow {
+  0%,
+  100% {
+    box-shadow:
+      var(--shadow-md),
+      0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow:
+      var(--shadow-md),
+      0 0 0 4px color-mix(in srgb, var(--warning) 35%, transparent);
+  }
+}
+[data-approval-glow] {
+  animation: approval-glow 2s var(--ease-standard) 3;
+}
+[data-window-focus="blur"] [data-approval-glow] {
+  animation-play-state: paused;
+}
+
+/* 스켈레톤 (목업 공통 .skeleton · 11-10): 결과 자리를 미리 잡아 도착해도 레이아웃이 흔들리지 않게 — 1.6s 반짝임, 동작 줄이기면 한 번 뒤 멈춤 */
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+[data-skeleton] {
+  background: linear-gradient(90deg, var(--bg-hover), var(--bg-pressed), var(--bg-hover));
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s linear infinite;
+}
+
+/* ── 6. 기본 레이어 ───────────────────────────────── */
+@layer base {
+  /* L0 배경 (11.1, 7.3): Standard는 투명이라 창 vibrancy가 비치고, Tinted·투명도 줄이기는 불투명 창 배경.
+     vibrancy를 끈 창(Tinted)도 모든 화면(시작·설정 창 포함)이 비지 않게 문서 전체에 둠 */
+  html,
+  body {
+    background: var(--vibrancy-sidebar);
+    color: var(--text-primary);
+  }
+
+  /* 한국어 줄바꿈 (DS 4.1): 어절(띄어쓰기) 단위로만 끊음 (KLREQ). 기본값은 한글을 글자마다 끊어 "업/데이트"처럼 단어가 갈림.
+     띄어쓰기 없는 긴 문자열(경로·URL)은 넘치기 직전에만 끊음. 코드 블록(break-all)·Monaco·xterm은 자체 규칙 */
+  html {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  /* 검색 필드 지우기 버튼 (DS 11.0): Chromium 기본은 파란 ×라 앱 색과 어긋남 → 3차 글자색 x 아이콘(lucide x), hover에 2차 */
+  input[type="search"]::-webkit-search-cancel-button {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-left: 4px;
+    background-color: var(--text-tertiary);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  input[type="search"]::-webkit-search-cancel-button:hover {
+    background-color: var(--text-secondary);
+  }
+
+  /* 포커스 링 기본값 (DS 11.0): 클래스를 빠뜨린 컨트롤도 브라우저 기본 파란 링 대신 액센트 링.
+     잘리는 행·탭은 -outline-offset-2, 입력 필드는 outline-offset-0 유틸리티로 덮어씀 */
+  :where(button, a, summary, [role="button"], [role="tab"]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  :where(input, textarea, select):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 0;
+  }
+
+  /* 대화에서 찾기 (CSS Custom Highlight): 모든 결과는 코드 검색과 같은 경고색, 지금 턴의 결과는 진하게 */
+  ::highlight(chat-find) {
+    background-color: color-mix(in srgb, var(--warning) 30%, transparent);
+  }
+  ::highlight(chat-find-current) {
+    background-color: color-mix(in srgb, var(--warning) 60%, transparent);
+  }
+}
+
+/* 접힘 예고 (목업 02-05 ④, DS 10.5 스냅): 최소에서 더 끌면 곧 접힐 패널 내용을 30% 흐림 — 툴팁 "더 끌면 접힘"과 함께 */
+[data-collapse-hint] > * {
+  opacity: 0.7;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+/* 작업 공간 레일 배지 (설계 4.4 · 17-07): 아이콘 오른쪽 위 16px 원 · 새 결과는 8px 점 */
+@utility workspace-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: flex;
+  min-width: var(--workspace-badge);
+  height: var(--workspace-badge);
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  border-radius: 9999px;
+  font-size: var(--text-caption-2);
+  line-height: 1;
+  font-weight: 600;
+  box-shadow: 0 0 0 2px var(--bg-window);
+}
+@utility workspace-badge-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px var(--bg-window);
+}
+
+/* 작업 공간 메모 표시 (보류 사유 등): 아이콘 왼쪽 아래 — 상태 배지(오른쪽 위)와 겹치지 않게 */
+@utility workspace-note-badge {
+  position: absolute;
+  bottom: -4px;
+  left: -4px;
+  display: flex;
+  width: var(--workspace-badge);
+  height: var(--workspace-badge);
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px var(--bg-window);
+}
+
+/* 들어간 직후 0.6초 캡슐 깜빡임 (설계 6.0): "다른 곳에 왔다". 동작 줄이기면 생략 */
+@keyframes workspace-enter-flash {
+  0% {
+    background-color: var(--accent-subtle);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+[data-entered-flash] {
+  animation: workspace-enter-flash 600ms var(--ease-standard);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-entered-flash] {
+    animation: none;
+  }
+}
+
+/* 레일 (층 1): 창에 하나, 들어간 틀의 자리에 붙음. 숨긴 틀(display:none)의 자리는 앵커가 되지 못해 보이는 틀만 따라감 */
+@utility workspace-rail-slot {
+  anchor-name: --workspace-rail;
+}
+@utility workspace-rail-anchored {
+  position: fixed;
+  position-anchor: --workspace-rail;
+  top: anchor(top);
+  bottom: anchor(bottom);
+  left: anchor(left);
+}

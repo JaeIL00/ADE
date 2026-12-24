@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>03 파일 탐색기 · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    /* ---------- 탐색기 전용 ---------- */
+    /* 접힌 폴더 하위 변경 점: Git 배지와 같은 16px 칸 가운데 6px 점 */
+    .p03-fdot { width: 16px; height: 6px; flex: none; display: flex; justify-content: center; }
+    .p03-fdot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--p03-c, var(--text-tertiary)); }
+    .p03-fdot.m { --p03-c: var(--git-modified); }
+    .p03-fdot.a, .p03-fdot.u { --p03-c: var(--git-added); }
+    .p03-fdot.d { --p03-c: var(--git-deleted); }
+    .p03-fdot.r { --p03-c: var(--git-renamed); }
+    .p03-fdot.c { --p03-c: var(--git-conflict); }
+    .tree-row.p03-ghost-row .name { color: var(--git-deleted); text-decoration: line-through; opacity: 0.7; }
+    .tree-row.p03-ghost-row .ico { opacity: 0.5; }
+    .tree-row.p03-ctx { box-shadow: inset 0 0 0 2px var(--accent); }
+    .tree-row.p03-dragging { opacity: 0.45; }
+    .tree-row.rename.p03-err .name { box-shadow: inset 0 0 0 1px var(--danger); }
+    .p03-textsel { background: var(--accent-subtle); box-shadow: 0 0 0 1px var(--accent-subtle); border-radius: 2px; }
+    .p03-note-row { height: var(--control-sm); display: flex; align-items: center; gap: var(--space-2); padding-left: calc(var(--space-2) + var(--d) * 12px + 12px + var(--space-2)); font: 400 12px/16px var(--font-ui); color: var(--text-tertiary); white-space: nowrap; }
+    .p03-note-row svg.lucide { width: 12px; height: 12px; }
+    .p03-note-row.danger { color: var(--danger); }
+
+    /* 근접 프레임용 패널 */
+    .p03-sp { border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px var(--separator); overflow: hidden; margin: 0; }
+    .p03-strip { width: 260px; background: var(--vibrancy-sidebar); border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--separator); padding: var(--space-2) 0; }
+    .p03-strip .tree { padding: 0 var(--space-2); }
+    .p03-states { display: grid; grid-template-columns: 150px 260px; gap: var(--space-4) var(--space-6); align-items: center; }
+    .p03-lbl { font: 600 12px/16px var(--font-ui); color: var(--text-secondary); }
+    .p03-lbl small { display: block; font: 400 11px/14px var(--font-ui); color: var(--text-tertiary); margin-top: 2px; }
+    .p03-cap { font: 600 12px/16px var(--font-ui); color: var(--text-secondary); display: flex; align-items: center; gap: var(--space-3); }
+    .p03-cap .pill { font-weight: 500; }
+    .p03-cols { display: flex; gap: var(--space-8); align-items: flex-start; }
+    .p03-col { display: flex; flex-direction: column; gap: var(--space-4); }
+    .p03-themebox { background: var(--bg-window); border-radius: var(--radius-lg); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); color: var(--text-primary); }
+
+    /* Git 범례 */
+    .p03-legend { display: grid; grid-template-columns: 28px 110px minmax(0, 1fr); gap: var(--space-3) var(--space-4); align-items: center; font-size: 12px; }
+    .p03-legend .gbadge { width: 20px; }
+    .p03-legend .mono { font-size: 11.5px; color: var(--text-secondary); }
+    .p03-legend .hd { font: 600 11px/14px var(--font-ui); color: var(--text-tertiary); }
+
+    /* Tree Flash 시퀀스 */
+    .p03-seq { display: grid; grid-template-columns: repeat(3, 280px); gap: var(--space-7); }
+    .p03-step { display: flex; flex-direction: column; gap: var(--space-4); }
+    .p03-step .tool { background: var(--bg-surface); }
+    .p03-mini { background: var(--vibrancy-sidebar); border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px var(--separator); padding: var(--space-3) 0; }
+    .p03-mini .tree { padding: 0 var(--space-3); }
+    .p03-timeline { position: relative; height: 96px; margin: 0 var(--space-2); }
+    .p03-tl-bar { position: absolute; left: 0; right: 0; top: 28px; height: 2px; background: var(--separator-strong); border-radius: var(--radius-full); }
+    .p03-tl-flash { position: absolute; top: 24px; height: 10px; border-radius: var(--radius-full); background: linear-gradient(90deg, var(--accent-subtle), transparent); box-shadow: inset 0 0 0 1px var(--accent-subtle); }
+    .p03-tl-tick { position: absolute; top: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); transform: translateX(-50%); width: 150px; text-align: center; }
+    .p03-tl-tick .t { font: 600 11px/14px var(--font-ui); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .p03-tl-tick .dot { width: 10px; height: 10px; box-shadow: 0 0 0 3px var(--bg-window); }
+    .p03-tl-tick .d { font: 400 11px/14px var(--font-ui); color: var(--text-secondary); }
+
+    /* 빠른 열기 */
+    .p03-qo-static { position: relative; top: auto; left: auto; transform: none; width: 380px; }
+    .qo-row .p03-qpath { font: 400 11.5px/16px var(--font-ui); color: var(--text-tertiary); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; flex: 1; }
+    .qo-row.on .p03-qpath { color: inherit; opacity: 0.85; }
+    .qo-row .gbadge { width: 14px; }
+    .qo-row.on .gbadge { color: inherit; }
+    .p03-qempty { padding: var(--space-7) var(--space-6); display: flex; flex-direction: column; align-items: center; gap: var(--space-3); text-align: center; color: var(--text-secondary); font-size: 12px; line-height: 18px; }
+    .p03-qempty svg.lucide { color: var(--text-tertiary); }
+
+    /* 인라인 입력 · 오류 */
+    .p03-hint { margin: var(--space-1) var(--space-3) var(--space-2) var(--space-8); font: 400 11px/14px var(--font-ui); color: var(--text-tertiary); display: flex; gap: var(--space-4); }
+    .p03-errtip { margin: var(--space-1) var(--space-3) var(--space-2) var(--space-8); padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: var(--bg-surface-raised); box-shadow: inset 0 0 0 1px var(--danger), var(--shadow-md); font: 400 12px/16px var(--font-ui); display: flex; gap: var(--space-3); align-items: flex-start; }
+    .p03-errtip svg.lucide { color: var(--danger); width: 14px; height: 14px; margin-top: 1px; }
+    .p03-inline { display: grid; grid-template-columns: repeat(3, 280px); gap: var(--space-7); }
+
+    /* 드래그 */
+    .p03-ghost { position: absolute; z-index: 50; display: flex; align-items: center; gap: var(--space-3); height: 26px; padding: 0 var(--space-4) 0 var(--space-3); border-radius: var(--radius-sm); background: var(--bg-surface-raised); box-shadow: var(--glass-edge), var(--shadow-md); font-size: 12px; opacity: 0.94; white-space: nowrap; }
+    .p03-ghost svg.lucide { width: 14px; height: 14px; color: var(--text-secondary); }
+    .p03-plus { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--success); color: var(--bg-surface); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg-surface); }
+    .p03-plus svg.lucide { width: 10px; height: 10px; color: inherit; stroke-width: 3; }
+    .p03-cursor { position: absolute; z-index: 51; width: 18px; height: 18px; color: var(--text-primary); fill: var(--bg-surface); }
+    .p03-drophint { display: flex; align-items: center; justify-content: center; gap: var(--space-3); color: var(--accent); font: 600 13px/22px var(--font-ui); }
+    .p03-drophint .mono { font: 400 12px/16px var(--font-mono); color: var(--text-secondary); }
+
+    /* 스켈레톤 */
+    .tree-row .skeleton { flex: none; }
+    .tree-row .skeleton.p03-ico { width: 14px; height: 14px; }
+    .p03-loading { display: flex; align-items: center; gap: var(--space-3); height: var(--bar-sm); padding: 0 var(--inset-panel); font: 400 11px/14px var(--font-ui); color: var(--text-tertiary); flex: none; }
+    .p03-sp .empty { height: auto; padding: var(--space-8) var(--space-6); }
+    .p03-sp .empty .t-callout { color: var(--text-secondary); }
+    .p03-three { display: grid; grid-template-columns: repeat(3, 260px); gap: var(--space-7); }
+  </style>
+</head>
+<body>
+<main class="board">
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="03-A 기본" data-desc="탐색기 패널(ExplorerPanel)은 L0 사이드 패널 안의 파일 트리입니다 (FM-01, FM-02, FM-04). 행 22px Compact, 들여쓰기 12px/단계. Git 상태는 <b>색 + 문자 배지</b>를 항상 함께 씁니다 (12. 색 의존 금지).">
+
+    <div class="frame" data-name="03-01 탐색기 기본" data-prd="FM-01, FM-02, FM-04" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+      </div>
+      <span class="pin" style="left:190px;top:49px;">1</span>
+      <span class="pin" style="left:150px;top:74px;">2</span>
+      <span class="pin" style="left:286px;top:118px;">3</span>
+      <span class="pin" style="left:286px;top:228px;">4</span>
+      <span class="pin" style="left:286px;top:166px;">5</span>
+      <span class="pin" style="left:286px;top:390px;">6</span>
+      <span class="pin" style="left:1182px;top:50px;">7</span>
+      <div class="notes">
+        <p><b>상황</b>: 프로젝트를 연 기본 상태. 액티비티 바 탐색기(<code>⌘⇧E</code>) 선택, 사이드 패널 240px(180~480). 사이드 패널은 창 가장자리에 붙은 L0 유리 면이고, 가운데 대화 · 오른쪽 검토 패널과는 선이 아니라 재질 차이로 나뉩니다(6.2).</p>
+        <p><span class="pin-ref">1</span><b>헤더</b> 32px(<code>--bar-md</code>), 제목 글자 = 정렬선 A(12px). 동작 22px 아이콘 버튼: 새 파일 · 새 폴더 · 모두 접기(툴팁에 단축키). 새 파일/폴더는 선택 행의 폴더(파일이면 그 부모)에 인라인 입력을 엽니다(03-07).</p>
+        <p><span class="pin-ref">2</span><b>루트 섹션</b> <code>MY-APP</code> 24px. 접으면 트리 전체를 숨김.</p>
+        <p><span class="pin-ref">3</span><b>폴더</b>: chevron 12px 90° 회전(<code>--duration-fast</code> 160ms), 폴더 아이콘 accent 85%. 클릭 = 펼침/접힘, <code>→ ←</code> 키 동일.</p>
+        <p><span class="pin-ref">4</span><b>선택 · 포커스</b>: 트리에 포커스가 있으면 <code>--accent-subtle</code>, 다른 영역으로 포커스가 가면 <code>--bg-selected-inactive</code>(10.3). 파일 클릭 = 미리보기 탭(기울임), 더블클릭 = 고정 탭.</p>
+        <p><span class="pin-ref">5</span><b>Git 배지</b>: 오른쪽 끝 16px 고정 폭, <code>--font-caption</code>. 파일명도 같은 색. <b>Claude 수정 점</b>(4px accent)은 배지 왼쪽 — 이번 대화에서 Claude가 건드린 파일, 대화를 바꾸면 사라짐.</p>
+        <p><span class="pin-ref">6</span><b>무시된 항목</b>: <code>node_modules</code>, <code>dist</code> 등 .gitignore 대상은 <code>--text-tertiary</code>(기울임 없음). <code>.git</code>은 숨김. 설정에서 "무시된 파일 숨기기" 선택 가능.</p>
+        <p><span class="pin-ref">7</span>선택한 파일이 오른쪽 <b>검토 패널</b>의 에디터 활성 탭과 연결됩니다. 검토 패널이 접혀 있으면(대화 집중) 파일을 열 때 자동으로 펼칩니다(10.1). 에디터 탭을 바꾸면 트리 선택도 따라가고, 필요하면 부모 폴더를 펼쳐 스크롤합니다(reveal).</p>
+      </div>
+    </div>
+  </section>
+  <!-- ===================================================================== -->
+  <section class="group" data-title="03-B 행 상태 · Git 배지" data-desc="트리 행(<code>TreeRow</code>)의 상태와 Git 배지 전 종류. 근접 프레임은 사이드 패널 배경(<code>--vibrancy-sidebar</code>) 위에서 봅니다.">
+
+    <div class="frame" data-name="03-02 폴더 펼치기/접기 · 행 상태" data-prd="FM-01" style="width:1060px;height:490px;">
+      <div class="cmp">
+        <div class="p03-cols">
+          <div class="p03-states" data-component="TreeRow" data-note="22px · 들여쓰기 12px/단계 · 아이콘 14px · 반경 --radius-sm · 좌우 여백 4px">
+          <div class="p03-lbl">파일 · 기본</div><div class="p03-strip"><div class="tree focused"><div class="tree-row" style="--d:2;" data-spec="파일 / 기본"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div></div></div>
+          <div class="p03-lbl">폴더 · 접힘</div><div class="p03-strip"><div class="tree focused"><div class="tree-row" style="--d:1;" data-spec="폴더 / 접힘"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">types</span></div></div></div>
+          <div class="p03-lbl">폴더 · 펼침<small>chevron 90° · 160ms</small></div><div class="p03-strip"><div class="tree focused"><div class="tree-row open" style="--d:1;" data-spec="폴더 / 펼침" data-note="chevron transform rotate(90deg) --duration-fast --ease-standard · 아이콘 folder → folder-open"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div></div></div>
+          <div class="p03-lbl">hover<small>--bg-hover · 80ms</small></div><div class="p03-strip"><div class="tree focused"><div class="tree-row is-hover" style="--d:2;" data-spec="hover"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Modal.tsx</span></div></div></div>
+          <div class="p03-lbl">선택 · 포커스<small>--accent-subtle</small></div><div class="p03-strip"><div class="tree focused"><div class="tree-row m selected" style="--d:2;" data-spec="선택 · 트리 포커스"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div></div></div>
+          <div class="p03-lbl">선택 · 비포커스<small>--bg-selected-inactive</small></div><div class="p03-strip"><div class="tree "><div class="tree-row m selected" style="--d:2;" data-spec="선택 · 포커스 없음" data-note="에디터·채팅으로 포커스가 이동한 상태"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div></div></div>
+          <div class="p03-lbl">다중 선택<small>⌘클릭 · ⇧클릭</small></div><div class="p03-strip" data-spec="다중 선택" data-note="연속 선택 행은 배경을 이어 붙임(행 사이 틈 없음)"><div class="tree focused"><div class="tree-row selected" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div><div class="tree-row m selected" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div></div></div>
+          <div class="p03-lbl">키보드 포커스 행<small>선택 없이 이동 중</small></div><div class="p03-strip"><div class="tree focused"><div class="tree-row is-focus" style="--d:2;" data-spec="키보드 포커스" data-note="⌘↑↓ 등으로 선택 없이 커서만 이동한 경우. --focus-ring"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Modal.tsx</span></div></div></div>
+          <div class="p03-lbl">긴 이름<small>가운데가 아닌 끝 말줄임</small></div><div class="p03-strip"><div class="tree focused"><div class="tree-row u" style="--d:2;" data-spec="긴 이름" data-note="이름만 줄이고 배지·점은 항상 보임. hover 툴팁에 전체 경로"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginFormValidationSchema.test.tsx</span><span class="gbadge u">U</span></div></div></div>
+          <div class="p03-lbl">창 비활성<small>accent → 회색</small></div><div class="p03-strip" data-window-focus="blur" data-spec="창 비활성" data-note="[data-window-focus=blur] 에서 --accent-subtle → --bg-selected-inactive, 점도 회색"><div class="tree focused"><div class="tree-row m selected" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div></div></div>
+          </div>
+          <div class="p03-col">
+            <div class="p03-cap">들여쓰기 가이드 · 기본 (숨김)</div>
+            <div class="p03-mini" style="width:250px;"><div class="tree  " data-component="FileTree">
+            <div class="tree-row open open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row open" style="--d:2;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">forms</span></div>
+            <div class="tree-row" style="--d:3;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Field.tsx</span></div>
+            <div class="tree-row" style="--d:3;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Select.tsx</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div>
+            <div class="tree-row m" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">hooks</span></div>
+          </div></div>
+            <div class="p03-cap">들여쓰기 가이드 · 트리 hover 시</div>
+            <div class="p03-mini" style="width:250px;" data-spec="들여쓰기 가이드" data-note="1px --separator · 각 조상 chevron 중심(x = 10 + 12×단계). 트리 hover 중에만 표시, 페이드 --duration-fast"><div class="tree  " data-component="FileTree">
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open" style="--d:1;"><span class="tree-guide" style="left:10px;"></span><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row open" style="--d:2;"><span class="tree-guide" style="left:10px;"></span><span class="tree-guide" style="left:22px;"></span><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">forms</span></div>
+            <div class="tree-row is-hover" style="--d:3;" data-spec="hover 행" data-note="마우스가 트리 위에 있을 때만 모든 가이드 표시"><span class="tree-guide" style="left:10px;"></span><span class="tree-guide" style="left:22px;"></span><span class="tree-guide" style="left:34px;"></span><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Field.tsx</span></div>
+            <div class="tree-row" style="--d:3;"><span class="tree-guide" style="left:10px;"></span><span class="tree-guide" style="left:22px;"></span><span class="tree-guide" style="left:34px;"></span><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Select.tsx</span></div>
+            <div class="tree-row" style="--d:2;"><span class="tree-guide" style="left:10px;"></span><span class="tree-guide" style="left:22px;"></span><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div>
+            <div class="tree-row m" style="--d:2;"><span class="tree-guide" style="left:10px;"></span><span class="tree-guide" style="left:22px;"></span><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:1;"><span class="tree-guide" style="left:10px;"></span><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">hooks</span></div>
+          </div></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>행 상태</b>: 기본 / hover / 선택(포커스·비포커스) / 다중 선택 / 키보드 포커스 / 창 비활성. 눌림은 hover와 같고 크기 변화 없음(11.0).</p>
+        <ul>
+          <li><b>펼치기/접기</b>: 클릭·<code>→ ←</code>·<code>⏎</code>(폴더). <code>⌥클릭</code> = 하위 전체 펼치기/접기. 하위 목록은 처음 펼칠 때 읽고 이후 캐시(FSEvents로 갱신).</li>
+          <li><b>펼침 애니메이션</b>: chevron 회전만 160ms. 하위 행은 높이 애니메이션 없이 즉시 표시(긴 목록 성능).</li>
+          <li><b>들여쓰기 가이드</b>: 평소 숨기고, 트리 위에 마우스가 있을 때만 모든 레벨 표시 (11.3).</li>
+          <li><b>키보드</b>: <code>↑↓</code> 이동 · <code>⏎</code> 이름 변경(macOS Finder 규칙) · <code>⌘↓</code> 열기 · <code>Space</code> Quick Look 미리보기 · 글자 입력 = 이름 앞글자 점프.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="frame" data-name="03-03 Git 상태 배지 전 종류" data-prd="FM-04, GT-02" style="width:1200px;height:390px;">
+      <div class="cmp">
+        <div class="p03-cols">
+          <div class="p03-col"><div class="p03-cap">라이트</div><div class="p03-mini" style="width:260px;"><div class="tree  " data-component="FileTree">
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row" style="--d:1;" data-spec="접힌 폴더 / 하위 추가" data-note="하위에 A/U 만 있음 → 초록 점"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">api</span><span class="p03-fdot a" title="하위 항목 변경"></span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row r" style="--d:2;" data-spec="R 이름 변경" data-note="툴팁: TextField.tsx 에서 이름 변경"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Input.tsx</span><span class="gbadge r">R</span></div>
+            <div class="tree-row m" style="--d:2;" data-spec="M 수정 + Claude 수정 점"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row c" style="--d:2;" data-spec="! 충돌" data-note="병합 충돌. 클릭하면 에디터에서 충돌 구간으로 이동"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Modal.tsx</span><span class="gbadge c">!</span></div>
+            <div class="tree-row p03-ghost-row" style="--d:2;" data-spec="D 삭제 (고스트 행)" data-note="Claude가 이번 대화에서 삭제한 파일만 취소선 고스트로 남김. 클릭 = 삭제 전 내용 diff"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">OldForm.tsx</span><span class="gbadge d">D</span></div>
+            <div class="tree-row a" style="--d:2;" data-spec="A 추가(staged)"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Spinner.tsx</span><span class="gbadge a">A</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">hooks</span><span class="p03-fdot u" title="하위 항목 변경"></span></div>
+            <div class="tree-row" style="--d:1;" data-spec="접힌 폴더 / 충돌 포함" data-note="우선순위: ! > D > M > A·U > R"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">styles</span><span class="p03-fdot c" title="하위 항목 변경"></span></div>
+            <div class="tree-row u" style="--d:1;" data-spec="U 미추적"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">useTheme.mts</span><span class="gbadge u">U</span></div>
+            <div class="tree-row ignored" style="--d:0;" data-spec="무시됨 (.gitignore)"><span class="chev-space"></span><i data-lucide="file" class="ico"></i><span class="name">.env</span></div>
+            <div class="tree-row ignored" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">dist</span></div>
+          </div></div></div>
+          <div class="p03-col"><div class="p03-cap">다크</div><div class="p03-themebox" data-theme="dark" style="padding:var(--space-3);"><div class="p03-mini" style="width:260px;"><div class="tree  " data-component="FileTree">
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row" style="--d:1;" data-spec="접힌 폴더 / 하위 추가" data-note="하위에 A/U 만 있음 → 초록 점"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">api</span><span class="p03-fdot a" title="하위 항목 변경"></span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row r" style="--d:2;" data-spec="R 이름 변경" data-note="툴팁: TextField.tsx 에서 이름 변경"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Input.tsx</span><span class="gbadge r">R</span></div>
+            <div class="tree-row m" style="--d:2;" data-spec="M 수정 + Claude 수정 점"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row c" style="--d:2;" data-spec="! 충돌" data-note="병합 충돌. 클릭하면 에디터에서 충돌 구간으로 이동"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Modal.tsx</span><span class="gbadge c">!</span></div>
+            <div class="tree-row p03-ghost-row" style="--d:2;" data-spec="D 삭제 (고스트 행)" data-note="Claude가 이번 대화에서 삭제한 파일만 취소선 고스트로 남김. 클릭 = 삭제 전 내용 diff"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">OldForm.tsx</span><span class="gbadge d">D</span></div>
+            <div class="tree-row a" style="--d:2;" data-spec="A 추가(staged)"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Spinner.tsx</span><span class="gbadge a">A</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">hooks</span><span class="p03-fdot u" title="하위 항목 변경"></span></div>
+            <div class="tree-row" style="--d:1;" data-spec="접힌 폴더 / 충돌 포함" data-note="우선순위: ! > D > M > A·U > R"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">styles</span><span class="p03-fdot c" title="하위 항목 변경"></span></div>
+            <div class="tree-row u" style="--d:1;" data-spec="U 미추적"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">useTheme.mts</span><span class="gbadge u">U</span></div>
+            <div class="tree-row ignored" style="--d:0;" data-spec="무시됨 (.gitignore)"><span class="chev-space"></span><i data-lucide="file" class="ico"></i><span class="name">.env</span></div>
+            <div class="tree-row ignored" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">dist</span></div>
+          </div></div></div></div>
+          <div class="p03-col" style="flex:1;"><div class="p03-cap">범례</div><div class="p03-legend" data-component="GitBadgeLegend">
+              <span class="hd">배지</span><span class="hd">의미</span><span class="hd">토큰 (라이트 / 다크)</span>
+              <span class="gbadge m">M</span><span>수정</span><span class="mono">--git-modified #9A6700 / #E2C08D</span>
+              <span class="gbadge a">A</span><span>추가 (staged)</span><span class="mono">--git-added #1A7F37 / #73C991</span>
+              <span class="gbadge u">U</span><span>미추적</span><span class="mono">--git-untracked #1A7F37 / #73C991</span>
+              <span class="gbadge d">D</span><span>삭제</span><span class="mono">--git-deleted #CF222E / #F14C4C</span>
+              <span class="gbadge r">R</span><span>이름 변경</span><span class="mono">--git-renamed #0969DA / #4FC1FF</span>
+              <span class="gbadge c">!</span><span>충돌</span><span class="mono">--git-conflict #8250DF / #C586C0</span>
+              <span class="gbadge dim">—</span><span class="c-tertiary">무시됨</span><span class="mono">--text-tertiary (배지 없음)</span>
+              <span style="display:flex;justify-content:center;"><span class="p03-fdot m"></span></span><span>하위 변경 (접힌 폴더)</span><span class="mono">가장 높은 우선순위 색 1개 · 6px</span>
+              <span style="display:flex;justify-content:center;"><span class="touched"></span></span><span>Claude 수정</span><span class="mono">--accent 4px · 대화 단위</span>
+            </div></div>
+        </div>
+      </div>
+      <span class="pin" style="left:284px;top:76px;">1</span>
+      <span class="pin" style="left:284px;top:142px;">2</span>
+      <span class="pin" style="left:284px;top:186px;">3</span>
+      <div class="notes">
+        <p><b>Git 상태</b>는 VS Code와 같은 의미 체계. 색과 문자를 항상 함께 씁니다. 값은 <code>git status --porcelain=v2</code> 결과를 캐시해 트리에 매핑.</p>
+        <p><span class="pin-ref">1</span><b>접힌 폴더의 하위 변경 점</b>: 폴더 이름은 색을 바꾸지 않고, 배지 자리에 6px 점 1개. 여러 상태가 섞이면 우선순위 <code>!</code> &gt; <code>D</code> &gt; <code>M</code> &gt; <code>A·U</code> &gt; <code>R</code>의 색. 펼친 폴더는 자식 배지가 보이므로 점을 숨깁니다.</p>
+        <p><span class="pin-ref">2</span><b>Claude 수정 점</b>(accent 4px)은 Git 배지와 독립. 커밋해서 배지가 사라져도 대화가 이어지는 동안 유지됩니다.</p>
+        <p><span class="pin-ref">3</span><b>D 고스트 행</b>: 삭제된 파일은 원래 트리에 없지만, <b>Claude가 이번 대화에서 삭제한 파일</b>은 투명성(P2)을 위해 취소선 행으로 남깁니다. 사용자가 직접 지운 파일은 Git 패널에서만 보입니다.</p>
+        <ul><li>배지 툴팁: "수정됨 · Git" / "충돌 · 병합 필요" 등 문장으로. R은 이전 이름 표시.</li><li>갱신: FSEvents → 300ms 디바운스 → <code>git status</code>, 결과는 1초 이내 반영(PRD 5.2).</li></ul>
+      </div>
+    </div>
+  </section>
+  <!-- ===================================================================== -->
+  <section class="group" data-title="03-C 자동 갱신 (FM-03)" data-desc="Claude가 파일을 만들거나 고치면 <b>1초 이내</b> 트리와 Git 배지에 반영하고, 바뀐 행에 <b>Tree Flash</b>(8.3)로 알립니다. 반복 애니메이션이 아니라 1회성이며, 동작 줄이기 설정에서는 Flash 없이 점만 표시합니다.">
+
+    <div class="frame" data-name="03-04 Claude가 파일 수정 → 트리 갱신" data-prd="FM-03, FM-04" style="width:1000px;height:590px;">
+      <div class="cmp">
+        <div class="p03-seq" data-component="TreeFlashSequence">
+          <div class="p03-step">
+            <div class="p03-cap"><span class="pill ">① t = 0</span>Claude가 Edit 실행 중 (수정 직전)</div>
+            <div class="tool r1"><div class="tool-head"><i data-lucide="file-pen-line" class="i14"></i><span class="tname">Edit</span><span class="target">src/api/client.mts</span><span class="spinner"></span></div></div>
+            <div class="p03-mini"><div class="tree  " data-component="FileTree">
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">api</span></div>
+            <div class="tree-row a" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">auth.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge a">A</span></div>
+            <div class="tree-row" style="--d:2;" data-spec="대상 행 / 변경 전" data-note="Git 깨끗한 추적 파일"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">client.mts</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row m" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">hooks</span><span class="p03-fdot u" title="하위 항목 변경"></span></div>
+          </div></div>
+          </div>
+          <div class="p03-step">
+            <div class="p03-cap"><span class="pill accent">② +0.3s</span>Tree Flash 중 · 배지 반영</div>
+            <div class="tool r1"><div class="tool-head"><i data-lucide="file-pen-line" class="i14"></i><span class="tname">Edit</span><span class="target">src/api/client.mts</span><span class="stat"><span class="c-success">+6</span> <span class="c-danger">−2</span></span><span class="c-success"><i data-lucide="check" class="i14"></i></span></div></div>
+            <div class="p03-mini"><div class="tree  " data-component="FileTree">
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">api</span></div>
+            <div class="tree-row a" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">auth.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge a">A</span></div>
+            <div class="tree-row m flash" style="--d:2;" data-spec="대상 행 / Tree Flash" data-note="배경 --accent-subtle → 투명, 1.2s --ease-standard (8.3 시그니처 모션). 배지·점은 flash 시작과 동시에 표시"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">client.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row m" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">hooks</span><span class="p03-fdot u" title="하위 항목 변경"></span></div>
+          </div></div>
+          </div>
+          <div class="p03-step">
+            <div class="p03-cap"><span class="pill ">③ +1.5s</span>Flash 종료 · 수정 점 유지</div>
+            <div class="tool r1"><div class="tool-head"><i data-lucide="file-pen-line" class="i14"></i><span class="tname">Edit</span><span class="target">src/api/client.mts</span><span class="stat"><span class="c-success">+6</span> <span class="c-danger">−2</span></span><span class="c-success"><i data-lucide="check" class="i14"></i></span></div></div>
+            <div class="p03-mini"><div class="tree  " data-component="FileTree">
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">api</span></div>
+            <div class="tree-row a" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">auth.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge a">A</span></div>
+            <div class="tree-row m" style="--d:2;" data-spec="대상 행 / 이후" data-note="M 배지 + Claude 수정 점 유지"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">client.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row m" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">hooks</span><span class="p03-fdot u" title="하위 항목 변경"></span></div>
+          </div></div>
+          </div>
+        </div>
+        <div class="p03-timeline" data-spec="반영 타임라인" data-note="수치는 목표값. FSEvents 지연은 macOS에서 보통 50~100ms">
+            <div class="p03-tl-bar"></div>
+            <div class="p03-tl-flash" style="left:30%;width:62%;"></div>
+            <div class="p03-tl-tick" style="left:0%;align-items:flex-start;text-align:left;transform:none;"><span class="t">0 ms</span><span class="dot accent"></span><span class="d">Claude Edit 완료<br>(파일 쓰기)</span></div>
+            <div class="p03-tl-tick" style="left:15%;"><span class="t">~100 ms</span><span class="dot"></span><span class="d">FSEvents 수신<br>+ 150ms 디바운스</span></div>
+            <div class="p03-tl-tick" style="left:30%;"><span class="t">≤ 300 ms</span><span class="dot accent"></span><span class="d">트리 행 갱신<br>Flash 시작</span></div>
+            <div class="p03-tl-tick" style="left:55%;"><span class="t">≤ 1 s</span><span class="dot accent"></span><span class="d">git status 배지 확정<br>(PRD 수용 기준)</span></div>
+            <div class="p03-tl-tick" style="left:92%;"><span class="t">+1.5 s</span><span class="dot"></span><span class="d">Flash 끝<br>(시작 +1.2s)</span></div>
+          </div>
+        <div class="p03-seq">
+          <div class="p03-step"><div class="p03-cap"><span class="pill">변형 A</span>접힌 폴더 안 파일이 바뀜</div><div class="p03-mini"><div class="tree  " data-component="FileTree">
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">api</span><span class="p03-fdot a" title="하위 항목 변경"></span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row flash" style="--d:1;" data-spec="접힌 폴더 / Flash" data-note="하위 파일이 바뀌면 보이는 가장 가까운 조상 행에 Flash. 자동으로 펼치지 않음"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">hooks</span><span class="p03-fdot u" title="하위 항목 변경"></span></div>
+            <div class="tree-row m" style="--d:1;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">App.tsx</span><span class="gbadge m">M</span></div>
+          </div></div></div>
+          <div class="p03-step"><div class="p03-cap"><span class="pill">변형 B</span>Claude가 새 파일 생성</div><div class="p03-mini"><div class="tree  " data-component="FileTree">
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div>
+            <div class="tree-row m" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row u flash" style="--d:2;" data-spec="새 파일 / 삽입 + Flash" data-note="정렬 위치에 삽입, 아래 행은 22px 밀림(160ms). 사용자가 보던 스크롤 위치는 유지"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.test.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge u">U</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Modal.tsx</span></div>
+          </div></div></div>
+          <div class="p03-step"><div class="p03-cap"><span class="pill">변형 C</span>여러 파일 동시 수정</div>
+            <div class="col-flex" style="font-size:12px;line-height:18px;color:var(--text-secondary);gap:var(--space-3);">
+              <p>한 턴에서 5개 이상 파일이 1초 안에 바뀌면 행마다 Flash 하지 않고 <b>보이는 행만</b> 동시에 1회 Flash.</p>
+              <p>화면 밖 행은 Flash 생략, 수정 점만 표시. 트리 헤더에 "파일 7개 변경됨" 캡션을 3초간 표시.</p>
+              <p>Flash 중 사용자가 행을 클릭하면 Flash를 즉시 끝내고 선택 상태로 바꿉니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:606px;top:164px;">1</span>
+      <span class="pin" style="left:2px;top:290px;">2</span>
+      <span class="pin" style="left:2px;top:480px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 채팅에서 Claude의 Edit/Write 도구가 완료됨(또는 Bash가 파일을 바꿈). 앱은 도구 이벤트가 아니라 <b>파일 시스템 감시</b>로 반영하므로 Claude 외의 변경(터미널, 다른 앱)도 같은 규칙으로 갱신합니다. 단, Flash와 수정 점은 Claude 도구 호출과 경로가 일치할 때만.</p>
+        <p><span class="pin-ref">1</span><b>② Tree Flash</b>: 배경 <code>--accent-subtle</code> → 투명, <b>1.2s</b> <code>--ease-standard</code>. 배지(M)와 수정 점은 Flash 시작과 함께 나타남.</p>
+        <p><span class="pin-ref">2</span><b>타임라인</b>: 파일 쓰기 → FSEvents(~100ms) + 디바운스 150ms → 트리 갱신·Flash 시작(≤300ms) → git status 배지 확정(<b>≤1s</b>, PRD 수용 기준) → Flash 끝.</p>
+        <p><span class="pin-ref">3</span><b>변형</b>: 접힌 폴더는 자동으로 펼치지 않고 가장 가까운 보이는 조상에 Flash. 새 파일은 정렬 위치에 삽입.</p>
+        <ul><li>에디터에 그 파일이 열려 있고 저장 안 된 변경이 없으면 조용히 다시 불러오고, 있으면 ED-03 배너(충돌 선택).</li><li><code>prefers-reduced-motion</code>: Flash 대신 배지·점만 즉시 표시.</li></ul>
+      </div>
+    </div>
+  </section>
+  <!-- ===================================================================== -->
+  <section class="group" data-title="03-D 빠른 열기 (FM-05)" data-desc="<code>⌘P</code>로 파일 이름을 퍼지 검색합니다. 명령 팔레트(⌘K)와 같은 L3 표면·크기를 쓰지만 결과는 파일만. 빈 쿼리일 때는 최근 연 파일과 Claude가 수정한 파일을 먼저 보여줍니다.">
+
+    <div class="frame" data-name="03-05 빠른 열기 ⌘P" data-prd="FM-05" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        <div class="quickopen glass-l3" data-component="QuickOpen" data-spec="빠른 열기 ⌘P" data-note="560px · --radius-xl · 타이틀 바 아래 8px · 최대 10행 + 스크롤 · 퍼지 매칭(연속 글자·단어 시작·파일명 가산점)">
+          <div class="qo-input"><i data-lucide="search" class="c-tertiary"></i><span>logf</span><span class="caret"></span><span class="spacer"></span><span class="t-caption c-tertiary">파일 1,284개</span></div>
+          <div class="qo-list">
+            <div class="menu-label">최근 연 파일</div>
+            <div class="qo-row on" data-spec="결과 행 / 선택" data-note="선택 행은 채워진 accent. 일치 글자는 굵게 + 밑줄"><i data-lucide="file-code" class="i14"></i><span><b>Log</b>in<b>F</b>orm.tsx</span><span class="p03-qpath">src/components</span><span class="gbadge m">M</span></div>
+            <div class="qo-row"><i data-lucide="file-code" class="i14"></i><span>use<b>Log</b>in<b>F</b>low.mts</span><span class="p03-qpath">src/hooks</span></div>
+            <div class="menu-label">일치 결과</div>
+            <div class="qo-row"><i data-lucide="file-code" class="i14"></i><span><b>Log</b>in<b>F</b>orm.test.tsx</span><span class="p03-qpath">src/components/__tests__</span><span class="gbadge u">U</span></div>
+            <div class="qo-row" data-spec="결과 행 / 경로 일치" data-note="파일명이 아닌 경로에서 일치하면 경로 쪽 글자를 굵게"><i data-lucide="file-code" class="i14"></i><span>format.mts</span><span class="p03-qpath"><b>log</b>/<b>f</b>ormat.mts · src/utils/log</span></div>
+            <div class="qo-row"><i data-lucide="file-text" class="i14"></i><span><b>log</b>in-<b>f</b>low.md</span><span class="p03-qpath">docs</span></div>
+            <div class="qo-row"><i data-lucide="file-json" class="i14"></i><span><b>log</b>ger.con<b>f</b>ig.json</span><span class="p03-qpath">config</span></div>
+          </div>
+          <div class="qo-foot"><span>↑↓ 이동</span><span>⏎ 열기</span><span>⌘⏎ 옆에 열기</span><span>⌥⏎ 채팅에 첨부</span><span class="spacer"></span><span>:12 줄 이동</span></div>
+        </div>
+      </div>
+      <span class="pin" style="left:414px;top:56px;">1</span>
+      <span class="pin" style="left:414px;top:101px;">2</span>
+      <span class="pin" style="left:1006px;top:129px;">3</span>
+      <span class="pin" style="left:1006px;top:249px;">4</span>
+      <span class="pin" style="left:414px;top:347px;">5</span>
+      <div class="notes">
+        <p><b>상황</b>: 어디서든 <code>⌘P</code> (채팅 입력 중 포함). 모달이 아니므로 뒤를 흐리게 하지 않고, 바깥 클릭·<code>Esc</code>로 닫힙니다.</p>
+        <p><span class="pin-ref">1</span><b>입력</b>: 15px, 오른쪽에 색인된 파일 수. 입력마다 30ms 이내 결과(1만 파일 기준, 워커 스레드에서 매칭).</p>
+        <p><span class="pin-ref">2</span><b>최근 연 파일</b> 섹션: 쿼리와 일치하는 최근 파일을 먼저(최대 3개). 나머지는 <b>일치 결과</b> 섹션.</p>
+        <p><span class="pin-ref">3</span><b>행</b>: 아이콘 · 파일명(일치 글자 굵게, 선택 행은 밑줄) · 경로(tertiary, 끝 말줄임) · Git 배지.</p>
+        <p><span class="pin-ref">4</span>파일명보다 경로에서 일치하면 경로를 앞세워 보여줍니다.</p>
+        <p><span class="pin-ref">5</span><b>하단</b>: <code>⏎</code> 열기 · <code>⌘⏎</code> 옆에 분할로 열기 · <code>⌥⏎</code> 채팅에 첨부(FM-07과 같은 결과) · <code>:12</code> 줄 이동.</p>
+      </div>
+    </div>
+    <div class="frame" data-name="03-05b 빠른 열기 상태 변형" data-prd="FM-05" style="width:1300px;height:310px;">
+      <div class="cmp">
+        <div class="p03-cols" style="gap:var(--space-7);">
+          <div class="p03-col"><div class="p03-cap">빈 쿼리</div><div class="quickopen glass-l3 p03-qo-static" data-spec="빈 쿼리">
+            <div class="qo-input"><i data-lucide="search" class="c-tertiary"></i><span class="c-tertiary">파일 이름으로 검색</span><span class="caret"></span></div>
+            <div class="qo-list">
+              <div class="menu-label">최근 연 파일</div>
+              <div class="qo-row on"><i data-lucide="file-code" class="i14"></i><span>LoginForm.tsx</span><span class="p03-qpath">src/components</span><span class="gbadge m">M</span></div>
+              <div class="qo-row"><i data-lucide="file-code" class="i14"></i><span>auth.mts</span><span class="p03-qpath">src/api</span><span class="gbadge a">A</span></div>
+              <div class="qo-row"><i data-lucide="file-code" class="i14"></i><span>App.tsx</span><span class="p03-qpath">src</span><span class="gbadge m">M</span></div>
+              <div class="menu-label">Claude가 수정한 파일</div>
+              <div class="qo-row"><i data-lucide="file-code" class="i14"></i><span>useAuth.mts</span><span class="p03-qpath">src/hooks</span><span class="touched"></span><span class="gbadge u">U</span></div>
+            </div>
+          </div></div>
+          <div class="p03-col"><div class="p03-cap">결과 없음</div><div class="quickopen glass-l3 p03-qo-static" data-spec="결과 없음">
+            <div class="qo-input"><i data-lucide="search" class="c-tertiary"></i><span>loginx</span><span class="caret"></span></div>
+            <div class="p03-qempty"><i data-lucide="file-search" class="i32"></i><span class="t-headline" style="color:var(--text-primary);">'loginx'와 일치하는 파일이 없습니다</span><span>무시된 파일(node_modules 등)은 검색하지 않습니다.</span><span class="btn sm plain">무시된 파일도 검색<span class="kbd">⌥⌘P</span></span></div>
+          </div></div>
+          <div class="p03-col"><div class="p03-cap">첫 색인 중 (대규모 저장소)</div><div class="quickopen glass-l3 p03-qo-static" data-spec="색인 중">
+            <div class="qo-input"><i data-lucide="search" class="c-tertiary"></i><span>button</span><span class="caret"></span><span class="spacer"></span><span class="spinner"></span></div>
+            <div class="qo-list">
+              <div class="qo-row on"><i data-lucide="file-code" class="i14"></i><span><b>Button</b>.tsx</span><span class="p03-qpath">src/components</span></div>
+              <div class="qo-row"><i data-lucide="file-code" class="i14"></i><span>Icon<b>Button</b>.tsx</span><span class="p03-qpath">src/components/icons</span></div>
+            </div>
+            <div class="qo-foot"><span class="spinner"></span><span>파일 색인 중 · 8,240 / 12,480</span><span class="spacer"></span><span>결과가 더 나올 수 있음</span></div>
+          </div></div>
+        </div>
+      </div>
+      <div class="notes">
+        <ul>
+          <li><b>빈 쿼리</b>: 최근 연 파일(최대 5) + "Claude가 수정한 파일"(이번 대화) 섹션. 가장 위 행이 기본 선택.</li>
+          <li><b>결과 없음</b>: 원인(무시된 파일 제외)과 다음 행동(무시된 파일도 검색 <code>⌥⌘P</code>). 빈 상태 규칙: 아이콘 32 + 제목 + 한 줄 + 버튼 1개.</li>
+          <li><b>색인 중</b>: 찾은 만큼 먼저 보여주고, 입력창 오른쪽 스피너 + 하단 진행 수치. 색인은 앱 시작 시 백그라운드로 1회, 이후 FSEvents로 증분.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+  <!-- ===================================================================== -->
+  <section class="group" data-title="03-E 파일 조작 (FM-06)" data-desc="우클릭 메뉴와 인라인 입력으로 새 파일·폴더, 이름 변경, 휴지통 이동을 합니다. 휴지통 이동은 R3(파괴)이므로 항상 확인 대화상자를 거칩니다. 영구 삭제 기능은 두지 않습니다.">
+
+    <div class="frame" data-name="03-06 우클릭 컨텍스트 메뉴" data-prd="FM-06, FM-07" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer>
+            <div class="tree-row" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">public</span></div>
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">api</span></div>
+            <div class="tree-row a" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">auth.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge a">A</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div>
+            <div class="tree-row m selected p03-ctx" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Modal.tsx</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">hooks</span></div>
+            <div class="tree-row u" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">useAuth.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge u">U</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">types</span></div>
+            <div class="tree-row m" style="--d:1;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">App.tsx</span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:1;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">main.tsx</span></div>
+            <div class="tree-row ignored" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">node_modules</span></div>
+            <div class="tree-row ignored" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">dist</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file" class="ico"></i><span class="name">.gitignore</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-json" class="ico"></i><span class="name">package.json</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-text" class="ico"></i><span class="name">README.md</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-json" class="ico"></i><span class="name">tsconfig.json</span></div>
+          </x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        <div class="menu glass-l3" style="left:214px;top:250px;" data-component="ContextMenu" data-spec="파일 컨텍스트 메뉴" data-note="L3 · 최소 220px · 커서 오른쪽 아래에 열림, 화면 밖이면 뒤집음 · 등장 --duration-base --ease-spring">
+          <div class="menu-item "><i data-lucide="file-plus" class="i14"></i>새 파일…<span class="kbd">⌥⌘N</span></div>
+          <div class="menu-item "><i data-lucide="folder-plus" class="i14"></i>새 폴더…</div>
+          <div class="menu-sep"></div>
+          <div class="menu-item "><i data-lucide="pencil" class="i14"></i>이름 변경<span class="kbd">⏎</span></div>
+          <div class="menu-item "><i data-lucide="copy" class="i14"></i>경로 복사<span class="kbd">⌥⌘C</span></div>
+          <div class="menu-item "><i data-lucide="copy" class="i14"></i>상대 경로 복사<span class="kbd">⌥⇧⌘C</span></div>
+          <div class="menu-item "><i data-lucide="external-link" class="i14"></i>Finder에서 보기<span class="kbd">⌥⌘R</span></div>
+          <div class="menu-sep"></div>
+          <div class="menu-item  on" data-spec="채팅에 첨부 (FM-07)" data-note="드래그와 같은 결과: 입력창에 @경로 참조 칩 추가 + 입력창 포커스"><i data-lucide="paperclip" class="i14"></i>채팅에 첨부<span class="kbd">⇧⌘L</span></div>
+          <div class="menu-sep"></div>
+          <div class="menu-item danger-item" data-spec="휴지통으로 이동 / danger" data-note="R3 · --danger 글자. 선택 시 확인 대화상자(03-08). 영구 삭제 메뉴는 두지 않음"><i data-lucide="trash-2" class="i14"></i>휴지통으로 이동<span class="kbd">⌘⌫</span></div>
+        </div><i data-lucide="mouse-pointer-2" class="p03-cursor" style="left:200px;top:234px;"></i>
+      </div>
+      <span class="pin" style="left:18px;top:228px;">1</span>
+      <span class="pin" style="left:440px;top:256px;">2</span>
+      <span class="pin" style="left:440px;top:404px;">3</span>
+      <span class="pin" style="left:440px;top:436px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 트리 행에서 우클릭 또는 <code>⌃클릭</code>, 키보드는 <code>⇧F10</code>. 우클릭한 행이 선택되고, 메뉴가 열린 동안 <b>2px accent 외곽선</b>(macOS 리스트 규칙).</p>
+        <p><span class="pin-ref">1</span>대상 행: 선택 + 외곽선. 메뉴를 닫으면 외곽선만 사라짐.</p>
+        <p><span class="pin-ref">2</span><b>만들기</b> 그룹: 새 파일(<code>⌥⌘N</code>) · 새 폴더 — 파일에서 열면 부모 폴더에 만듭니다.</p>
+        <p><span class="pin-ref">3</span><b>채팅에 첨부</b> <code>⇧⌘L</code>: 입력창에 <code>@src/components/LoginForm.tsx</code> 참조 칩을 넣고 입력창으로 포커스 이동 (드래그 FM-07과 같은 결과).</p>
+        <p><span class="pin-ref">4</span><b>휴지통으로 이동</b> <code>⌘⌫</code>: <code>--danger</code> 글자, 구분선으로 분리해 맨 아래. 선택 시 03-08 확인 대화상자.</p>
+        <ul><li>메뉴 항목 단축키는 <code>--text-tertiary</code>. hover 행은 채워진 accent(메뉴 규칙).</li><li>Finder에서 보기 = <code>shell.showItemInFolder</code>, 휴지통 = <code>shell.trashItem</code>.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="03-06b 컨텍스트 메뉴 변형" data-prd="FM-06" style="width:900px;height:340px;">
+      <div class="cmp">
+        <div class="p03-cols" style="gap:var(--space-7);">
+          <div class="p03-col"><div class="p03-cap">폴더 (components)</div><div class="menu static glass-l3" data-spec="폴더 (components)" data-note="폴더 전용: 터미널에서 열기(해당 경로로 새 터미널 탭), 하위 모두 접기">
+            <div class="menu-item "><i data-lucide="file-plus" class="i14"></i>새 파일…<span class="kbd">⌥⌘N</span></div>
+            <div class="menu-item "><i data-lucide="folder-plus" class="i14"></i>새 폴더…</div>
+            <div class="menu-sep"></div>
+            <div class="menu-item "><i data-lucide="pencil" class="i14"></i>이름 변경<span class="kbd">⏎</span></div>
+            <div class="menu-item "><i data-lucide="copy" class="i14"></i>경로 복사<span class="kbd">⌥⌘C</span></div>
+            <div class="menu-item "><i data-lucide="copy" class="i14"></i>상대 경로 복사<span class="kbd">⌥⇧⌘C</span></div>
+            <div class="menu-item "><i data-lucide="external-link" class="i14"></i>Finder에서 보기<span class="kbd">⌥⌘R</span></div>
+            <div class="menu-item "><i data-lucide="square-terminal" class="i14"></i>터미널에서 열기</div>
+            <div class="menu-sep"></div>
+            <div class="menu-item "><i data-lucide="paperclip" class="i14"></i>채팅에 첨부<span class="kbd">⇧⌘L</span></div>
+            <div class="menu-item "><i data-lucide="chevrons-down-up" class="i14"></i>하위 모두 접기</div>
+            <div class="menu-sep"></div>
+            <div class="menu-item danger-item"><i data-lucide="trash-2" class="i14"></i>휴지통으로 이동<span class="kbd">⌘⌫</span></div>
+          </div></div>
+          <div class="p03-col"><div class="p03-cap">다중 선택 (2개)</div><div class="menu static glass-l3" data-spec="다중 선택 (2개)" data-note="개수를 라벨에 포함. 단일 대상 동작은 비활성(opacity 0.4)">
+            <div class="menu-item is-disabled"><i data-lucide="file-plus" class="i14"></i>새 파일…<span class="kbd">⌥⌘N</span></div>
+            <div class="menu-item is-disabled"><i data-lucide="folder-plus" class="i14"></i>새 폴더…</div>
+            <div class="menu-sep"></div>
+            <div class="menu-item is-disabled"><i data-lucide="pencil" class="i14"></i>이름 변경<span class="kbd">⏎</span></div>
+            <div class="menu-item "><i data-lucide="copy" class="i14"></i>경로 2개 복사<span class="kbd">⌥⌘C</span></div>
+            <div class="menu-item "><i data-lucide="external-link" class="i14"></i>Finder에서 보기<span class="kbd">⌥⌘R</span></div>
+            <div class="menu-sep"></div>
+            <div class="menu-item "><i data-lucide="paperclip" class="i14"></i>채팅에 2개 첨부<span class="kbd">⇧⌘L</span></div>
+            <div class="menu-sep"></div>
+            <div class="menu-item danger-item"><i data-lucide="trash-2" class="i14"></i>2개 항목을 휴지통으로 이동<span class="kbd">⌘⌫</span></div>
+          </div></div>
+          <div class="p03-col"><div class="p03-cap">무시된 항목 (node_modules)</div><div class="menu static glass-l3" data-spec="무시된 항목 (node_modules)" data-note="무시된 폴더는 첨부 비활성 (툴팁: 무시된 폴더는 첨부할 수 없습니다). 파일은 첨부 가능">
+            <div class="menu-item "><i data-lucide="copy" class="i14"></i>경로 복사<span class="kbd">⌥⌘C</span></div>
+            <div class="menu-item "><i data-lucide="external-link" class="i14"></i>Finder에서 보기<span class="kbd">⌥⌘R</span></div>
+            <div class="menu-sep"></div>
+            <div class="menu-item is-disabled"><i data-lucide="paperclip" class="i14"></i>채팅에 첨부<span class="kbd">⇧⌘L</span></div>
+            <div class="menu-item "><i data-lucide="eye-off" class="i14"></i>무시된 항목 숨기기</div>
+            <div class="menu-sep"></div>
+            <div class="menu-item danger-item"><i data-lucide="trash-2" class="i14"></i>휴지통으로 이동<span class="kbd">⌘⌫</span></div>
+          </div></div>
+        </div>
+      </div>
+      <div class="notes">
+        <p>대상에 따라 항목을 <b>숨기지 않고 비활성</b>으로 둡니다(메뉴 위치 기억 유지). 예외: 폴더 전용 항목(터미널에서 열기, 하위 모두 접기)은 폴더에서만 나타납니다.</p>
+        <ul><li>다중 선택: 라벨에 개수 포함("2개 항목을 휴지통으로 이동"). 이름 변경·새 파일은 비활성.</li><li>무시된 폴더: "채팅에 첨부" 비활성 + 툴팁으로 이유 설명(11.0 비활성 규칙).</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="03-07 인라인 새 파일 · 이름 변경 · 이름 충돌" data-prd="FM-06" style="width:1000px;height:270px;">
+      <div class="cmp">
+        <div class="p03-inline">
+          <div class="p03-step"><div class="p03-cap"><span class="pill">A</span>새 파일 이름 입력</div>
+            <div class="p03-mini"><div class="tree focused " data-component="FileTree">
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open selected" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row rename" style="--d:2;" data-spec="새 파일 입력 행" data-note="폴더 첫 자식 위치에 임시 행. 입력 폭 = 행 남은 폭. 아이콘은 확장자 입력에 따라 실시간 변경"><span class="chev-space"></span><i data-lucide="file" class="ico"></i><span class="name"><span class="caret"></span></span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div>
+            <div class="tree-row m" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Modal.tsx</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">hooks</span></div>
+          </div><div class="p03-hint"><span>⏎ 만들기</span><span>Esc 취소</span><span>/ 로 폴더 포함</span></div></div></div>
+          <div class="p03-step"><div class="p03-cap"><span class="pill">B</span>이름 변경</div>
+            <div class="p03-mini"><div class="tree focused " data-component="FileTree">
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div>
+            <div class="tree-row rename selected" style="--d:2;" data-spec="이름 변경 입력" data-note="확장자 앞까지만 선택된 상태로 시작 (macOS Finder 규칙). ⏎ 확정 · Esc 취소 · 포커스 잃으면 확정"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name"><span class="p03-textsel">LoginForm</span><span class="caret"></span>.tsx</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Modal.tsx</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">hooks</span></div>
+          </div></div></div>
+          <div class="p03-step"><div class="p03-cap"><span class="pill danger">C</span>이름 충돌 오류</div>
+            <div class="p03-mini"><div class="tree focused " data-component="FileTree">
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open selected" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row is-hover" style="--d:2;" data-spec="충돌 대상 행" data-note="같은 이름의 기존 행을 hover 색으로 가리킴"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div>
+            <div class="tree-row rename p03-err" style="--d:2;" data-spec="이름 충돌 / 오류" data-note="입력 테두리 --danger. 확정 불가(⏎ 무시). 오류 말풍선은 행 바로 아래"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx<span class="caret"></span></span></div>
+          </div><div class="p03-errtip" data-spec="오류 말풍선" data-note="원인 + 다음 행동. 확정 불가 = 진행 불가 계열이므로 octagon-alert (9.3). aria-live=polite 로 읽음"><i data-lucide="octagon-alert"></i><span><b>Button.tsx</b>가 이 폴더에 이미 있습니다. 다른 이름을 입력하세요.</span></div></div></div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>A 새 파일</b>: 헤더 [새 파일] · 메뉴 · <code>⌥⌘N</code>. 대상 폴더를 펼치고 첫 자식 위치에 입력 행을 만듭니다. <code>forms/Field.tsx</code>처럼 <code>/</code>를 넣으면 중간 폴더도 함께 생성. 확정하면 에디터에서 새 탭으로 열고 입력 포커스를 에디터로.</p>
+        <p><b>B 이름 변경</b>: <code>⏎</code>(Finder 규칙) 또는 메뉴. 확장자 앞까지 선택된 상태로 시작. 열린 탭 이름·경로도 함께 바뀜. Git 추적 파일이면 이후 R 배지.</p>
+        <p><b>C 충돌·잘못된 이름</b>: 입력 중 실시간 검사(100ms 디바운스). 오류 종류와 문구:</p>
+        <ul>
+          <li>이미 있음: "<b>Button.tsx</b>가 이 폴더에 이미 있습니다. 다른 이름을 입력하세요."</li>
+          <li>빈 이름: 확정 시 입력을 취소(오류 표시 없음).</li>
+          <li>금지 문자(<code>:</code>) 또는 <code>.</code>으로 시작하는 숨김 파일: 숨김 파일은 허용하되 "숨김 파일로 만들어집니다" info 말풍선.</li>
+          <li>대소문자만 다른 이름(<code>button.tsx</code>): macOS 기본 볼륨은 대소문자 구분이 없어 충돌로 처리.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="frame" data-name="03-08 휴지통으로 이동 확인" data-prd="FM-06, 10.4" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer>
+            <div class="tree-row" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">public</span></div>
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">api</span></div>
+            <div class="tree-row a" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">auth.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge a">A</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div>
+            <div class="tree-row m selected" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Modal.tsx</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">hooks</span></div>
+            <div class="tree-row u" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">useAuth.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge u">U</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">types</span></div>
+            <div class="tree-row m" style="--d:1;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">App.tsx</span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:1;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">main.tsx</span></div>
+            <div class="tree-row ignored" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">node_modules</span></div>
+            <div class="tree-row ignored" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">dist</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file" class="ico"></i><span class="name">.gitignore</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-json" class="ico"></i><span class="name">package.json</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-text" class="ico"></i><span class="name">README.md</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-json" class="ico"></i><span class="name">tsconfig.json</span></div>
+          </x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        <div class="scrim">
+          <div class="dialog" data-component="ConfirmDialog" data-spec="휴지통 이동 확인 / R3" data-note="Alert 420px · L4 불투명 · 아이콘 48 + 제목 + 설명 + 버튼 오른쪽 정렬 · 기본 포커스 [취소] (10.4) · 등장 --duration-slow">
+            <i data-lucide="trash-2" class="i48 d-icon c-danger"></i>
+            <div class="col-flex" style="gap:var(--space-3);">
+              <div class="t-title2">LoginForm.tsx를 휴지통으로 이동할까요?</div>
+              <p class="c-secondary" style="line-height:20px;">Finder의 휴지통에서 복원할 수 있습니다. 열린 탭은 닫힙니다.</p>
+            </div>
+            <div class="notice warning" data-spec="추가 경고 / 커밋 안 된 변경" data-note="커밋하지 않은 변경이 있거나 Claude가 이번 대화에서 수정한 파일일 때만 표시"><i data-lucide="triangle-alert" class="i14"></i><span>커밋하지 않은 변경 <b class="c-success">+31</b> <b class="c-danger">−0</b> 이 있습니다. Claude가 이번 대화에서 만든 내용입니다.</span></div>
+            <div class="d-actions">
+              <button class="btn secondary is-focus" data-spec="취소 / 기본 포커스" data-note="⏎ 와 Esc 모두 취소">취소</button>
+              <button class="btn destructive" data-spec="휴지통으로 이동 / Destructive" data-note="⌘⌫ 로 실행. 클릭 영역 최소 24px">휴지통으로 이동</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:486px;top:354px;">1</span>
+      <span class="pin" style="left:486px;top:426px;">2</span>
+      <span class="pin" style="left:486px;top:474px;">3</span>
+      <span class="pin" style="left:936px;top:534px;">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 메뉴 "휴지통으로 이동" 또는 트리 포커스에서 <code>⌘⌫</code>. <b>R3 파괴 동작</b>이므로 "다시 묻지 않기" 없이 항상 확인합니다.</p>
+        <p><span class="pin-ref">1</span><b>아이콘 48px</b> <code>--danger</code> + 제목(대상 이름을 그대로) — 13.2의 "되돌릴 수 없습니다" 대신 복원 방법을 알려줌(휴지통이므로).</p>
+        <p><span class="pin-ref">2</span>결과 설명 한 문장: 복원 가능 + 부수 효과(열린 탭 닫힘).</p>
+        <p><span class="pin-ref">3</span><b>추가 경고</b>(조건부): 커밋하지 않은 변경 또는 Claude 수정 파일. 폴더면 "파일 12개와 하위 폴더 3개"처럼 개수.</p>
+        <p><span class="pin-ref">4</span><b>[취소]</b>가 기본 포커스(<code>⏎</code>=취소), <b>[휴지통으로 이동]</b> Destructive. 이동 후 토스트 "LoginForm.tsx를 휴지통으로 옮겼습니다 [되돌리기]" 4초.</p>
+        <ul><li>되돌리기 = 휴지통에서 원래 경로로 복원. 원래 경로에 같은 이름이 생겼으면 되돌리기 버튼을 숨김.</li></ul>
+      </div>
+    </div>
+  </section>
+  <!-- ===================================================================== -->
+  <section class="group" data-title="03-F 채팅에 첨부 (FM-07)" data-desc="트리의 파일을 채팅 입력창으로 끌어다 놓으면 경로 참조(<code>@경로</code>)로 첨부합니다. 이미지 파일만 이미지 블록으로 보냅니다 (PRD 5.4.6).">
+
+    <div class="frame" data-name="03-09 파일을 채팅 입력창으로 드래그" data-prd="FM-07, UP-*" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer>
+            <div class="tree-row" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">public</span></div>
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">api</span></div>
+            <div class="tree-row a selected p03-dragging" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">auth.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge a">A</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div>
+            <div class="tree-row m" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Modal.tsx</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">hooks</span></div>
+            <div class="tree-row u" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">useAuth.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge u">U</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">types</span></div>
+            <div class="tree-row m" style="--d:1;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">App.tsx</span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:1;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">main.tsx</span></div>
+            <div class="tree-row ignored" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">node_modules</span></div>
+            <div class="tree-row ignored" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">dist</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file" class="ico"></i><span class="name">.gitignore</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-json" class="ico"></i><span class="name">package.json</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-text" class="ico"></i><span class="name">README.md</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-json" class="ico"></i><span class="name">tsconfig.json</span></div>
+          </x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat>
+            <x-composer empty mode-input="drop"><div class="field p03-drophint" data-spec="드롭 안내" data-note="입력 내용이 있어도 드래그 중에는 안내로 덮지 않고 아래에 한 줄 추가 (여기선 빈 입력)"><i data-lucide="paperclip" class="i14"></i>놓아서 대화에 첨부<span class="mono">@src/api/auth.mts</span></div></x-composer>
+          </x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        <div class="p03-ghost" style="left:574px;top:802px;" data-component="DragGhost" data-spec="드래그 고스트" data-note="행 모양 요약: 아이콘 + 이름 (+ 여러 개면 개수 배지). --shadow-md · 불투명 94% · 커서 오른쪽 아래 12px">
+          <i data-lucide="file-code"></i>auth.mts<span class="p03-plus"><i data-lucide="plus"></i></span>
+        </div><i data-lucide="mouse-pointer-2" class="p03-cursor" style="left:560px;top:790px;"></i>
+      </div>
+      <span class="pin" style="left:286px;top:162px;">1</span>
+      <span class="pin" style="left:670px;top:804px;">2</span>
+      <span class="pin" style="left:890px;top:724px;">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 트리 행을 누른 채 4px 이상 움직이면 드래그 시작. 사이드 패널 바로 옆 <b>가운데 대화 패널</b>의 입력창이 가장 가까운 드롭 대상입니다. 그 밖에 오른쪽 검토 패널의 에디터(파일 열기), 하단 패널 터미널(경로 붙여넣기).</p>
+        <p><span class="pin-ref">1</span><b>원본 행</b>: 드래그 중 opacity 0.45. 여러 개 선택 상태에서 끌면 모두 함께.</p>
+        <p><span class="pin-ref">2</span><b>드래그 고스트</b>: 아이콘 + 이름, 입력창 위에 올라가면 macOS 복사 표시(초록 +). 여러 개면 "파일 3개".</p>
+        <p><span class="pin-ref">3</span><b>입력창 드롭 상태</b>(가운데 대화 패널 바닥의 떠 있는 입력창, 공통 <code>.composer.drop</code>): 2px <code>--accent</code> 점선 + <code>--accent-subtle</code> 배경 + "놓아서 대화에 첨부" 안내(11.3). 입력창 밖으로 나가면 즉시 원래 모양(80ms).</p>
+        <ul><li>놓으면: 칩 <code>@src/api/auth.mts</code> 추가 + 입력창 포커스. 같은 파일을 다시 놓으면 중복 추가 대신 기존 칩을 200ms 강조.</li><li>Finder에서 끌어온 파일은 11.10의 채팅 패널 전체 드롭 오버레이를 쓰고, 트리에서 끈 파일은 입력창만 드롭 영역입니다.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="03-09b 드롭 결과 · 첨부 종류" data-prd="FM-07, UP-06" style="width:920px;height:440px;">
+      <div class="cmp surface">
+        <div class="p03-cols" style="gap:var(--space-7);">
+          <div class="p03-col" style="width:400px;">
+            <div class="p03-cap">놓은 뒤 · 파일 참조</div>
+            <x-composer focus><div class="chips"><span class="chip ref" data-spec="경로 참조 칩" data-note="24px · mono · --text-link. 클릭 = 에디터에서 열기, × = 제거"><span class="cname">@src/api/auth.mts</span><span class="x"><i data-lucide="x" class="i12"></i></span></span></div><div class="field">이 파일에서 토큰 만료 처리 확인해줘<span class="caret"></span></div></x-composer>
+            <div class="p03-cap">폴더를 놓음</div>
+            <x-composer><div class="chips"><span class="chip ref"><span class="cname">@src/components/</span><span class="x"><i data-lucide="x" class="i12"></i></span></span></div><div class="field"><span class="ph">메시지를 입력하세요.</span></div></x-composer>
+          </div>
+          <div class="p03-col" style="width:400px;">
+            <div class="p03-cap">이미지 파일을 놓음</div>
+            <x-composer><div class="chips"><span class="chip"><span class="thumb"></span><span class="cname">login-design.png</span><span class="x"><i data-lucide="x" class="i12"></i></span></span></div><div class="field"><span class="ph">메시지를 입력하세요.</span></div></x-composer>
+            <div class="p03-cap">첨부할 수 없음</div>
+            <x-composer><div class="chips"><span class="chip error" data-spec="첨부 오류 칩" data-note="--danger 테두리 + 툴팁. 전송 시 제외"><span class="ficon"><i data-lucide="file-x" class="i14"></i></span><span class="cname">hero-video.mp4</span><span class="x"><i data-lucide="x" class="i12"></i></span></span></div><div class="field"><span class="c-danger t-callout">hero-video.mp4는 첨부할 수 없는 형식입니다. 이미지나 텍스트 파일을 첨부하세요.</span></div></x-composer>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <ul>
+          <li><b>텍스트 파일·폴더</b>: 경로 참조 칩(<code>chip.ref</code>). 프롬프트에 <code>@경로</code>로 들어가 Claude가 직접 읽습니다. 파일 크기 제한 없음.</li>
+          <li><b>이미지</b>(png·jpg·gif·webp): 썸네일 칩. 전송 시 base64 이미지 블록(UP). 5MB 초과는 오류 칩.</li>
+          <li><b>첨부 불가</b>(동영상·바이너리): 오류 칩 + 원인과 다음 행동 문구. 전송 시 자동 제외.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+  <!-- ===================================================================== -->
+  <section class="group" data-title="03-G 로딩 · 빈 상태 · 다크" data-desc="대규모 저장소 첫 로딩, 빈 프로젝트, 빈 하위 폴더·읽기 실패 같은 예외 상태와 다크 모드.">
+
+    <div class="frame" data-name="03-10 대규모 저장소 첫 로딩 · 빈 폴더" data-prd="FM-01, 8" style="width:900px;height:580px;">
+      <div class="cmp">
+        <div class="p03-three">
+          <div class="p03-col"><div class="p03-cap">첫 로딩 (1만+ 파일)</div><aside class="sidepanel p03-sp" style="height:500px;" data-component="ExplorerPanel" data-spec="첫 로딩" data-note="최상위 목록이 150ms 안에 오지 않을 때만 표시. 받은 순서대로 행을 교체 (스켈레톤 → 실제 행)">
+            <div class="sp-header"><span class="t-section">탐색기</span><div class="icon-btn is-disabled" title="새 파일 ⌥⌘N" aria-label="새 파일"><i data-lucide="file-plus" class="i14"></i></div><div class="icon-btn is-disabled" title="새 폴더" aria-label="새 폴더"><i data-lucide="folder-plus" class="i14"></i></div><div class="icon-btn is-disabled" title="모두 접기" aria-label="모두 접기"><i data-lucide="chevrons-down-up" class="i14"></i></div></div>
+            <div class="sp-section-head"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">monorepo</span></div>
+            <div class="sp-scroll"><div class="tree"><div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p03-ico"></span><span class="skeleton" style="width:56px;"></span></div><div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p03-ico"></span><span class="skeleton" style="width:34px;"></span></div><div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p03-ico"></span><span class="skeleton" style="width:92px;"></span></div><div class="tree-row" style="--d:1;"><span class="chev-space"></span><span class="skeleton p03-ico"></span><span class="skeleton" style="width:70px;"></span></div><div class="tree-row" style="--d:1;"><span class="chev-space"></span><span class="skeleton p03-ico"></span><span class="skeleton" style="width:48px;"></span></div><div class="tree-row" style="--d:1;"><span class="chev-space"></span><span class="skeleton p03-ico"></span><span class="skeleton" style="width:110px;"></span></div><div class="tree-row" style="--d:1;"><span class="chev-space"></span><span class="skeleton p03-ico"></span><span class="skeleton" style="width:64px;"></span></div><div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p03-ico"></span><span class="skeleton" style="width:44px;"></span></div><div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p03-ico"></span><span class="skeleton" style="width:80px;"></span></div><div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p03-ico"></span><span class="skeleton" style="width:60px;"></span></div><div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p03-ico"></span><span class="skeleton" style="width:98px;"></span></div><div class="tree-row" style="--d:0;"><span class="chev-space"></span><span class="skeleton p03-ico"></span><span class="skeleton" style="width:52px;"></span></div></div></div>
+            <div class="p03-loading" data-spec="진행 캡션"><span class="spinner"></span>Git 상태 확인 중 · 파일 12,480개</div>
+          </aside></div>
+          <div class="p03-col"><div class="p03-cap">빈 프로젝트</div><aside class="sidepanel p03-sp" style="height:500px;" data-component="ExplorerPanel" data-spec="빈 프로젝트">
+            <div class="sp-header"><span class="t-section">탐색기</span><div class="icon-btn" title="새 파일 ⌥⌘N" aria-label="새 파일"><i data-lucide="file-plus" class="i14"></i></div><div class="icon-btn" title="새 폴더" aria-label="새 폴더"><i data-lucide="folder-plus" class="i14"></i></div><div class="icon-btn is-disabled" title="모두 접기" aria-label="모두 접기"><i data-lucide="chevrons-down-up" class="i14"></i></div></div>
+            <div class="sp-section-head"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">new-project</span></div>
+            <div class="empty" data-component="EmptyState" data-note="빈 상태 공통: 아이콘 32 tertiary + 제목 title-2 + 한 줄 + 버튼 최대 1개 (11.18)">
+              <i data-lucide="folder-open" class="i32"></i>
+              <div class="t-title2">폴더가 비어 있습니다</div>
+              <div class="t-callout">파일을 만들거나 Claude에게 프로젝트 뼈대를 만들어 달라고 요청하세요.</div>
+              <button class="btn secondary sm" style="margin-top:var(--space-3);"><i data-lucide="file-plus" class="i12"></i>새 파일</button>
+            </div>
+          </aside></div>
+          <div class="p03-col"><div class="p03-cap">빈 하위 폴더 · 읽기 실패 · 큰 폴더</div><aside class="sidepanel p03-sp" style="height:500px;" data-component="ExplorerPanel" data-spec="하위 폴더 상태">
+            <div class="sp-header"><span class="t-section">탐색기</span><div class="icon-btn" title="새 파일 ⌥⌘N" aria-label="새 파일"><i data-lucide="file-plus" class="i14"></i></div><div class="icon-btn" title="새 폴더" aria-label="새 폴더"><i data-lucide="folder-plus" class="i14"></i></div><div class="icon-btn" title="모두 접기" aria-label="모두 접기"><i data-lucide="chevrons-down-up" class="i14"></i></div></div>
+            <div class="sp-section-head"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">my-app</span></div>
+            <div class="sp-scroll"><div class="tree"><div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+<div class="tree-row open" style="--d:1;" data-spec="빈 하위 폴더"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">types</span></div>
+<div class="p03-note-row" style="--d:2;" data-spec="빈 폴더 안내 행" data-note="22px · --text-tertiary · 선택 불가">비어 있음</div>
+<div class="tree-row open" style="--d:1;" data-spec="읽기 실패 폴더"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-lock" class="ico folder"></i><span class="name">secrets</span></div>
+<div class="p03-note-row danger" style="--d:2;" data-spec="읽기 실패 행" data-note="원인 짧게 · octagon-alert(실패). hover 툴팁: EACCES — 이 폴더를 읽을 권한이 없습니다. Finder에서 권한을 확인하세요."><i data-lucide="octagon-alert"></i>읽을 권한이 없습니다</div>
+<div class="tree-row open" style="--d:1;" data-spec="큰 폴더"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">generated</span></div>
+<div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">api-0001.ts</span></div>
+<div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">api-0002.ts</span></div>
+<div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">api-0003.ts</span></div>
+<div class="p03-note-row" style="--d:2;" data-spec="큰 폴더 더 보기" data-note="한 폴더 자식 5,000개 초과 시 처음 1,000개만 렌더링 (가상 스크롤과 별개로 메모리 보호)">…외 8,412개 · <span class="c-link">모두 표시</span></div>
+<div class="tree-row ignored" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">node_modules</span></div></div></div>
+          </aside></div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>첫 로딩</b>: 목표 <b>1초 이내 첫 화면</b>(PRD 5.2). 최상위만 먼저 읽고(<code>readdir</code> withFileTypes), 하위는 펼칠 때 읽습니다. 150ms 안에 오면 스켈레톤을 건너뜁니다. Git 배지는 트리 뒤에 따로 채우며 그동안 하단에 24px(<code>--bar-sm</code>) 진행 캡션 — 구분선 없이 여백으로만 분리(6.2). 헤더 동작은 로딩 중 비활성.</p>
+        <p><b>스켈레톤</b>: 22px 행 · 14px 사각 + 막대(행마다 고정 너비) · shimmer 1.6s. 동작 줄이기에서는 정지된 막대.</p>
+        <p><b>빈 프로젝트</b>: 빈 상태 공통 구조(11.18). 버튼은 [새 파일] 하나.</p>
+        <p><b>하위 폴더</b>: 빈 폴더는 "비어 있음" 안내 행, 권한 오류는 danger 안내 행(원인 + 툴팁에 다음 행동), 자식 5,000개 초과 폴더는 1,000개 + "모두 표시".</p>
+      </div>
+    </div>
+    <div class="frame" data-name="03-11 탐색기 · 다크" data-prd="FM-01, FM-03, ST-06" data-theme="dark" style="width:1440px;height:900px;">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer>
+            <div class="tree-row" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">public</span></div>
+            <div class="tree-row open" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">src</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">api</span></div>
+            <div class="tree-row a flash" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">auth.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge a">A</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">components</span></div>
+            <div class="tree-row" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Button.tsx</span></div>
+            <div class="tree-row m selected" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">LoginForm.tsx</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge m">M</span></div>
+            <div class="tree-row is-hover" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">Modal.tsx</span></div>
+            <div class="tree-row open" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder-open" class="ico folder"></i><span class="name">hooks</span></div>
+            <div class="tree-row u" style="--d:2;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">useAuth.mts</span><span class="touched" title="이번 대화에서 Claude가 수정"></span><span class="gbadge u">U</span></div>
+            <div class="tree-row" style="--d:1;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">types</span></div>
+            <div class="tree-row m" style="--d:1;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">App.tsx</span><span class="gbadge m">M</span></div>
+            <div class="tree-row" style="--d:1;"><span class="chev-space"></span><i data-lucide="file-code" class="ico"></i><span class="name">main.tsx</span></div>
+            <div class="tree-row ignored" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">node_modules</span></div>
+            <div class="tree-row ignored" style="--d:0;"><i data-lucide="chevron-right" class="chev"></i><i data-lucide="folder" class="ico folder"></i><span class="name">dist</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file" class="ico"></i><span class="name">.gitignore</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-json" class="ico"></i><span class="name">package.json</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-text" class="ico"></i><span class="name">README.md</span></div>
+            <div class="tree-row" style="--d:0;"><span class="chev-space"></span><i data-lucide="file-json" class="ico"></i><span class="name">tsconfig.json</span></div>
+          </x-explorer>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+      </div>
+      <span class="pin" style="left:286px;top:162px;">1</span>
+      <span class="pin" style="left:286px;top:228px;">2</span>
+      <span class="pin" style="left:286px;top:252px;">3</span>
+      <div class="notes">
+        <p><b>다크</b>: 사이드 패널 <code>--vibrancy-sidebar</code>(rgba 38,36,40,0.88), Git 색은 밝은 변형(M #E2C08D, A·U #73C991), 무시된 항목 <code>--text-tertiary</code> 42%.</p>
+        <p><span class="pin-ref">1</span>Tree Flash 중인 <code>auth.mts</code>: 다크 <code>--accent-subtle</code>은 알파 0.16으로 라이트보다 진함.</p>
+        <p><span class="pin-ref">2</span>선택·포커스 행 <code>--accent-subtle</code> — Flash와 같은 색이므로 Flash는 1.2s 후 반드시 사라져야 선택과 혼동되지 않습니다.</p>
+        <p><span class="pin-ref">3</span>hover 행 <code>--bg-hover</code>(흰색 6%).</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

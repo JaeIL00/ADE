@@ -1,0 +1,37 @@
+/* 시스템 접근성 설정 연동 (DESIGN_SYSTEM 12.1, ELECTRON_ARCHITECTURE 8.5·11.2)
+   - 대비 증가는 Renderer가 data-contrast로 반영하므로 tokens.css에서 처리 */
+
+/* 투명도 줄이기: 유리 → 불투명 */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-tint: var(--bg-window);
+    --glass-tint-strong: var(--bg-surface-raised);
+    --vibrancy-sidebar: var(--bg-window);
+    --overlay-see-through: 0.6;
+  }
+
+  .glass-l1,
+  .glass-l3 {
+    backdrop-filter: none;
+  }
+}
+
+/* Tinted 재질: 블러 제거 */
+[data-material="tinted"] :is(.glass-l1, .glass-l3) {
+  backdrop-filter: none;
+}
+
+/* 동작 줄이기: 반복 애니메이션 정지 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+
+  /* 진행 표시(회전)는 예외: 한 바퀴 뒤 멈추면 "작업 중"이 끝난 것처럼 보임 (macOS도 동작 줄이기에서 진행 표시는 돎) */
+  .animate-spin {
+    animation-iteration-count: infinite !important;
+  }
+}

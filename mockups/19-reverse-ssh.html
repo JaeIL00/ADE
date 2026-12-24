@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>19 리버스 SSH · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    /* ---------- 19 페이지 전용 (.p19-) ---------- */
+    /* 그룹 색: config 등장 순서대로 고정 배정 (콘텐츠 표현이라 ANSI 토큰 사용) */
+    .p19-g0 { --g: var(--gray-500); } .p19-g1 { --g: var(--ansi-blue); } .p19-g2 { --g: var(--ansi-magenta); } .p19-g3 { --g: var(--ansi-cyan); } .p19-g4 { --g: var(--ansi-yellow); }
+    .p19-sq { width: 8px; height: 8px; border-radius: 2px; background: var(--g); flex: none; }
+
+    /* 중계 서버 줄 */
+    .p19-jump { display: flex; align-items: center; gap: var(--space-4); margin: 0 var(--space-4) var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--bg-surface-sunken); font-size: 12px; line-height: 16px; }
+    .p19-jump .p19-jt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+    .p19-jump .p19-jt b { font-weight: 600; }
+    .p19-jump .p19-jt span { color: var(--text-tertiary); font: 400 11px/14px var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .p19-jump .p19-sum { font: 500 11px/14px var(--font-ui); color: var(--text-secondary); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* 그룹 헤더 */
+    .p19-ghead { display: flex; align-items: center; gap: var(--space-3); height: var(--bar-sm); margin: var(--space-2) var(--space-4) 0; padding: 0 var(--space-3) 0 var(--space-2); border-radius: var(--radius-sm); font: 600 12px/16px var(--font-ui); color: var(--text-primary); white-space: nowrap; }
+    .p19-ghead.is-hover { background: var(--bg-hover); }
+    .p19-ghead .chev { width: 12px; height: 12px; color: var(--text-tertiary); transition: transform var(--duration-fast) var(--ease-standard); }
+    .p19-ghead.open .chev { transform: rotate(90deg); }
+    .p19-ghead .p19-gname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .p19-ghead .p19-gcount { font: 500 11px/14px var(--font-ui); color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+    .p19-ghead .p19-gcount b { color: var(--success); font-weight: 600; }
+    .p19-ghead .p19-gcount b.zero { color: var(--text-tertiary); }
+
+    /* 항목 행 */
+    .p19-row { display: flex; align-items: center; gap: var(--space-4); height: var(--control-sm); margin: 0 var(--space-4); padding: 0 var(--space-3) 0 var(--space-7); border-radius: var(--radius-sm); font-size: 13px; white-space: nowrap; }
+    .p19-row.is-hover { background: var(--bg-hover); }
+    .p19-row.selected { background: var(--bg-selected-inactive); }
+    .p19-row.selected.focused { background: var(--accent); color: var(--on-accent); }
+    .p19-row.selected.focused .p19-port, .p19-row.selected.focused .p19-memo, .p19-row.selected.focused .p19-open { color: inherit; opacity: 0.85; }
+    .p19-row.selected.focused .p19-st.on { background: var(--on-accent); }
+    .p19-row .p19-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .p19-row .p19-memo { color: var(--text-tertiary); font-size: 12px; margin-left: var(--space-2); }
+    .p19-row .p19-port { font: 400 11.5px/16px var(--font-mono); color: var(--text-secondary); font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; }
+    .p19-row .p19-port.dup { color: var(--warning); display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+    .p19-row .p19-port.dup svg.lucide { width: 12px; height: 12px; }
+    .p19-row .p19-open { width: 14px; height: 14px; color: var(--accent); }
+    .p19-row .p19-go { display: none; }
+    .p19-row.is-hover .p19-go { display: inline-flex; }
+    .p19-row.off .p19-name { color: var(--text-secondary); }
+    .p19-row.ctx-target { box-shadow: inset 0 0 0 2px var(--accent); }
+
+    /* 상태 표시: 모양으로도 구분 (색각 이상 대응) */
+    .p19-st { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .p19-st.on { background: var(--success); }
+    .p19-st.off { box-shadow: inset 0 0 0 1.5px var(--text-tertiary); }
+    .p19-st.warn { background: var(--warning); border-radius: 2px; transform: rotate(45deg); width: 6px; height: 6px; margin: 1px; }
+    .p19-st.wait { box-shadow: inset 0 0 0 1.5px var(--separator-strong); border-top-color: transparent; position: relative; }
+    .p19-st.wait::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--text-secondary); }
+
+    /* 근접 프레임: 사이드 패널 카드 */
+    .p19-pane { background: var(--vibrancy-sidebar); border-radius: var(--radius-pane); box-shadow: inset 0 0 0 1px var(--separator); padding: var(--space-4) 0; display: flex; flex-direction: column; min-height: 0; }
+    .p19-caption { font: 600 11px/14px var(--font-ui); color: var(--text-tertiary); letter-spacing: 0.02em; margin: var(--space-4) var(--inset-panel) var(--space-2); }
+    .p19-caption:first-child { margin-top: 0; }
+    .p19-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-7); flex: 1; min-height: 0; }
+    .p19-cols3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--space-6); flex: 1; min-height: 0; }
+
+    /* 새 터미널 창 */
+    .p19-win { display: flex; flex-direction: column; height: 100%; background: var(--bg-surface); border-radius: var(--radius-lg); overflow: hidden; box-shadow: inset 0 0 0 1px var(--separator), var(--shadow-xl); }
+    .cmp.p19-desk { padding: var(--space-8); }
+    .p19-wtitle { position: relative; display: flex; align-items: center; gap: var(--space-4); height: var(--bar-lg); padding: 0 var(--space-5) 0 var(--space-6); flex: none; background: var(--bg-window); }
+    .p19-wtitle::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--g); opacity: 0.9; }
+    .p19-wcenter { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-4); white-space: nowrap; }
+    .p19-wcenter .p19-wname { font: 600 13px/18px var(--font-ui); color: var(--text-primary); }
+    .p19-wcenter .p19-wgroup { display: inline-flex; align-items: center; gap: var(--space-2); font: 500 11px/14px var(--font-ui); color: var(--text-secondary); padding: 0 var(--space-3); height: 18px; border-radius: var(--radius-full); background: var(--bg-surface-sunken); }
+    .p19-wtitle .spacer { flex: 1; }
+    .p19-win .term-body { flex: 1; background: var(--bg-surface); }
+    .p19-wfoot { display: flex; align-items: center; gap: var(--space-5); height: var(--bar-sm); padding: 0 var(--inset-panel); flex: none; background: var(--bg-window); font: 500 11px/14px var(--font-ui); color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .p19-wfoot .mono { font-size: 11px; }
+    .p19-wfoot .spacer { flex: 1; }
+    .p19-wfoot svg.lucide { width: 12px; height: 12px; }
+    .p19-win .banner { flex: none; }
+    .p19-mini .term-body { font-size: 11.5px; line-height: 16px; }
+    .p19-mini .p19-wcenter { position: static; transform: none; }
+    .p19-mini .p19-wtitle { gap: var(--space-4); padding: 0 var(--space-4); }
+    .p19-dim { opacity: 0.55; }
+
+    /* macOS 메뉴 막대 · 창 메뉴 */
+    .p19-menubar { display: flex; align-items: center; gap: var(--space-6); height: 24px; padding: 0 var(--space-6); background: var(--glass-tint-strong); font: 500 13px/16px var(--font-ui); flex: none; }
+    .p19-menubar .on { background: var(--bg-pressed); border-radius: var(--radius-xs); padding: 0 var(--space-3); margin: 0 calc(-1 * var(--space-3)); }
+    .p19-wmenu-item .p19-sq { margin-left: var(--space-1); }
+
+    /* 분석 표 */
+    .p19-doc { padding: var(--inset-page); gap: var(--space-6); }
+    .p19-table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 18px; }
+    .p19-table th { text-align: left; font: 600 11px/14px var(--font-ui); color: var(--text-tertiary); letter-spacing: 0.02em; padding: 0 var(--space-5) var(--space-4) 0; }
+    .p19-table td { vertical-align: top; padding: var(--space-4) var(--space-5) var(--space-4) 0; box-shadow: inset 0 1px 0 var(--separator); }
+    .p19-table td:first-child { font-weight: 600; white-space: nowrap; }
+    .p19-table code, .p19-doc code { font: 400 11.5px/16px var(--font-mono); background: var(--bg-surface-sunken); padding: 0 var(--space-2); border-radius: var(--radius-xs); }
+    .p19-flow { display: flex; align-items: center; gap: var(--space-4); font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; }
+    .p19-node { display: inline-flex; align-items: center; gap: var(--space-3); height: var(--control-md); padding: 0 var(--space-5); border-radius: var(--radius-md); background: var(--bg-surface-sunken); color: var(--text-primary); font-weight: 500; }
+    .p19-node .mono { font-size: 11px; color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+<main class="board">
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="19-0 요구사항 분석" data-desc="<code>~/.ssh/config</code>의 리버스 SSH 항목(ProxyJump 경유 <code>localhost:포트</code>)을 앱 안에서 그룹으로 보고, 온라인 여부를 확인하고, 이름 붙은 터미널 새 창으로 접속합니다. config 파일이 원본이고 앱은 읽기만 합니다.">
+
+    <div class="frame" data-name="19-00 요구사항 → 설계 결정" style="width:1120px;height:580px">
+      <div class="cmp surface p19-doc">
+        <div class="t-title1">리버스 SSH: 요구사항 → 설계</div>
+        <div class="p19-flow" data-spec="연결 구조" data-note="기기(라즈베리파이)가 중계 서버로 역방향 터널을 열어 두고, 사용자는 중계 서버를 거쳐 localhost:포트로 들어감">
+          <span class="p19-node"><i data-lucide="laptop" class="i14"></i>내 Mac <span class="mono">ssh KT-011-5181-som</span></span>
+          <i data-lucide="arrow-right" class="i14"></i>
+          <span class="p19-node"><i data-lucide="server" class="i14"></i>JumpServer <span class="mono">proxy.dev-nextlab.com:27779</span></span>
+          <i data-lucide="arrow-right" class="i14"></i>
+          <span class="p19-node"><i data-lucide="plug" class="i14"></i>localhost<span class="mono">:50849</span></span>
+          <i data-lucide="arrow-left" class="i14"></i>
+          <span class="p19-node"><i data-lucide="cpu" class="i14"></i>기기 <span class="mono">ssh -R 50849:localhost:22</span></span>
+        </div>
+        <table class="p19-table">
+          <tr><th>요구사항</th><th>config에서 본 사실</th><th>설계 결정</th></tr>
+          <tr><td>1. config 기반 관리</td><td><code>ProxyJump JumpServer</code> + <code>HostName localhost</code> + <code>Port</code> 조합이 리버스 항목 22개. <code>ndev4</code>(LAN 직접), <code>JumpServer</code>(중계)는 리버스 항목이 아님</td><td>ProxyJump가 있는 Host만 목록에. 중계 서버는 목록 맨 위 상태 줄로. 앱은 <b>읽기 전용</b> — 추가·수정은 config 편집기로 열고, 파일 변경을 감시해 즉시 반영 (주석·순서 보존)</td></tr>
+          <tr><td>2. 그룹 · 접고 펴기</td><td>그룹은 <code>Host ------KT-evo-------</code> 같은 <b>가짜 Host 구분선</b>과 <code># KT Evo</code> 주석으로 표현. 첫 구분선 앞 4개는 그룹 없음</td><td>구분선 Host의 <code>-</code>를 걷어 그룹 이름으로 (<code>KT-evo</code>). 구분선 앞 항목은 "그룹 없음". 접힘 상태는 그룹 이름 기준으로 기억. 접혀도 <b>온라인 n/전체</b>는 헤더에 보임</td></tr>
+          <tr><td>3. 온라인 여부</td><td>기기가 터널을 열면 JumpServer의 <code>127.0.0.1:포트</code>가 LISTEN 상태가 됨. <b>57273</b>을 <code>fesag</code>와 <code>evo-c008-b3014</code>가 같이 씀</td><td>항목마다 접속하지 않고 <code>ssh JumpServer ss -Htln</code> <b>한 번</b>으로 전체 판정 (패널이 보일 때 30초마다 + 수동 새로 고침). 같은 포트를 쓰는 항목은 어느 기기인지 알 수 없으므로 "포트 중복" 경고 상태</td></tr>
+          <tr><td>4. 포트 표시</td><td>포트가 사실상 기기 ID (5자리까지)</td><td>행 오른쪽에 고정폭 숫자로 정렬. 검색은 이름과 포트 모두 대상 (<code>50849</code> 입력해도 찾음)</td></tr>
+          <tr><td>5. 새 창 · 이름</td><td>모든 기기가 <code>pi@raspberrypi</code> — 원격 셸이 보내는 제목(OSC 0)이 <b>전부 똑같음</b></td><td>창 제목을 Host 이름으로 <b>고정</b>하고 원격 제목은 무시. 그룹 색 막대 + 그룹 칩으로 창끼리 구분. macOS 창 메뉴·⌘`·Mission Control에서도 같은 이름</td></tr>
+        </table>
+        <p class="t-caption c-tertiary">하지 않는 것: 앱 안에서 Host 추가·편집 폼 (config 서식을 깨뜨릴 위험), 기기별 개별 핑 (22개 × SSH 핸드셰이크), 비밀번호 저장. 접속은 시스템 <code>ssh</code>를 그대로 실행하므로 키·에이전트·ControlMaster 설정이 그대로 적용됩니다.</p>
+      </div>
+      <div class="notes">
+        <p><b>리서치 요약</b></p>
+        <ul>
+          <li>리버스 터널 상태 확인의 표준은 중계 서버에서 <code>ss -tlnp | grep 포트</code> — LISTEN이면 터널이 살아 있음.</li>
+          <li>포트가 이미 쓰이고 있으면 <code>ssh -R</code>은 조용히 실패할 수 있음 → 같은 포트를 쓰는 config 항목은 반드시 경고.</li>
+          <li>LISTEN이어도 기기가 멈춘 "죽은 터널"일 수 있음 → 접속 실패 시 그 항목을 "응답 없음"으로 바로 갱신.</li>
+          <li>Termius 등은 Group → Host 2단 구조, 그룹이 접속 설정을 물려줌. 여기서는 config의 구분선이 그 역할.</li>
+          <li>OSC 0/2는 거의 모든 터미널이 지원하는 제목 설정 시퀀스. 원격 프롬프트가 이를 보내면 창 이름이 덮어써지므로 잠가야 함.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="19-A 목록 (사이드 패널)" data-desc="액티비티 바의 <b>리버스 SSH</b>(<code>network</code>)로 사이드 패널에 엽니다. 사이드 패널 기본 너비를 300px로 넓혀(포트 열 확보) 쓰고, 마지막 너비를 기억합니다.">
+
+    <div class="frame" data-name="19-01 리버스 SSH 패널 · 기본" data-prd="RS-01, RS-02, RS-03, RS-04" style="width:1440px;height:900px">
+      <div class="app" style="--side-w:300px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <nav class="activitybar" data-component="ActivityBar" data-note="리버스 SSH 항목 추가 · 온라인 기기 수 배지는 달지 않음 (항상 바뀌는 숫자는 소음)">
+            <div class="ab-item" title="탐색기 ⌘⇧E" aria-label="탐색기"><i data-lucide="files"></i></div>
+            <div class="ab-item" title="Git ⌘⇧G" aria-label="Git"><i data-lucide="git-branch"></i><span class="count-badge">4</span></div>
+            <div class="ab-item" title="대화 목록 ⌘⇧H" aria-label="대화 목록"><i data-lucide="messages-square"></i></div>
+            <div class="ab-item active" title="리버스 SSH ⌘⇧S" aria-label="리버스 SSH" data-spec="액티비티 / 리버스 SSH"><i data-lucide="network"></i></div>
+            <div class="ab-item" title="사용량" aria-label="사용량"><i data-lucide="gauge"></i></div>
+            <div class="ab-spacer"></div>
+            <div class="ab-item" title="설정 ⌘," aria-label="설정"><i data-lucide="settings"></i></div>
+          </nav>
+
+          <aside class="sidepanel" data-component="ReverseSshPanel" data-note="L0 Window Glass · 300px (240~480) · 원본: ~/.ssh/config (fs.watch로 변경 즉시 다시 읽음)">
+            <div class="sp-header"><span class="t-section">리버스 SSH</span>
+              <div class="icon-btn" title="지금 상태 확인 ⌘R" aria-label="지금 상태 확인"><i data-lucide="refresh-cw" class="i14"></i></div>
+              <div class="icon-btn" title="모두 접기" aria-label="모두 접기"><i data-lucide="chevrons-down-up" class="i14"></i></div>
+              <div class="icon-btn" title="~/.ssh/config 열기" aria-label="config 열기"><i data-lucide="file-cog" class="i14"></i></div>
+            </div>
+            <div class="p19-jump" data-component="JumpServerStatus" data-spec="중계 서버 상태 줄" data-note="ProxyJump 대상 Host. 이 연결 하나로 전체 온라인 여부를 판정">
+              <span class="dot success"></span>
+              <div class="p19-jt"><b>JumpServer</b><span>rssh.user@proxy.dev-nextlab.com:27779</span></div>
+              <div class="p19-sum">온라인 15/22<br><span class="c-tertiary">12초 전 확인</span></div>
+            </div>
+            <div class="sp-search"><div class="input sm" data-spec="검색 필드" data-note="⌘F · 이름·포트·메모 대상 · 입력 즉시 필터, 결과가 있는 그룹은 자동으로 펼침"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">이름 또는 포트 검색</span><span class="spacer"></span><span class="kbd">⌘F</span></div></div>
+            <div class="sp-scroll">
+              <div class="p19-ghead open p19-g0" data-component="HostGroupHeader" data-spec="그룹 헤더 / 열림"><i data-lucide="chevron-right" class="chev"></i><span class="p19-sq"></span><span class="p19-gname">그룹 없음</span><span class="p19-gcount"><b>3</b>/4</span></div>
+              <div class="p19-row" data-component="HostRow" data-spec="행 / 포트 중복" data-note="같은 포트를 쓰는 항목이 2개 이상 → 상태 판정 불가, 경고 마름모"><span class="p19-st warn"></span><span class="p19-name">fesag</span><span class="p19-port dup"><i data-lucide="triangle-alert"></i>57273</span></div>
+              <div class="p19-row"><span class="p19-st warn"></span><span class="p19-name">evo-c008-b3014</span><span class="p19-port dup"><i data-lucide="triangle-alert"></i>57273</span></div>
+              <div class="p19-row" data-spec="행 / 메모 있음" data-note="Host 이름 끝 괄호는 메모로 분리해 흐리게. ssh 대상은 원래 이름 그대로"><span class="p19-st on"></span><span class="p19-name">evo-c005-c2164<span class="p19-memo">재형대리님</span></span><span class="p19-port">21754</span></div>
+              <div class="p19-row off" data-spec="행 / 오프라인"><span class="p19-st off"></span><span class="p19-name">c21724</span><span class="p19-port">41498</span></div>
+
+              <div class="p19-ghead open p19-g1"><i data-lucide="chevron-right" class="chev"></i><span class="p19-sq"></span><span class="p19-gname">SK-evo</span><span class="p19-gcount"><b>1</b>/2</span></div>
+              <div class="p19-row"><span class="p19-st on"></span><span class="p19-name">SK-evo-c003-c2162</span><span class="p19-port">42623</span></div>
+              <div class="p19-row off"><span class="p19-st off"></span><span class="p19-name">SK-evo-c006-c2165</span><span class="p19-port">64264</span></div>
+
+              <div class="p19-ghead p19-g2 is-hover" data-spec="그룹 헤더 / 닫힘 · hover" data-note="클릭·← → 로 접기/펴기. 접혀도 온라인 수는 보임"><i data-lucide="chevron-right" class="chev"></i><span class="p19-sq"></span><span class="p19-gname">Gaon-evo</span><span class="p19-gcount"><b>2</b>/3</span></div>
+
+              <div class="p19-ghead open p19-g3"><i data-lucide="chevron-right" class="chev"></i><span class="p19-sq"></span><span class="p19-gname">KT-evo</span><span class="p19-gcount"><b>6</b>/8</span></div>
+              <div class="p19-row"><span class="p19-st on"></span><span class="p19-name">KT-003-3003-som</span><span class="p19-port">2201</span></div>
+              <div class="p19-row"><span class="p19-st on"></span><span class="p19-name">KT-007-3007-som</span><span class="p19-port">47648</span></div>
+              <div class="p19-row selected focused" data-spec="행 / 선택 · 포커스 · 창 열림" data-note="app-window 아이콘 = 이 항목의 터미널 창이 열려 있음. ⏎ 하면 그 창을 앞으로"><span class="p19-st on"></span><span class="p19-name">KT-011-5181-som</span><i data-lucide="app-window" class="p19-open" title="창 열림"></i><span class="p19-port">50849</span></div>
+              <div class="p19-row off"><span class="p19-st off"></span><span class="p19-name">KT-012-5187-som</span><span class="p19-port">13965</span></div>
+              <div class="p19-row is-hover" data-spec="행 / hover" data-note="hover 시 연결 버튼. 행 더블클릭·⏎ 도 연결"><span class="p19-st on"></span><span class="p19-name">KT-013-5188-som</span><span class="icon-btn p19-go" title="새 창으로 연결 ⏎" aria-label="새 창으로 연결"><i data-lucide="square-terminal" class="i14"></i></span><span class="p19-port">7325</span></div>
+              <div class="p19-row"><span class="p19-st on"></span><span class="p19-name">KT-015-2156-som</span><span class="p19-port">27634</span></div>
+              <div class="p19-row off"><span class="p19-st off"></span><span class="p19-name">KT-016-2157-som</span><span class="p19-port">48784</span></div>
+              <div class="p19-row"><span class="p19-st on"></span><span class="p19-name">KT-018-2158-som</span><span class="p19-port">58976</span></div>
+
+              <div class="p19-ghead p19-g4"><i data-lucide="chevron-right" class="chev"></i><span class="p19-sq"></span><span class="p19-gname">LG-evo</span><span class="p19-gcount"><b>4</b>/6</span></div>
+            </div>
+          </aside>
+
+          <x-chat></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar></x-statusbar>
+        <div class="tooltip" style="left:150px;top:514px" data-spec="행 툴팁">ssh KT-013-5188-som<span class="kbd">pi@localhost:7325 · JumpServer 경유</span></div>
+      </div>
+      <span class="pin" style="left:44px;top:88px">1</span>
+      <span class="pin" style="left:44px;top:186px">2</span>
+      <span class="pin" style="left:44px;top:230px">3</span>
+      <span class="pin" style="left:44px;top:446px">4</span>
+      <span class="pin" style="left:44px;top:490px">5</span>
+      <div class="notes">
+        <p><b>상황</b>: 액티비티 바 <code>network</code> 클릭 또는 <code>⌘⇧S</code>. 패널이 보이는 동안만 30초마다 상태를 확인합니다 (숨기면 멈춤).</p>
+        <p><span class="pin-ref">1</span><b>중계 서버 줄</b>: 상태 판정의 근거. <code>ssh JumpServer ss -Htln</code>을 ControlMaster로 재사용해 실행 → LISTEN 포트 집합과 각 항목 Port를 대조. "온라인 15/22 · 12초 전 확인".</p>
+        <p><span class="pin-ref">2</span><b>포트 중복</b>: <code>fesag</code>·<code>evo-c008-b3014</code>가 모두 57273. 포트가 열려 있어도 어느 기기인지 모르므로 녹색을 쓰지 않고 경고 마름모 + 포트에 <code>triangle-alert</code>. 툴팁: "포트 57273을 evo-c008-b3014와 같이 씁니다. config에서 한쪽 포트를 바꾸세요."</p>
+        <p><span class="pin-ref">3</span><b>메모</b>: <code>evo-c005-c2164(재형대리님)</code> → 이름 + 흐린 메모. 창 제목·ssh 명령에는 원래 Host 이름 전체를 씀.</p>
+        <p><span class="pin-ref">4</span><b>창 열림</b>: 이 항목의 터미널 창이 이미 있으면 <code>app-window</code>. 다시 연결하면 새 창 대신 그 창을 앞으로 (⌥⏎ = 하나 더).</p>
+        <p><span class="pin-ref">5</span><b>hover</b>: 연결 버튼 + 툴팁에 실제 명령과 경로.</p>
+        <ul>
+          <li>상태 모양: 온라인 = 채운 녹색 원 · 오프라인 = 빈 원 · 포트 중복 = 노란 마름모 · 확인 중 = 회전 고리 (색 없이도 구분)</li>
+          <li>정렬: config에 적힌 순서 그대로 (사용자가 이미 정리해 둔 순서). 온라인 우선 정렬은 하지 않음 — 위치가 바뀌면 찾기 어려움</li>
+          <li>키보드: ↑↓ 이동 · ← → 그룹 접기/펴기 · ⏎ 연결 · ⌥⏎ 새 창 하나 더 · ⌘C ssh 명령 복사</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="19-02 행 상태" data-prd="RS-03, RS-04" style="width:440px;height:560px">
+      <div class="cmp">
+        <div class="p19-pane" style="flex:1">
+          <div class="p19-caption">온라인</div>
+          <div class="p19-row"><span class="p19-st on"></span><span class="p19-name">KT-003-3003-som</span><span class="p19-port">2201</span></div>
+          <div class="p19-caption">오프라인 — 터널 없음</div>
+          <div class="p19-row off"><span class="p19-st off"></span><span class="p19-name">KT-012-5187-som</span><span class="p19-port">13965</span></div>
+          <div class="p19-caption">확인 중 — 첫 확인 · 새로 고침 직후</div>
+          <div class="p19-row" data-spec="행 / 확인 중" data-note="이전 결과가 있으면 그 상태를 유지하고 고리만 표시하지 않음 (깜빡임 방지). 처음 한 번만 이 모양"><span class="p19-st wait"></span><span class="p19-name">KT-007-3007-som</span><span class="p19-port">47648</span></div>
+          <div class="p19-caption">포트 중복 — 판정 불가</div>
+          <div class="p19-row"><span class="p19-st warn"></span><span class="p19-name">fesag</span><span class="p19-port dup"><i data-lucide="triangle-alert"></i>57273</span></div>
+          <div class="p19-caption">응답 없음 — 포트는 열렸지만 접속 실패</div>
+          <div class="p19-row off" data-spec="행 / 응답 없음" data-note="LISTEN이지만 마지막 접속이 timeout. 다음 확인에서 LISTEN이 사라지면 오프라인, 접속 성공하면 온라인"><span class="p19-st off" style="box-shadow: inset 0 0 0 1.5px var(--danger)"></span><span class="p19-name">LG-evo-3011-som</span><span class="p19-port">63390</span></div>
+          <div class="p19-caption">hover — 연결 버튼</div>
+          <div class="p19-row is-hover"><span class="p19-st on"></span><span class="p19-name">KT-013-5188-som</span><span class="icon-btn p19-go" title="새 창으로 연결 ⏎" aria-label="새 창으로 연결"><i data-lucide="square-terminal" class="i14"></i></span><span class="p19-port">7325</span></div>
+          <div class="p19-caption">선택 · 패널 포커스 없음 / 있음 · 창 열림</div>
+          <div class="p19-row selected"><span class="p19-st on"></span><span class="p19-name">KT-011-5181-som</span><i data-lucide="app-window" class="p19-open"></i><span class="p19-port">50849</span></div>
+          <div class="p19-row selected focused"><span class="p19-st on"></span><span class="p19-name">KT-011-5181-som</span><i data-lucide="app-window" class="p19-open"></i><span class="p19-port">50849</span></div>
+          <div class="p19-caption">긴 이름 — 이름만 줄이고 포트는 항상 보임</div>
+          <div class="p19-row"><span class="p19-st on"></span><span class="p19-name">evo-c005-c2164<span class="p19-memo">재형대리님 · 3층 테스트 랙 왼쪽</span></span><span class="p19-port">21754</span></div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>행 구조</b>: 상태 8 · 이름(줄임) · [창 열림 14] · [hover 연결 22] · 포트(고정폭, 최소 40 오른쪽 정렬). 높이 22 (<code>--control-sm</code>).</p>
+        <ul>
+          <li>오프라인 행도 연결할 수 있습니다 (판정이 30초 늦을 수 있음). 연결 결과는 새 창 안에서 보여줍니다 → 19-07.</li>
+          <li>상태가 바뀌면 점만 <code>--duration-base</code>로 바뀌고 행 위치는 그대로.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="19-03 그룹 헤더 · 중계 서버 상태" data-prd="RS-02, RS-03" style="width:440px;height:560px">
+      <div class="cmp">
+        <div class="p19-pane" style="flex:1">
+          <div class="p19-caption">그룹 열림 / 닫힘 / hover</div>
+          <div class="p19-ghead open p19-g3"><i data-lucide="chevron-right" class="chev"></i><span class="p19-sq"></span><span class="p19-gname">KT-evo</span><span class="p19-gcount"><b>6</b>/8</span></div>
+          <div class="p19-ghead p19-g4"><i data-lucide="chevron-right" class="chev"></i><span class="p19-sq"></span><span class="p19-gname">LG-evo</span><span class="p19-gcount"><b>4</b>/6</span></div>
+          <div class="p19-ghead p19-g2 is-hover"><i data-lucide="chevron-right" class="chev"></i><span class="p19-sq"></span><span class="p19-gname">Gaon-evo</span><span class="p19-gcount"><b>2</b>/3</span></div>
+          <div class="p19-caption">모두 오프라인 — 숫자도 흐리게</div>
+          <div class="p19-ghead p19-g1"><i data-lucide="chevron-right" class="chev"></i><span class="p19-sq"></span><span class="p19-gname">SK-evo</span><span class="p19-gcount"><b class="zero">0</b>/2</span></div>
+
+          <div class="p19-caption" style="margin-top:var(--space-7)">중계 서버 — 확인 중</div>
+          <div class="p19-jump"><span class="spinner" style="width:10px;height:10px"></span><div class="p19-jt"><b>JumpServer</b><span>rssh.user@proxy.dev-nextlab.com:27779</span></div><div class="p19-sum">확인 중</div></div>
+          <div class="p19-caption">중계 서버 — 연결 실패</div>
+          <div class="p19-jump" style="background:var(--danger-subtle)" data-spec="중계 서버 / 실패" data-note="중계 서버에 못 붙으면 기기 상태를 알 수 없음 → 모든 점을 회색 빈 원 대신 '알 수 없음'(점 숨김)으로"><i data-lucide="octagon-alert" class="i14 c-danger"></i><div class="p19-jt"><b>JumpServer에 연결할 수 없음</b><span style="font-family:var(--font-ui)">Connection timed out — 네트워크·VPN을 확인하세요</span></div><span class="btn sm secondary">다시 시도</span></div>
+          <div class="p19-row"><span class="p19-st" style="visibility:hidden"></span><span class="p19-name c-secondary">KT-003-3003-som</span><span class="p19-port">2201</span></div>
+          <div class="p19-row"><span class="p19-st" style="visibility:hidden"></span><span class="p19-name c-secondary">KT-007-3007-som</span><span class="p19-port">47648</span></div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>그룹 헤더</b>: 24px · 그룹 색 사각 8 · 이름 · 온라인 <b>n</b>/전체. 헤더 전체가 클릭 영역.</p>
+        <ul>
+          <li>그룹 색: config 등장 순서로 회색(그룹 없음)·파랑·보라·청록·노랑… 고정 배정. 새 창 제목 막대와 같은 색 → 목록과 창을 눈으로 이어 줌.</li>
+          <li>접힘 상태는 그룹 이름으로 저장 → config 순서가 바뀌어도 유지. "모두 접기" = 헤더 버튼.</li>
+          <li>중계 서버 실패 시 기기를 "오프라인"으로 칠하지 않습니다 (모르는 것을 단정하지 않음). 오류는 원인 + 다음 행동.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="19-04 우클릭 메뉴" data-prd="RS-05" style="width:440px;height:400px">
+      <div class="cmp">
+        <div class="p19-pane" style="flex:1;position:relative">
+          <div class="p19-ghead open p19-g3"><i data-lucide="chevron-right" class="chev"></i><span class="p19-sq"></span><span class="p19-gname">KT-evo</span><span class="p19-gcount"><b>6</b>/8</span></div>
+          <div class="p19-row"><span class="p19-st on"></span><span class="p19-name">KT-003-3003-som</span><span class="p19-port">2201</span></div>
+          <div class="p19-row ctx-target"><span class="p19-st on"></span><span class="p19-name">KT-011-5181-som</span><i data-lucide="app-window" class="p19-open"></i><span class="p19-port">50849</span></div>
+          <div class="p19-row off"><span class="p19-st off"></span><span class="p19-name">KT-012-5187-som</span><span class="p19-port">13965</span></div>
+          <div class="menu glass-l3" style="left:120px;top:84px;width:248px" data-component="HostContextMenu" data-note="L3 · 커서 위치에서 열림 · 대상 행 2px accent 테두리">
+            <div class="menu-item on"><i data-lucide="app-window" class="i14"></i>열린 창으로 이동<span class="kbd">⏎</span></div>
+            <div class="menu-item"><i data-lucide="square-terminal" class="i14"></i>새 창으로 하나 더 연결<span class="kbd">⌥⏎</span></div>
+            <div class="menu-sep"></div>
+            <div class="menu-item"><i data-lucide="copy" class="i14"></i>ssh 명령 복사<span class="kbd">⌘C</span></div>
+            <div class="menu-item"><i data-lucide="hash" class="i14"></i>포트 복사</div>
+            <div class="menu-sep"></div>
+            <div class="menu-item"><i data-lucide="refresh-cw" class="i14"></i>상태 다시 확인</div>
+            <div class="menu-item"><i data-lucide="file-cog" class="i14"></i>config에서 보기</div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 행 우클릭 또는 <code>⇧F10</code>.</p>
+        <ul>
+          <li>창이 없으면 첫 항목이 "새 창으로 연결 ⏎", 있으면 "열린 창으로 이동 ⏎".</li>
+          <li>"config에서 보기" = 에디터로 <code>~/.ssh/config</code>를 열고 해당 <code>Host</code> 줄로 이동 (추가·수정은 여기서).</li>
+          <li>복사 문구: <code>ssh KT-011-5181-som</code> — 다른 터미널에서도 그대로 동작.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="19-05 검색 · 빈 상태" data-prd="RS-01, RS-04" style="width:720px;height:420px">
+      <div class="cmp">
+        <div class="p19-cols">
+          <div class="p19-pane">
+            <div class="sp-search"><div class="input sm is-focus"><i data-lucide="search" class="i12 c-tertiary"></i><span>50</span><span class="caret"></span><span class="spacer"></span><span class="icon-btn" title="검색어 지우기 Esc" aria-label="검색어 지우기"><i data-lucide="x" class="i12"></i></span></div></div>
+            <div class="p19-ghead open p19-g3"><i data-lucide="chevron-right" class="chev"></i><span class="p19-sq"></span><span class="p19-gname">KT-evo</span><span class="p19-gcount">2개 일치</span></div>
+            <div class="p19-row selected focused"><span class="p19-st on"></span><span class="p19-name">KT-011-<b>5</b>181-som</span><span class="p19-port"><b>50</b>849</span></div>
+            <div class="p19-row off"><span class="p19-st off"></span><span class="p19-name">KT-012-<b>5</b>187-som</span><span class="p19-port">13965</span></div>
+            <div class="p19-ghead open p19-g4"><i data-lucide="chevron-right" class="chev"></i><span class="p19-sq"></span><span class="p19-gname">LG-evo</span><span class="p19-gcount">1개 일치</span></div>
+            <div class="p19-row"><span class="p19-st on"></span><span class="p19-name">LG-evo-3015-som</span><span class="p19-port">7693</span></div>
+          </div>
+          <div class="p19-pane">
+            <div class="empty" data-spec="빈 상태 / 리버스 항목 없음">
+              <i data-lucide="network" class="i32"></i>
+              <div class="t-title2">리버스 SSH 항목이 없습니다</div>
+              <div class="t-caption c-secondary" style="max-width:240px">~/.ssh/config에 <span class="mono">ProxyJump</span>와 <span class="mono">Port</span>를 가진 Host를 추가하면 여기에 나타납니다.</div>
+              <span class="btn sm secondary"><i data-lucide="file-cog" class="i12"></i>config 열기</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>검색</b>: 이름·포트·메모를 부분 일치로 찾고 일치 글자를 굵게. 결과가 있는 그룹은 임시로 펼침 (검색어를 지우면 원래 접힘 복원). ⏎ = 첫 결과 연결.</p>
+        <p><b>빈 상태</b>: config 파일이 없거나 리버스 항목이 0개. config 파싱 오류는 빈 상태 대신 해당 줄 번호와 함께 경고 배너.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="19-B 연결 · 터미널 새 창" data-desc="연결하면 메인 창과 별개의 <b>터미널 전용 창</b>(BrowserWindow + xterm.js + node-pty)이 열리고 <code>ssh &lt;Host&gt;</code>를 그대로 실행합니다. 창 이름 = Host 이름 (고정).">
+
+    <div class="frame" data-name="19-06 연결된 터미널 창 (다크)" data-prd="RS-06, RS-07" data-theme="dark" style="width:1100px;height:680px">
+      <div class="cmp p19-desk">
+        <div class="p19-win p19-g3" data-component="RemoteTerminalWindow" data-note="새 BrowserWindow · 기본 960×600, 마지막 크기·위치를 Host별로 기억 · 창 제목 = Host 이름 (OSC 0/2 무시)">
+          <div class="p19-wtitle" data-spec="창 제목 막대" data-note="44px · 아래 2px 그룹 색 막대">
+            <div class="traffic"><i></i><i></i><i></i></div>
+            <div class="p19-wcenter" data-spec="창 제목">
+              <span class="p19-wgroup"><span class="p19-sq"></span>KT-evo</span>
+              <span class="p19-wname">KT-011-5181-som</span>
+            </div>
+            <span class="spacer"></span>
+            <span class="pill success"><span class="dot success"></span>연결됨</span>
+            <div class="icon-btn" title="다시 연결 ⌘R" aria-label="다시 연결"><i data-lucide="refresh-cw" class="i14"></i></div>
+          </div>
+          <div class="term-body" data-spec="터미널 본문"><span class="dim">ssh KT-011-5181-som</span>
+Linux raspberrypi 6.1.21-v8+ #1642 SMP PREEMPT Mon Apr  3 17:24:16 BST 2023 aarch64
+
+The programs included with the Debian GNU/Linux system are free software;
+the exact distribution terms for each program are described in the
+individual files in /usr/share/doc/*/copyright.
+
+Last login: Wed Oct 29 09:41:12 2026 from 127.0.0.1
+<span class="prompt">pi@raspberrypi</span>:<span class="path">~</span> $ uptime
+ 10:02:44 up 12 days,  3:11,  1 user,  load average: 0.21, 0.18, 0.12
+<span class="prompt">pi@raspberrypi</span>:<span class="path">~</span> $ <span class="term-cursor"></span></div>
+          <div class="p19-wfoot" data-spec="창 상태 줄" data-note="24px · 경로 · 연결 시간 · 크기">
+            <span class="mono">pi@localhost:50849</span>
+            <span><i data-lucide="arrow-right"></i> JumpServer 경유</span>
+            <span class="spacer"></span>
+            <span>연결 00:12:04</span>
+            <span class="mono">120×32</span>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:420px;top:52px">1</span>
+      <span class="pin" style="left:8px;top:216px">2</span>
+      <span class="pin" style="left:8px;top:66px">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 목록에서 ⏎ · 더블클릭 · 연결 버튼. 창은 바로 열리고 그 안에서 연결이 진행됩니다 (19-07).</p>
+        <p><span class="pin-ref">1</span><b>창 이름</b>: <code>BrowserWindow.title</code> = <code>KT-011-5181-som</code>. macOS 창 메뉴, ⌘` 순환, Mission Control, Dock 메뉴에 이 이름이 그대로 보입니다. 같은 Host로 하나 더 열면 <code>KT-011-5181-som (2)</code>.</p>
+        <p><span class="pin-ref">2</span><b>원격 제목 무시</b>: 모든 기기 프롬프트가 <code>pi@raspberrypi</code>라서, 원격이 보내는 OSC 0/2 제목을 따르면 창이 전부 같은 이름이 됩니다. xterm.js <code>onTitleChange</code>를 창 제목에 연결하지 않습니다.</p>
+        <p><span class="pin-ref">3</span><b>그룹 색 막대</b>: 제목 막대 아래 2px + 그룹 칩. 여러 창을 나란히 띄워도 고객사(그룹)가 한눈에 구분됩니다.</p>
+        <ul>
+          <li>프로세스: <code>ssh KT-011-5181-som</code>를 사용자 로그인 셸 환경으로 spawn — config의 IdentityFile·ProxyJump·ControlMaster가 그대로 적용.</li>
+          <li>창을 닫으면 ssh 종료 확인 없이 닫음 (원격 작업이 실행 중이면 "실행 중인 명령이 있습니다" 확인).</li>
+          <li>터미널 창은 메인 창과 독립. 메인 창을 닫아도 유지, 앱 종료 시 함께 종료.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="19-07 연결 중 · 실패 · 끊김" data-prd="RS-06" style="width:1200px;height:440px">
+      <div class="cmp">
+        <div class="p19-cols3">
+          <div class="p19-win p19-mini p19-g3" data-spec="창 / 연결 중">
+            <div class="p19-wtitle"><div class="traffic"><i></i><i></i><i></i></div><div class="p19-wcenter"><span class="p19-wname">KT-013-5188-som</span></div><span class="spacer"></span><span class="spinner" style="width:10px;height:10px"></span></div>
+            <div class="term-body"><span class="dim">ssh KT-013-5188-som</span>
+<span class="dim">JumpServer 연결 중…</span></div>
+            <div class="p19-wfoot"><span class="mono">pi@localhost:7325</span><span class="spacer"></span><span>연결 중 00:02</span></div>
+          </div>
+          <div class="p19-win p19-mini p19-g3" data-spec="창 / 기기 오프라인">
+            <div class="p19-wtitle"><div class="traffic"><i></i><i></i><i></i></div><div class="p19-wcenter"><span class="p19-wname">KT-012-5187-som</span></div><span class="spacer"></span><span class="pill danger">연결 안 됨</span></div>
+            <div class="term-body"><span class="dim">ssh KT-012-5187-som</span>
+channel 0: open failed: connect failed:
+Connection refused
+stdio forwarding failed
+Connection closed by UNKNOWN port 65535</div>
+            <div class="banner danger"><i data-lucide="octagon-alert" class="i14"></i><span>기기 터널이 열려 있지 않습니다 (포트 13965). 기기 전원·네트워크를 확인하세요.</span><span class="spacer"></span><span class="btn sm secondary">다시 연결</span></div>
+          </div>
+          <div class="p19-win p19-mini p19-g4" data-spec="창 / 연결 끊김">
+            <div class="p19-wtitle"><div class="traffic"><i></i><i></i><i></i></div><div class="p19-wcenter"><span class="p19-wname">LG-evo-3010-som</span></div><span class="spacer"></span><span class="pill warning">끊김</span></div>
+            <div class="term-body p19-dim"><span class="prompt">pi@raspberrypi</span>:<span class="path">~/app</span> $ tail -f logs/agent.log
+[10:14:02] heartbeat ok
+[10:14:32] heartbeat ok
+client_loop: send disconnect: Broken pipe</div>
+            <div class="banner warning"><i data-lucide="triangle-alert" class="i14"></i><span>연결이 끊겼습니다. 스크롤백은 남아 있습니다.</span><span class="spacer"></span><span class="btn sm secondary">다시 연결<span class="kbd">⌘R</span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <ul>
+          <li><b>연결 중</b>: 창은 즉시 열고 제목도 즉시 확정. 제목 막대 오른쪽 스피너만.</li>
+          <li><b>오프라인</b>: ssh 원문 출력은 그대로 두고, 아래 배너로 원인(<code>Connection refused</code> = 터널 없음)과 다음 행동을 번역. 실패하면 목록의 해당 행 상태도 즉시 갱신.</li>
+          <li><b>끊김</b>: 출력을 흐리게 해 "지금은 입력이 안 된다"를 표시. ⌘R = 같은 창에서 다시 연결 (스크롤백 유지, 구분선 출력). 자동 재연결은 하지 않음 — 기기가 재부팅 중일 수 있고 재시도 루프가 중계 서버에 부담.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="19-08 창 식별 — macOS 창 메뉴" data-prd="RS-07" style="width:640px;height:400px">
+      <div class="cmp" style="padding:0;gap:0">
+        <div class="p19-menubar"><b>Claude ADE</b><span>파일</span><span>편집</span><span>보기</span><span class="on">윈도우</span><span>도움말</span></div>
+        <div style="position:relative;flex:1">
+          <div class="menu glass-l3" style="left:200px;top:2px;width:300px" data-spec="macOS 윈도우 메뉴" data-note="네이티브 메뉴 — 창 제목이 그대로 목록이 됨">
+            <div class="menu-item">최소화<span class="kbd">⌘M</span></div>
+            <div class="menu-item">확대/축소</div>
+            <div class="menu-sep"></div>
+            <div class="menu-item">리버스 SSH 목록 보기<span class="kbd">⌘⇧S</span></div>
+            <div class="menu-sep"></div>
+            <div class="menu-item"><span class="tick"></span>my-app — Claude ADE</div>
+            <div class="menu-item on"><span class="tick"><i data-lucide="check" class="i12"></i></span>KT-011-5181-som</div>
+            <div class="menu-item"><span class="tick"></span>KT-013-5188-som</div>
+            <div class="menu-item"><span class="tick"></span>LG-evo-3010-som</div>
+            <div class="menu-item"><span class="tick"></span>evo-c005-c2164(재형대리님)</div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>식별성</b>: 창 제목을 Host 이름으로 고정했기 때문에 윈도우 메뉴, <code>⌘`</code> 순환, Mission Control 썸네일 아래 이름, Dock 우클릭 목록이 모두 기기 이름으로 나옵니다.</p>
+        <ul>
+          <li>네이티브 메뉴엔 그룹 색을 넣을 수 없어 이름만. 색 구분은 창 안 제목 막대 몫.</li>
+          <li>"리버스 SSH 목록 보기" = 메인 창을 앞으로 + 사이드 패널을 리버스 SSH로.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

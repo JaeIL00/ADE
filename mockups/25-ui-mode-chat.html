@@ -1,0 +1,1782 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>25 UI 모드 대화 v2 · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+/* ===== 25 UI 모드 대화 v2 ===== */
+
+/* ---------- 프리뷰 영역 ---------- */
+.p25-preview-area {
+  grid-area: chat; /* no-review 레이아웃에서 메인 영역 차지 */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-window);
+}
+
+/* 프리뷰 헤더 (PreviewHeader) */
+.p25-preview-header {
+  height: var(--bar-md);
+  background: var(--bg-surface);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  box-shadow: inset 0 -1px 0 var(--separator);
+  flex: none;
+}
+.p25-preview-header .p25-nav { display: flex; align-items: center; gap: 2px; }
+.p25-preview-header .p25-addr {
+  flex: 1;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-sunken);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  font: 400 12px/1 var(--font-mono);
+  color: var(--text-secondary);
+  gap: var(--space-2);
+}
+
+/* 가짜 웹앱(로그인 화면) */
+.p25-webview {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #F9FAFB;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+[data-theme="dark"] .p25-webview { background: #0F172A; }
+
+.p25-login-form {
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  border-radius: 12px;
+  padding: 32px;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+  position: relative;
+}
+[data-theme="dark"] .p25-login-form { background: #1E293B; border-color: #334155; }
+.p25-login-form h2 { margin: 0; font: 700 20px/1 'Inter', sans-serif; color: #111827; }
+[data-theme="dark"] .p25-login-form h2 { color: #F1F5F9; }
+.p25-form-field { display: flex; flex-direction: column; gap: 4px; }
+.p25-form-field label { font: 500 13px/1 'Inter', sans-serif; color: #374151; }
+[data-theme="dark"] .p25-form-field label { color: #CBD5E1; }
+.p25-form-field input {
+  height: 36px; padding: 0 10px;
+  border: 1px solid #D1D5DB; border-radius: 6px;
+  font: 400 13px/1 'Inter', sans-serif; color: #111827;
+  background: #FFFFFF;
+}
+[data-theme="dark"] .p25-form-field input { background: #0F172A; border-color: #475569; color: #F1F5F9; }
+.p25-submit {
+  height: 36px; border-radius: 6px; background: #2563EB; color: #FFFFFF;
+  font: 600 13px/1 'Inter', sans-serif; border: none; cursor: pointer;
+}
+
+/* 선택 하이라이트 (hover / selected) */
+.p25-sel-hover { outline: 2px solid rgba(37,99,235,0.6); outline-offset: 2px; border-radius: 4px; }
+.p25-sel-active { outline: 2px solid #2563EB; outline-offset: 2px; border-radius: 4px; }
+.p25-sel-label {
+  position: absolute; background: #2563EB; color: #fff;
+  font: 600 11px/1 'Inter', sans-serif;
+  padding: 2px 6px; border-radius: 3px;
+  white-space: nowrap; z-index: 100;
+  transform: translateY(-100%) translateY(-4px);
+}
+
+/* ---------- 겹친 대화 (OverlayChat) ---------- */
+.p25-overlay {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: var(--p25-ow, 440px);
+  background: var(--bg-surface);
+  box-shadow: -4px 0 24px rgba(0,0,0,0.12), inset 1px 0 0 var(--separator);
+  display: flex;
+  flex-direction: column;
+  z-index: 20;
+  overflow: hidden;
+}
+/* 아래 붙음 */
+.p25-overlay.p25-dock-bottom {
+  top: auto; left: 0; right: 0; bottom: 0;
+  width: 100%; height: var(--p25-oh, 45%);
+  box-shadow: 0 -4px 24px rgba(0,0,0,0.12), inset 0 1px 0 var(--separator);
+}
+
+/* 선택 중 투과 */
+.p25-overlay.p25-transparent { opacity: 0.12; pointer-events: none; }
+.p25-overlay.p25-transparent-02 { opacity: 0.2; pointer-events: none; }
+
+/* 겹친 대화 머리 (OverlayChatHeader) C5 */
+.p25-oh {
+  height: var(--bar-md);
+  display: flex; align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) 0 var(--space-3);
+  background: var(--bg-surface);
+  box-shadow: inset 0 -1px 0 var(--separator);
+  flex: none;
+}
+/* 상태 아이콘 (탭 막대와 같은 패턴 — 점 대신 아이콘) */
+.p25-oh-status { width: 14px; height: 14px; flex: none; display:flex; align-items:center; justify-content:center; color: var(--text-tertiary); }
+.p25-oh-status.running { color: var(--accent); animation: p25-pulse 1.6s ease-in-out infinite; }
+.p25-oh-status.done { color: var(--success); }
+.p25-oh-status.warn { color: var(--warning); }
+.p25-oh-title {
+  display: flex; align-items: center; gap: 4px;
+  font: 500 13px/1 var(--font-ui); color: var(--text-primary);
+  min-width: 0;
+}
+.p25-oh-title .ellipsis { max-width: 160px; }
+.p25-oh-tabs {
+  font: 500 12px/1 var(--font-ui);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.p25-oh-spacer { flex: 1; }
+
+/* 폭 조절 핸들 (OverlayResizeHandle) */
+.p25-resize-handle {
+  position: absolute;
+  top: 0; left: -3px; bottom: 0; width: 6px;
+  cursor: col-resize;
+  z-index: 25;
+  display: flex; align-items: center; justify-content: center;
+}
+.p25-resize-handle::after {
+  content: "";
+  width: 4px; height: 32px;
+  border-radius: 2px;
+  background: var(--separator-strong);
+  opacity: 0;
+  transition: opacity 150ms;
+}
+.p25-resize-handle:hover::after,
+.p25-resize-handle.p25-active::after { opacity: 1; }
+.p25-resize-handle.p25-dragging::after {
+  background: var(--accent); width: 2px; height: 100%; border-radius: 0; opacity: 1;
+}
+
+/* 아래 붙음 핸들 */
+.p25-resize-handle.p25-top {
+  top: -3px; left: 0; right: 0; bottom: auto;
+  width: 100%; height: 6px; cursor: row-resize;
+  display: flex; align-items: center; justify-content: center;
+}
+.p25-resize-handle.p25-top::after {
+  width: 32px; height: 4px;
+}
+
+/* 대화 메시지 영역 */
+.p25-messages {
+  flex: 1; overflow-y: auto; overflow-x: hidden;
+  padding: var(--space-3) var(--space-3) 0;
+  display: flex; flex-direction: column; gap: var(--space-2);
+}
+
+/* 사용자 메시지 */
+.p25-user-msg {
+  align-self: flex-end;
+  max-width: 90%;
+  background: var(--accent-subtle);
+  border-radius: 12px 12px 4px 12px;
+  padding: var(--space-3) var(--space-4);
+  font: 400 13px/20px var(--font-ui);
+}
+
+/* 요청 블록 (UI 선택) */
+.p25-req-block {
+  background: var(--bg-surface-sunken);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  display: flex; flex-direction: column; gap: var(--space-2);
+}
+.p25-req-row { display: flex; align-items: flex-start; gap: var(--space-3); }
+.p25-req-label { font: 600 11px/14px var(--font-ui); color: var(--text-secondary); min-width: 36px; }
+.p25-req-val { font: 400 12px/18px var(--font-ui); color: var(--text-primary); }
+.p25-thumb-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.p25-thumb {
+  width: 40px; height: 40px; border-radius: var(--radius-sm);
+  background: var(--bg-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  display: flex; align-items: center; justify-content: center;
+  font: 700 11px/1 var(--font-ui); color: var(--text-secondary);
+  position: relative; flex: none;
+}
+.p25-thumb .p25-num {
+  position: absolute; top: -4px; right: -4px;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent);
+  font: 700 9px/14px var(--font-ui);
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* AI 메시지 */
+.p25-ai-msg {
+  display: flex; flex-direction: column; gap: var(--space-2);
+  font: 400 13px/20px var(--font-ui);
+}
+
+/* 코드 블록 */
+.p25-code {
+  background: var(--bg-surface-sunken);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font: 400 12px/18px var(--font-mono);
+  overflow-x: auto;
+  white-space: pre-wrap; /* 좁은 폭 규칙 C6 */
+  word-break: break-all;
+}
+.p25-code-head {
+  display: flex; align-items: center;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface-sunken);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  gap: var(--space-2);
+  font: 500 11px/14px var(--font-ui);
+  color: var(--text-secondary);
+}
+
+/* 도구 줄 */
+.p25-tool-row {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface-sunken);
+  border-radius: var(--radius-md);
+  font: 400 12px/16px var(--font-mono);
+  color: var(--text-secondary);
+}
+.p25-tool-row i { flex: none; }
+
+/* 타이핑 표시 */
+.p25-typing {
+  display: flex; align-items: center; gap: 4px;
+  padding: var(--space-3);
+}
+.p25-typing span {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--text-tertiary);
+  animation: p25-bounce 1.2s ease-in-out infinite;
+}
+.p25-typing span:nth-child(2) { animation-delay: 0.15s; }
+.p25-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes p25-bounce {
+  0%,80%,100% { transform: translateY(0); opacity:0.5; }
+  40% { transform: translateY(-4px); opacity:1; }
+}
+@keyframes p25-pulse {
+  0%,100% { opacity: 1; } 50% { opacity: 0.5; }
+}
+
+/* 겹친 대화 컴포저 */
+.p25-composer {
+  margin: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--separator-strong);
+  display: flex; flex-direction: column;
+  gap: 0;
+  flex: none;
+}
+.p25-composer-chips {
+  padding: var(--space-2) var(--space-3) 0;
+  display: flex; gap: var(--space-2); flex-wrap: wrap;
+}
+.p25-chip {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  background: var(--accent-subtle); border-radius: var(--radius-md);
+  font: 500 11px/1 var(--font-ui); color: var(--accent);
+  position: relative;
+}
+.p25-chip-thumb {
+  width: 40px; height: 40px; border-radius: var(--radius-md);
+  background: var(--bg-surface-sunken); flex: none;
+  display: flex; align-items: center; justify-content: center;
+  font: 700 11px/1 var(--font-ui); color: var(--text-secondary);
+  overflow: hidden;
+}
+/* 메모 두 번째 줄 */
+.p25-chip-info { display: flex; flex-direction: column; gap: 2px; }
+.p25-chip-memo { display: flex; align-items: center; gap: 3px; font: 400 10px/14px var(--font-ui); color: var(--text-tertiary); }
+.p25-chip .p25-num {
+  position: absolute; top: -4px; right: -4px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent);
+  font: 700 8px/12px var(--font-ui);
+  display: flex; align-items: center; justify-content: center;
+}
+.p25-composer-input {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+.p25-composer-input .p25-field {
+  flex: 1; font: 400 13px/20px var(--font-ui);
+  color: var(--text-primary); min-width: 0;
+}
+.p25-composer-input .p25-field.placeholder { color: var(--text-tertiary); }
+
+/* ---------- PickInput (대상 옆 입력창) ---------- */
+.p25-pick-input {
+  position: absolute;
+  min-width: 300px; max-width: 400px;
+  background: var(--bg-surface-raised);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md), inset 0 0 0 1px var(--separator-strong);
+  z-index: 30;
+  display: flex; flex-direction: column; gap: 0;
+  overflow: hidden;
+}
+.p25-pick-target {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--accent-subtle);
+  font: 500 12px/16px var(--font-ui);
+  color: var(--accent);
+}
+.p25-pick-field {
+  padding: var(--space-2) var(--space-3);
+  font: 400 13px/20px var(--font-ui);
+  color: var(--text-primary);
+}
+.p25-pick-hint {
+  padding: 0 var(--space-3) var(--space-2);
+  font: 400 11px/14px var(--font-ui);
+  color: var(--text-tertiary);
+  display: flex; gap: var(--space-3);
+}
+.p25-pick-hint kbd {
+  font: inherit; color: var(--text-secondary);
+}
+.p25-pick-hint kbd b { color: var(--text-primary); font-weight: 600; }
+
+/* ---------- 세션 목록 팝오버 ---------- */
+.p25-popover {
+  position: absolute;
+  top: var(--bar-md); left: var(--space-3);
+  width: 320px;
+  max-height: 480px;
+  background: var(--bg-surface-raised);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--separator);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  z-index: 40;
+}
+.p25-pop-search {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--separator);
+  display: flex; align-items: center; gap: var(--space-2);
+}
+.p25-pop-search input {
+  flex: 1; border: none; background: transparent;
+  font: 400 13px/20px var(--font-ui); color: var(--text-primary);
+  outline: none;
+}
+.p25-pop-search input::placeholder { color: var(--text-tertiary); }
+.p25-pop-section { padding: var(--space-2) var(--space-3) var(--space-1); }
+.p25-pop-section-label { font: 600 11px/14px var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary); }
+.p25-pop-row {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  font: 400 13px/20px var(--font-ui);
+  cursor: default;
+}
+.p25-pop-row:hover, .p25-pop-row.focused { background: var(--bg-hover); }
+.p25-pop-row.active-tab { color: var(--accent); }
+.p25-pop-row .p25-tab-badge {
+  font: 500 11px/14px var(--font-ui);
+  color: var(--text-tertiary);
+  background: var(--bg-surface-sunken);
+  border-radius: var(--radius-full);
+  padding: 1px var(--space-2);
+  white-space: nowrap;
+}
+
+/* ---------- 접힌 캡슐 ---------- */
+.p25-capsule {
+  position: absolute;
+  bottom: var(--space-4); right: var(--space-4);
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  height: 28px; padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-raised);
+  box-shadow: var(--shadow-md), inset 0 0 0 1px var(--separator);
+  font: 500 12px/1 var(--font-ui);
+  color: var(--text-secondary);
+  z-index: 20;
+}
+.p25-capsule.running { color: var(--accent); }
+.p25-capsule.done { color: var(--success); }
+
+/* ---------- 핀 ---------- */
+.p25-pin {
+  position: absolute;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent);
+  font: 700 10px/20px var(--font-ui);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 15; pointer-events: none;
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+.p25-pin.done { background: var(--success); }
+.p25-pin.hint { background: transparent; border: 2px dashed var(--accent); }
+
+/* ---------- 비교 레이아웃 ---------- */
+.p25-compare {
+  display: flex; gap: var(--space-4); height: 100%;
+}
+.p25-compare > div { flex: 1; display: flex; flex-direction: column; }
+.p25-compare-label {
+  height: var(--bar-sm);
+  display: flex; align-items: center; padding: 0 var(--space-3);
+  font: 500 11px/1 var(--font-ui);
+  color: var(--text-secondary);
+  background: var(--warning-subtle);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+.p25-compare-label.ok { background: var(--success-subtle); color: var(--success); }
+
+/* ---------- 승인 카드 좁음 ---------- */
+.p25-approval-card {
+  margin: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--warning-subtle);
+  box-shadow: inset 0 0 0 1px var(--warning);
+  padding: var(--space-3);
+  display: flex; flex-direction: column; gap: var(--space-2);
+}
+.p25-approval-card .p25-ap-title {
+  font: 600 13px/18px var(--font-ui);
+  display: flex; align-items: center; gap: var(--space-2);
+}
+.p25-approval-card .p25-ap-cmd {
+  font: 400 12px/18px var(--font-mono);
+  background: var(--bg-surface-sunken);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+.p25-approval-card .p25-ap-btns {
+  display: flex; gap: var(--space-2); flex-wrap: wrap;
+}
+
+/* 접근성: Tab 포커스 링 */
+.p25-resize-handle:focus-visible::after {
+  box-shadow: var(--focus-ring);
+  opacity: 1;
+}
+  </style>
+</head>
+<body>
+<main class="board">
+
+<!-- ===================================================================
+  25-A 겹친 대화 넓게 — 기본·폭 조절·아래 붙음
+=================================================================== -->
+<section class="group" data-title="25-A 겹친 대화 넓게 · 폭 조절 · 아래 붙음" data-desc="C1·C2·C5. 머리 한 줄, 440px 기본 폭, 폭 드래그, 창이 좁을 때 아래 붙음.">
+
+  <!-- 25-01 겹친 대화 기본 (전후 비교) -->
+  <div class="frame" data-name="25-01 겹친 대화 기본 · 전후 비교" data-prd="UC-01, UC-05, UC-06" style="width:1440px;height:900px">
+    <div class="app no-review">
+      <x-titlebar hide-review hide-bottom></x-titlebar>
+      <div class="app-body">
+        <x-activitybar active="explorer"></x-activitybar>
+        <x-explorer></x-explorer>
+        <!-- 프리뷰 + 겹친 대화 -->
+        <div class="p25-preview-area">
+          <!-- 프리뷰 헤더 -->
+          <div class="p25-preview-header">
+            <div class="p25-nav">
+              <button class="icon-btn" title="이전" aria-label="이전"><i data-lucide="chevron-left"></i></button>
+              <button class="icon-btn" title="다음" aria-label="다음"><i data-lucide="chevron-right"></i></button>
+              <button class="icon-btn" title="새로고침" aria-label="새로고침"><i data-lucide="refresh-cw"></i></button>
+            </div>
+            <div class="p25-addr">
+              <i data-lucide="globe" class="i12"></i>
+              localhost:5173/login
+            </div>
+            <button class="btn sm" style="gap:var(--space-2);font-weight:600">
+              <i data-lucide="crosshair"></i>⌖ 선택
+            </button>
+            <button class="icon-btn" title="전체 화면" aria-label="전체 화면"><i data-lucide="maximize-2"></i></button>
+            <button class="icon-btn" title="더 보기" aria-label="더 보기"><i data-lucide="more-horizontal"></i></button>
+          </div>
+
+          <!-- 가짜 웹앱 -->
+          <div class="p25-webview">
+            <div class="p25-login-form">
+              <h2>로그인</h2>
+              <div class="p25-form-field">
+                <label>이메일</label>
+                <input type="email" placeholder="user@example.com">
+              </div>
+              <div class="p25-form-field">
+                <label>비밀번호</label>
+                <input type="password" placeholder="••••••••">
+              </div>
+              <button class="p25-submit">로그인</button>
+            </div>
+          </div>
+
+          <!-- 겹친 대화 (개선안 W=440px) -->
+          <div class="p25-overlay" style="--p25-ow:440px" data-component="OverlayChat" data-spec="겹친 대화 / 펼침 · 오른쪽 붙음 · 440px">
+            <!-- 폭 핸들 -->
+            <div class="p25-resize-handle p25-active" data-spec="OverlayResizeHandle" data-note="hover 150ms · col-resize 커서 · 키보드 ←→ 16px, ⇧←→ 64px" aria-label="대화 폭 조절" tabindex="0"></div>
+            <!-- 머리 -->
+            <div class="p25-oh" data-component="OverlayChatHeader" data-spec="C5 한 줄 머리">
+              <div class="p25-oh-status running"><i data-lucide="loader" class="i14"></i></div>
+              <div class="p25-oh-title">
+                <span class="ellipsis">로그인 폼 작업</span>
+                <i data-lucide="chevron-down" class="i12 c-tertiary"></i>
+              </div>
+              <span class="p25-oh-tabs c-tertiary">· 2</span>
+              <div class="p25-oh-spacer"></div>
+              <button class="icon-btn" title="새 대화 탭 ⌘T" aria-label="새 대화 탭"><i data-lucide="message-square-plus"></i></button>
+              <button class="icon-btn" title="대화 접기 ⌘⇧J" aria-label="대화 접기"><i data-lucide="panel-right-close"></i></button>
+            </div>
+            <!-- 메시지 -->
+            <div class="p25-messages">
+              <!-- 사용자 요청 (UI 선택) -->
+              <div class="p25-req-block" data-component="UIRequestBlock">
+                <div class="p25-req-row">
+                  <span class="p25-req-label">요청</span>
+                  <span class="p25-req-val">버튼 색상을 브랜드 오렌지로 바꿔줘</span>
+                </div>
+                <div class="p25-req-row">
+                  <span class="p25-req-label">화면</span>
+                  <span class="p25-req-val c-secondary">localhost:5173/login</span>
+                </div>
+                <div class="p25-req-row">
+                  <span class="p25-req-label">대상</span>
+                  <span class="p25-req-val"><span class="t-code">button.p25-submit</span> · LoginForm.tsx:38</span>
+                </div>
+                <div class="p25-thumb-row">
+                  <div class="p25-thumb">①<div class="p25-num">1</div></div>
+                </div>
+              </div>
+              <!-- AI 답변 -->
+              <div class="p25-ai-msg">
+                <span>LoginForm.tsx의 버튼 스타일을 수정합니다.</span>
+                <div class="p25-code-head">
+                  <i data-lucide="file-code" class="i12"></i>
+                  <span>src/components/LoginForm.tsx</span>
+                </div>
+                <div class="p25-code" style="font-size:11px"><span style="color:var(--diff-add-bg);background:var(--diff-add-bg)">+  background: #C6613F;</span>
+<span style="color:var(--git-deleted)">-  background: #2563EB;</span></div>
+              </div>
+              <!-- 도구 줄 3개 -->
+              <div class="p25-tool-row"><i data-lucide="file-code" class="i12"></i><span>Read LoginForm.tsx</span><span class="c-tertiary">·</span><span class="c-tertiary">완료</span></div>
+              <div class="p25-tool-row"><i data-lucide="edit-3" class="i12"></i><span>Edit LoginForm.tsx</span><span class="c-tertiary">·</span><span class="c-tertiary">완료</span></div>
+              <div class="p25-tool-row running" style="color:var(--accent)"><i data-lucide="terminal" class="i12"></i><span>Bash: npm run typecheck</span><span style="margin-left:auto"><i data-lucide="loader" class="i12 spin"></i></span></div>
+            </div>
+            <!-- 컴포저 -->
+            <div class="p25-composer">
+              <div class="p25-composer-input">
+                <div class="p25-field placeholder">Claude에게 메시지…</div>
+                <button class="send-btn" aria-label="전송"><i data-lucide="arrow-up" class="i12"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+
+    <!-- 핀 -->
+    <span class="pin" style="left:294px;top:44px">1</span>
+    <span class="pin" style="left:1000px;top:44px">2</span>
+    <span class="pin" style="left:1003px;top:56px">3</span>
+    <span class="pin" style="left:1003px;top:88px">4</span>
+    <span class="pin" style="left:1420px;top:88px">5</span>
+    <div class="notes">
+      <p><b>상황</b>: UI 모드, 대화 펼침, 오른쪽 붙음, W=440px, 응답 중.</p>
+      <p><span class="pin-ref">1</span><b>프리뷰 헤더</b> — 32px. 선택 토글 `⌖ 선택`은 활성 시 채움 버튼. `⌥` 단발 선택.</p>
+      <p><span class="pin-ref">2</span><b>겹친 대화 머리 (C5)</b> — 32px. 탭 막대·ChatHeader·개요 열 없음. 제목이 화면에 한 번만 등장.</p>
+      <p><span class="pin-ref">3</span><b>상태 점</b> — 응답 중(액센트 pulse) / 대기(회색) / 완료(success). 접힌 상태에서 캡슐 색도 연동.</p>
+      <p><span class="pin-ref">4</span><b>머리 한 줄 구성</b>: [상태●] [제목 ▾] [· 2탭] ·spacer· [+ 새 탭] [─ 접기]. 44px 중 32px 사용(C5).</p>
+      <p><span class="pin-ref">5</span><b>폭 조절 핸들</b> — 왼쪽 가장자리 6px. hover 150ms 후 4×32 캡슐. 드래그 중 2px 액센트 선. 키 ←→16px.</p>
+      <ul>
+        <li>기존(360px, 머리 3겹)과 비교: 오른쪽 대화는 개선안. 폭+80px, 머리 1줄, 대화 개요 열(280px) 겹침 없음.</li>
+        <li>좁은 폭 규칙(C6): 코드 블록 `white-space: pre-wrap`, diff 줄바꿈, 말풍선 100%.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 25-02 폭 조절 상태 (근접 프레임) -->
+  <div class="frame" data-name="25-02 폭 조절 핸들 상태" data-prd="UC-01" style="width:1100px;height:400px">
+    <div class="cmp" style="display:grid;grid-template-columns:repeat(5,1fr);gap:var(--space-5);padding:var(--space-8)">
+
+      <!-- ① hover -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-3);align-items:center">
+        <div style="width:160px;height:220px;background:var(--bg-surface);border-radius:var(--radius-pane);position:relative;box-shadow:0 0 0 1px var(--separator)">
+          <div class="p25-resize-handle p25-active" style="position:absolute;top:0;left:-3px;bottom:0"></div>
+          <div style="padding:var(--space-3);font:400 11px/16px var(--font-ui);color:var(--text-tertiary)">대화 내용…</div>
+        </div>
+        <span class="t-callout c-secondary">① hover — 4×32 캡슐</span>
+      </div>
+
+      <!-- ② 드래그 중 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-3);align-items:center">
+        <div style="width:160px;height:220px;background:var(--bg-surface);border-radius:var(--radius-pane);position:relative;box-shadow:0 0 0 1px var(--separator)">
+          <div class="p25-resize-handle p25-dragging" style="position:absolute;top:0;left:-3px;bottom:0"></div>
+          <div class="tooltip" style="position:absolute;top:50%;left:-80px;transform:translateY(-50%)">대화 520px</div>
+        </div>
+        <span class="t-callout c-secondary">② 드래그 — 툴팁</span>
+      </div>
+
+      <!-- ③ 최소 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-3);align-items:center">
+        <div style="width:100px;height:220px;background:var(--bg-surface);border-radius:var(--radius-pane);position:relative;box-shadow:0 0 0 1px var(--separator)">
+          <div class="p25-resize-handle p25-dragging" style="position:absolute;top:0;left:-3px;bottom:0"></div>
+          <div class="tooltip" style="position:absolute;top:50%;left:-90px;transform:translateY(-50%)">대화 360px (최소)</div>
+        </div>
+        <span class="t-callout c-secondary">③ 최소 360px</span>
+      </div>
+
+      <!-- ④ 최대 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-3);align-items:center">
+        <div style="width:200px;height:220px;background:var(--bg-surface);border-radius:var(--radius-pane);position:relative;box-shadow:0 0 0 1px var(--separator)">
+          <div class="p25-resize-handle p25-dragging" style="position:absolute;top:0;left:-3px;bottom:0"></div>
+          <div class="tooltip" style="position:absolute;top:50%;left:-90px;transform:translateY(-50%)">대화 720px (최대)</div>
+        </div>
+        <span class="t-callout c-secondary">④ 최대 720px</span>
+      </div>
+
+      <!-- ⑤ 키보드 포커스 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-3);align-items:center">
+        <div style="width:160px;height:220px;background:var(--bg-surface);border-radius:var(--radius-pane);position:relative;box-shadow:0 0 0 1px var(--separator)">
+          <div class="p25-resize-handle is-focus-ring" style="position:absolute;top:0;left:-3px;bottom:0"></div>
+        </div>
+        <span class="t-callout c-secondary">⑤ 키보드 ←→ 16px</span>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 겹친 대화 왼쪽 가장자리 6px 히트 영역(OverlayResizeHandle). DS 10.5 Splitter와 같은 패턴 적용.</p>
+      <ul>
+        <li>hover: 150ms 뒤 4×32px 캡슐 핸들 표시</li>
+        <li>드래그: 2px 액센트 선, 커서 옆 "대화 NNNpx" 툴팁</li>
+        <li>최소(360) · 최대(720): 드래그 선 색 그대로(--accent), 툴팁에 "(최소)/(최대)" 텍스트만 추가</li>
+        <li>키보드: Tab 포커스 → ←→ 16px, ⇧←→ 64px. 포커스 링 visible</li>
+        <li>저장: view-prefs 스토어 `overlayChatWidth`에 기록, 재시작 복원</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 25-03 아래 붙음 (창 1024px) -->
+  <div class="frame" data-name="25-03 아래 붙음 · 창 1024px" data-prd="UC-02" style="width:1024px;height:900px">
+    <div class="app no-review" style="width:1024px">
+      <x-titlebar hide-review hide-bottom></x-titlebar>
+      <div class="app-body">
+        <x-activitybar active="explorer"></x-activitybar>
+        <x-explorer></x-explorer>
+        <div class="p25-preview-area">
+          <div class="p25-preview-header">
+            <div class="p25-nav">
+              <button class="icon-btn" aria-label="이전"><i data-lucide="chevron-left"></i></button>
+              <button class="icon-btn" aria-label="다음"><i data-lucide="chevron-right"></i></button>
+              <button class="icon-btn" aria-label="새로고침"><i data-lucide="refresh-cw"></i></button>
+            </div>
+            <div class="p25-addr"><i data-lucide="globe" class="i12"></i>localhost:5173/login</div>
+            <button class="btn sm" style="gap:var(--space-2);font-weight:600"><i data-lucide="crosshair"></i>⌖ 선택</button>
+            <button class="icon-btn" aria-label="더 보기"><i data-lucide="more-horizontal"></i></button>
+          </div>
+          <!-- 웹앱 (위 절반) -->
+          <div class="p25-webview" style="flex:1">
+            <div class="p25-login-form" style="transform:scale(0.85);transform-origin:center">
+              <h2>로그인</h2>
+              <div class="p25-form-field"><label>이메일</label><input type="email" placeholder="user@example.com"></div>
+              <div class="p25-form-field"><label>비밀번호</label><input type="password" placeholder="••••••••"></div>
+              <button class="p25-submit">로그인</button>
+            </div>
+          </div>
+          <!-- 겹친 대화 (아래 붙음) -->
+          <div class="p25-overlay p25-dock-bottom" data-component="OverlayChat" data-spec="아래 붙음 · 프리뷰 폭 740px < 440+360">
+            <div class="p25-resize-handle p25-top p25-active" aria-label="대화 높이 조절" tabindex="0"></div>
+            <div class="p25-oh">
+              <div class="p25-oh-status"><i data-lucide="circle" class="i10"></i></div>
+              <div class="p25-oh-title">
+                <span class="ellipsis">로그인 폼 작업</span>
+                <i data-lucide="chevron-down" class="i12 c-tertiary"></i>
+              </div>
+              <span class="p25-oh-tabs c-tertiary">· 2</span>
+              <div class="p25-oh-spacer"></div>
+              <button class="icon-btn" title="새 대화 탭" aria-label="새 대화 탭"><i data-lucide="message-square-plus"></i></button>
+              <button class="icon-btn" title="대화 접기" aria-label="대화 접기"><i data-lucide="panel-bottom-close"></i></button>
+            </div>
+            <div class="p25-messages">
+              <div class="p25-ai-msg"><span>버튼 스타일을 수정했습니다.</span></div>
+            </div>
+            <div class="p25-composer">
+              <div class="p25-composer-input">
+                <div class="p25-field placeholder">Claude에게 메시지…</div>
+                <button class="send-btn" aria-label="전송"><i data-lucide="arrow-up" class="i12"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <span class="pin" style="left:380px;top:260px">1</span>
+    <span class="pin" style="left:380px;top:555px">2</span>
+    <div class="notes">
+      <p><b>상황</b>: 창 1024px, 사이드 240px → 프리뷰 폭 ≈ 740px. 740 &lt; 440+360=800 이므로 아래 붙음(C2 조건).</p>
+      <p><span class="pin-ref">1</span>프리뷰가 위 절반을 차지. 선택은 이 영역에서 계속 가능.</p>
+      <p><span class="pin-ref">2</span>겹친 대화가 아래 45% 차지. 위 가장자리 핸들로 높이 조절(최소 240px, 최대 70%).</p>
+      <ul>
+        <li>핸들 hover: 32×4px 캡슐 — 위 핸들이므로 가로</li>
+        <li>드래그 툴팁: "대화 높이 45%"</li>
+        <li>저장: view-prefs `overlayChatHeight`에 기록</li>
+      </ul>
+    </div>
+  </div>
+
+</section><!-- 25-A end -->
+
+<!-- ===================================================================
+  25-B 선택 중 투과 · 대상 옆 입력창
+=================================================================== -->
+<section class="group" data-title="25-B 선택 중 투과 · 대상 옆 입력창" data-desc="C3·C4·C11. 선택 모드에서 대화 투과, 입력창 z-30, Enter 뜻 안내.">
+
+  <!-- 25-04 선택 중 투과 -->
+  <div class="frame" data-name="25-04 선택 중 투과" data-prd="UC-03, UC-04" style="width:1440px;height:900px">
+    <div class="app no-review">
+      <x-titlebar hide-review hide-bottom></x-titlebar>
+      <div class="app-body">
+        <x-activitybar active="explorer"></x-activitybar>
+        <x-explorer></x-explorer>
+        <div class="p25-preview-area">
+          <div class="p25-preview-header">
+            <div class="p25-nav">
+              <button class="icon-btn" aria-label="이전"><i data-lucide="chevron-left"></i></button>
+              <button class="icon-btn" aria-label="다음"><i data-lucide="chevron-right"></i></button>
+              <button class="icon-btn" aria-label="새로고침"><i data-lucide="refresh-cw"></i></button>
+            </div>
+            <div class="p25-addr"><i data-lucide="globe" class="i12"></i>localhost:5173/login</div>
+            <!-- 선택 모드 활성 -->
+            <button class="btn sm primary" style="gap:var(--space-2)"><i data-lucide="crosshair"></i>⌖ 선택 중</button>
+            <button class="icon-btn" aria-label="더 보기"><i data-lucide="more-horizontal"></i></button>
+          </div>
+          <!-- 웹앱 -->
+          <div class="p25-webview">
+            <div class="p25-login-form">
+              <h2>로그인</h2>
+              <div class="p25-form-field"><label>이메일</label><input type="email" placeholder="user@example.com"></div>
+              <div class="p25-form-field p25-sel-hover"><label>비밀번호</label><input type="password" placeholder="••••••••"></div>
+              <div class="p25-sel-label" style="bottom:-2px;left:0;top:auto;transform:none;position:relative;margin-top:2px">input[type=password] · LoginForm.tsx:28</div>
+              <button class="p25-submit">로그인</button>
+            </div>
+          </div>
+
+          <!-- ① 투과 0.12 (C3 확정 · Q9) -->
+          <div class="p25-overlay p25-transparent" style="--p25-ow:440px" data-spec="투과 0.12 · C3 확정 · Q9">
+            <div class="p25-oh">
+              <div class="p25-oh-status"><i data-lucide="circle" class="i10"></i></div>
+              <div class="p25-oh-title"><span class="ellipsis">로그인 폼 작업</span><i data-lucide="chevron-down" class="i12 c-tertiary"></i></div>
+              <span class="p25-oh-tabs c-tertiary">· 2</span>
+              <div class="p25-oh-spacer"></div>
+              <button class="icon-btn" aria-label="새 탭"><i data-lucide="message-square-plus"></i></button>
+              <button class="icon-btn" aria-label="접기"><i data-lucide="panel-right-close"></i></button>
+            </div>
+            <div class="p25-messages">
+              <div class="p25-ai-msg"><span>버튼 스타일을 수정했습니다.</span></div>
+            </div>
+            <div class="p25-composer">
+              <div class="p25-composer-input">
+                <div class="p25-field placeholder">Claude에게 메시지…</div>
+                <button class="send-btn" aria-label="전송"><i data-lucide="arrow-up" class="i12"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <span class="pin" style="left:900px;top:300px">1</span>
+    <span class="pin" style="left:1000px;top:160px">2</span>
+    <div class="notes">
+      <p><b>상황</b>: 선택 모드(`⌖ 선택` 버튼 채움, `⌘⇧C` 또는 `⌥` 단발) 진입. 겹친 대화는 opacity 0.12로 투과, pointer-events:none. 프리뷰 요소를 직접 클릭·드래그로 고름.</p>
+      <p><span class="pin-ref">1</span>대화가 투과되어 뒤 프리뷰 요소 hover 외곽선·이름표가 보임. 투과값 <b>0.12 확정(Q9)</b> — "있다"만 느끼는 수준, 0.2보다 주의 분산 없음(C3).</p>
+      <p><span class="pin-ref">2</span>고른 요소 옆에 PickInput(z-30) 등장. 대화(z-20) 위에 그려져 대화 가장자리 근처에서도 가려지지 않음(C4).</p>
+      <ul>
+        <li>macOS "투명도 줄이기" 활성: opacity 0.6으로 올림 — 아래 25-04b 근접 프레임 참조</li>
+        <li>선택 해제(⌖ 다시 클릭 / Esc): 대화 opacity 복원, pointer-events 복원</li>
+        <li>머리 상태 아이콘 "완료"(circle-check, success 색): 선택 완료 뒤 3초 표시 후 idle로 복원</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 25-04b 투과 비교 근접 프레임 (0.12 기본 vs 0.6 접근성) -->
+  <div class="frame" data-name="25-04b 투과 비교 · 0.12 기본 vs 0.6 접근성" data-prd="UC-03" style="width:900px;height:300px">
+    <div class="cmp" style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-6);padding:var(--space-8)">
+      <!-- 0.12 기본 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-compare-label ok">기본 · opacity 0.12</div>
+        <div style="position:relative;height:160px;background:#F9FAFB;border-radius:var(--radius-md);overflow:hidden">
+          <!-- 웹 컨텐츠 -->
+          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+            <div style="background:#fff;border-radius:8px;padding:12px 20px;font:600 13px/1 'Inter',sans-serif;color:#111;box-shadow:0 2px 8px rgba(0,0,0,.1)">로그인 버튼</div>
+          </div>
+          <!-- 겹친 대화 — 0.12 -->
+          <div style="position:absolute;top:0;right:0;bottom:0;width:60%;opacity:0.12;background:var(--bg-surface);box-shadow:-4px 0 12px rgba(0,0,0,0.12)">
+            <div style="height:32px;background:var(--bg-surface);box-shadow:inset 0 -1px 0 var(--separator);display:flex;align-items:center;padding:0 8px;gap:6px">
+              <i data-lucide="circle" class="i10" style="color:var(--text-tertiary)"></i>
+              <span style="font:500 11px/1 var(--font-ui);color:var(--text-primary)">로그인 폼</span>
+            </div>
+            <div style="padding:8px;font:400 11px/16px var(--font-ui);color:var(--text-secondary)">버튼 색을 오렌지로 바꿔줘…</div>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">선택 모드 기본 — 대화는 존재 힌트만</span>
+      </div>
+      <!-- 0.6 접근성 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-compare-label" style="background:var(--accent-subtle);color:var(--accent)">접근성 · opacity 0.6 (투명도 줄이기 켜짐)</div>
+        <div style="position:relative;height:160px;background:#F9FAFB;border-radius:var(--radius-md);overflow:hidden">
+          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+            <div style="background:#fff;border-radius:8px;padding:12px 20px;font:600 13px/1 'Inter',sans-serif;color:#111;box-shadow:0 2px 8px rgba(0,0,0,.1)">로그인 버튼</div>
+          </div>
+          <div style="position:absolute;top:0;right:0;bottom:0;width:60%;opacity:0.6;background:var(--bg-surface);box-shadow:-4px 0 12px rgba(0,0,0,0.12)">
+            <div style="height:32px;background:var(--bg-surface);box-shadow:inset 0 -1px 0 var(--separator);display:flex;align-items:center;padding:0 8px;gap:6px">
+              <i data-lucide="circle" class="i10" style="color:var(--text-tertiary)"></i>
+              <span style="font:500 11px/1 var(--font-ui);color:var(--text-primary)">로그인 폼</span>
+            </div>
+            <div style="padding:8px;font:400 11px/16px var(--font-ui);color:var(--text-secondary)">버튼 색을 오렌지로 바꿔줘…</div>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">macOS "투명도 줄이기" 켜진 경우 — 글자 읽기 가능</span>
+      </div>
+    </div>
+    <div class="notes">
+      <p><code>prefers-reduced-transparency: reduce</code> 감지 시 `overlayOpacity: 0.6` 사용. 선택 완료(circle-check) 아이콘은 3초 후 circle로 복원.</p>
+    </div>
+  </div>
+
+  <!-- 25-05 대상 옆 입력창 상태 (근접 프레임) -->
+  <div class="frame" data-name="25-05 대상 옆 입력창 상태" data-prd="UC-04, UC-11" style="width:1200px;height:620px">
+    <div class="cmp" style="display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:var(--space-6);padding:var(--space-8)">
+
+      <!-- ① 모은 0개 — Enter = 보내기 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-pick-input" style="position:relative">
+          <div class="p25-pick-target">
+            <i data-lucide="crosshair" class="i12"></i>
+            button.p25-submit · LoginForm.tsx:38
+          </div>
+          <div class="p25-pick-field">버튼 색을 오렌지로</div>
+          <div class="p25-pick-hint">
+            <kbd><b>⏎</b> 보내기</kbd>
+            <kbd><b>⌘⏎</b> 대화에 붙이기</kbd>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">① 모은 0개 — Enter=보내기</span>
+      </div>
+
+      <!-- ② 모은 2개 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-pick-input" style="position:relative">
+          <div class="p25-pick-target">
+            <i data-lucide="crosshair" class="i12"></i>
+            input[type=password] · LoginForm.tsx:28
+          </div>
+          <div class="p25-pick-field">두 필드 간격을 좁혀줘</div>
+          <div class="p25-pick-hint" style="justify-content:space-between">
+            <span style="display:flex;gap:var(--space-3)">
+              <kbd><b>⏎</b> 보내기</kbd>
+              <kbd><b>⌘⏎</b> 붙이기</kbd>
+            </span>
+            <span class="banner warning" style="padding:1px 6px;border-radius:var(--radius-full);font-size:11px;line-height:14px">대상 2개 모음 · ⌘⏎로 함께</span>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">② 모은 2개 — 경고 배지, ⏎/⌘⏎ 모두 활성</span>
+      </div>
+
+      <!-- ③ 모은 5개 — 보내기 활성, 붙이기 비활성 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-pick-input" style="position:relative;box-shadow:var(--shadow-md),inset 0 0 0 1px var(--warning)">
+          <div class="p25-pick-target" style="background:var(--warning-subtle);color:var(--warning)">
+            <i data-lucide="triangle-alert" class="i12"></i>
+            대상 5개 — 최대
+          </div>
+          <div class="p25-pick-field c-tertiary">대상을 더 추가할 수 없어요</div>
+          <div class="p25-pick-hint">
+            <kbd><b>⏎</b> 보내기</kbd>
+            <kbd style="color:var(--text-tertiary);opacity:0.4"><b>⌘⏎</b> 붙이기 (비활성)</kbd>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">③ 모은 5개 — ⏎ 보내기 활성 · ⌘⏎ 붙이기 비활성</span>
+      </div>
+
+      <!-- ④ 응답 중 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-pick-input is-disabled" style="position:relative;opacity:0.5;pointer-events:none">
+          <div class="p25-pick-target"><i data-lucide="crosshair" class="i12"></i>button.p25-submit</div>
+          <div class="p25-pick-field c-tertiary">응답 중에는 사용할 수 없어요</div>
+          <div class="p25-pick-hint"><kbd>응답 완료 후 사용 가능</kbd></div>
+        </div>
+        <span class="t-callout c-secondary">④ 응답 중 — 비활성</span>
+      </div>
+
+      <!-- ⑤ 요소 갱신됨 (다른 요소로 바뀜) -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-pick-input" style="position:relative">
+          <div class="p25-pick-target" style="background:var(--info-subtle);color:var(--info)">
+            <i data-lucide="refresh-cw" class="i12"></i>
+            input[type=email] (방금 고름)
+          </div>
+          <div class="p25-pick-field">두 필드 간격을 좁혀줘</div>
+          <div class="p25-pick-hint">
+            <kbd><b>⏎</b> 보내기</kbd>
+            <kbd><b>⌘⏎</b> 붙이기</kbd>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">⑤ 요소 갱신 — 대상 교체, 글은 유지</span>
+      </div>
+
+      <!-- ⑥ "앞 대상은 버렸어요" -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-pick-input" style="position:relative">
+          <div class="p25-pick-target"><i data-lucide="crosshair" class="i12"></i>button.p25-submit</div>
+          <div class="p25-pick-field"></div>
+          <div class="banner warning" style="margin:0 var(--space-3) var(--space-2);border-radius:var(--radius-sm);font-size:11px">
+            <i data-lucide="triangle-alert" class="i12"></i>
+            앞 대상(input[type=email])은 버렸어요
+          </div>
+          <div class="p25-pick-hint">
+            <kbd><b>⏎</b> 보내기</kbd>
+            <kbd><b>⌘⏎</b> 붙이기</kbd>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">⑥ "앞 대상은 버렸어요" 토스트</span>
+      </div>
+
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: PickInput 6가지 상태. z-30으로 겹친 대화(z-20) 위에 그려짐(C4). <b>Enter 뜻 고정 확정(C11 · Q2)</b>: ⏎=보내기, ⌘⏎=대화에 붙이기.</p>
+      <ul>
+        <li>① 기본: ⏎=보내기, ⌘⏎=붙이기. 모은 대상 없음</li>
+        <li>② 모은 대상 있음: ⏎/⌘⏎ 모두 활성. 경고 배지 "대상 N개 모음 · ⌘⏎로 함께"</li>
+        <li>③ 5개 한도: ⏎ 보내기 활성 · ⌘⏎ 붙이기 비활성(이미 최대)</li>
+        <li>⑥ 대상 교체 시 "앞 대상은 버렸어요" — 안내 줄 앞에 2초 표시 후 사라짐</li>
+      </ul>
+    </div>
+  </div>
+
+</section><!-- 25-B end -->
+
+<!-- ===================================================================
+  25-C 컴포저 UI 대상 칩 · 칩 hover 하이라이트 · 여러 대상 보낸 뒤
+=================================================================== -->
+<section class="group" data-title="25-C 컴포저 UI 대상 칩 · 칩 hover · 여러 대상 보낸 뒤" data-desc="C10·C12·C13·C14. UI 대상 칩, 칩 hover 프리뷰 하이라이트, 여러 대상 요청 메시지.">
+
+  <!-- 25-06 컴포저 UI 대상 칩 (근접 프레임) -->
+  <div class="frame" data-name="25-06 컴포저 UI 대상 칩" data-prd="UC-12, UC-14" style="width:1100px;height:520px">
+    <div class="cmp" style="display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-6);padding:var(--space-8)">
+
+      <!-- 칩 1개 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-composer" style="position:relative;width:280px">
+          <div class="p25-composer-chips">
+            <div class="p25-chip">
+              <div class="p25-chip-thumb">①</div>
+              <span>button</span>
+              <div class="p25-num">1</div>
+            </div>
+          </div>
+          <div class="p25-composer-input">
+            <div class="p25-field">버튼 색을 오렌지로 바꿔줘</div>
+            <button class="send-btn" aria-label="전송"><i data-lucide="arrow-up" class="i12"></i></button>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">칩 1개</span>
+      </div>
+
+      <!-- 칩 3개 + 메모 있는 칩 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-composer" style="position:relative;width:280px">
+          <div class="p25-composer-chips">
+            <div class="p25-chip">
+              <div class="p25-chip-thumb">①</div>
+              <span>button</span>
+              <div class="p25-num">1</div>
+            </div>
+            <div class="p25-chip">
+              <div class="p25-chip-thumb">②</div>
+              <span>email</span>
+              <div class="p25-num">2</div>
+            </div>
+            <div class="p25-chip">
+              <div class="p25-chip-thumb">③</div>
+              <div class="p25-chip-info">
+                <span>form</span>
+                <div class="p25-chip-memo"><i data-lucide="pencil" class="i10" style="color:var(--text-tertiary)"></i><span>간격 좁게</span></div>
+              </div>
+              <div class="p25-num">3</div>
+            </div>
+          </div>
+          <div class="p25-composer-input">
+            <div class="p25-field">세 요소 간격을 맞춰줘</div>
+            <button class="send-btn" aria-label="전송"><i data-lucide="arrow-up" class="i12"></i></button>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">칩 3개 (메모 있는 칩=아이콘+두 번째 줄)</span>
+      </div>
+
+      <!-- 칩 5개 + 파일 첨부와 섞임 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-composer" style="position:relative;width:280px">
+          <div class="p25-composer-chips">
+            <div class="p25-chip"><div class="p25-chip-thumb">①</div><span>btn</span><div class="p25-num">1</div></div>
+            <div class="p25-chip"><div class="p25-chip-thumb">②</div><span>inp</span><div class="p25-num">2</div></div>
+            <div class="p25-chip"><div class="p25-chip-thumb">③</div><span>lbl</span><div class="p25-num">3</div></div>
+            <div class="p25-chip"><div class="p25-chip-thumb">④</div><span>h2</span><div class="p25-num">4</div></div>
+            <div class="p25-chip"><div class="p25-chip-thumb">⑤</div><span>form</span><div class="p25-num">5</div></div>
+            <!-- 파일 첨부 -->
+            <div class="p25-chip" style="background:var(--bg-surface-sunken);color:var(--text-secondary)">
+              <i data-lucide="file-code" class="i12"></i>
+              <span>LoginForm.tsx</span>
+            </div>
+          </div>
+          <div class="p25-composer-input">
+            <div class="p25-field placeholder">Claude에게 메시지…</div>
+            <button class="send-btn" aria-label="전송"><i data-lucide="arrow-up" class="i12"></i></button>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">칩 5개(최대) + 파일 첨부 혼합</span>
+      </div>
+
+      <!-- 칩 hover 툴팁 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div style="position:relative;width:280px;padding:var(--space-4)">
+          <div class="p25-chip" style="background:var(--accent-subtle);color:var(--accent);box-shadow:var(--focus-ring)">
+            <div class="p25-chip-thumb">①</div>
+            <span>button.p25-submit</span>
+            <div class="p25-num">1</div>
+          </div>
+          <div class="tooltip" style="position:absolute;top:-8px;left:0;white-space:nowrap">button.p25-submit · LoginForm.tsx:38<br><span class="c-tertiary" style="font-size:11px">localhost:5173/login</span></div>
+        </div>
+        <span class="t-callout c-secondary">칩 hover — 툴팁(경로·화면)</span>
+      </div>
+
+      <!-- 스크린샷 없는 칩 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-chip" style="width:fit-content">
+          <div class="p25-chip-thumb" style="background:var(--bg-surface-sunken);color:var(--text-tertiary)"><i data-lucide="image-off" class="i12"></i></div>
+          <span>영역 캡처</span>
+          <div class="p25-num">1</div>
+        </div>
+        <span class="t-callout c-secondary">스크린샷 없는 칩(영역 드래그)</span>
+      </div>
+
+      <!-- +N 넘침 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div style="display:flex;gap:var(--space-2);align-items:center">
+          <div class="p25-chip"><div class="p25-chip-thumb">①</div><span>btn</span></div>
+          <div class="p25-chip"><div class="p25-chip-thumb">②</div><span>inp</span></div>
+          <div class="p25-chip" style="background:var(--bg-surface-sunken);color:var(--text-secondary)">+3</div>
+        </div>
+        <span class="t-callout c-secondary">칩 넘침 → +N 표시</span>
+      </div>
+
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 겹친 대화 컴포저(W=440px) 안 UI 대상 칩. C10 `[대화에 붙이기]`로 넣음.</p>
+      <ul>
+        <li>칩: 썸네일(40×40 → 여기선 16×16 미니) + 대상 이름 + 번호 배지</li>
+        <li>메모 있는 칩: 아이콘(pencil) + 메모 텍스트 두 번째 줄 — 색 변경 없음</li>
+        <li>썸네일: 40×40 `--radius-md`(기획안 C10 확정값)</li>
+        <li>5개(최대): 이후 PickInput ⌘⏎가 비활성</li>
+        <li>파일 첨부 칩과 UI 대상 칩은 같은 행에 섞임</li>
+        <li>+N: 컴포저 폭이 좁아 칩이 넘칠 때 접힘 표시</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 25-07 칩 hover 하이라이트 (전체 창) -->
+  <div class="frame" data-name="25-07 칩 hover 프리뷰 하이라이트" data-prd="UC-14" style="width:1440px;height:900px">
+    <div class="app no-review">
+      <x-titlebar hide-review hide-bottom></x-titlebar>
+      <div class="app-body">
+        <x-activitybar active="explorer"></x-activitybar>
+        <x-explorer></x-explorer>
+        <div class="p25-preview-area">
+          <div class="p25-preview-header">
+            <div class="p25-nav">
+              <button class="icon-btn" aria-label="이전"><i data-lucide="chevron-left"></i></button>
+              <button class="icon-btn" aria-label="다음"><i data-lucide="chevron-right"></i></button>
+              <button class="icon-btn" aria-label="새로고침"><i data-lucide="refresh-cw"></i></button>
+            </div>
+            <div class="p25-addr"><i data-lucide="globe" class="i12"></i>localhost:5173/login</div>
+            <button class="btn sm" style="gap:var(--space-2)"><i data-lucide="crosshair"></i>⌖ 선택</button>
+            <button class="icon-btn" aria-label="더 보기"><i data-lucide="more-horizontal"></i></button>
+          </div>
+          <div class="p25-webview">
+            <div class="p25-login-form" style="position:relative">
+              <h2>로그인</h2>
+              <div class="p25-form-field"><label>이메일</label><input type="email" placeholder="user@example.com"></div>
+              <div class="p25-form-field"><label>비밀번호</label><input type="password" placeholder="••••••••"></div>
+              <!-- 버튼에 hint 점선 (칩 hover로 하이라이트됨) -->
+              <button class="p25-submit" style="outline:2px dashed var(--accent);outline-offset:2px;border-radius:6px">로그인</button>
+              <!-- hint 핀 -->
+              <div class="p25-pin hint" style="position:absolute;right:-12px;bottom:4px;width:16px;height:16px;font-size:9px">1</div>
+            </div>
+          </div>
+          <!-- 겹친 대화 -->
+          <div class="p25-overlay" style="--p25-ow:440px">
+            <div class="p25-resize-handle" aria-label="대화 폭 조절"></div>
+            <div class="p25-oh">
+              <div class="p25-oh-status"><i data-lucide="circle" class="i10"></i></div>
+              <div class="p25-oh-title"><span class="ellipsis">로그인 폼 작업</span><i data-lucide="chevron-down" class="i12 c-tertiary"></i></div>
+              <span class="p25-oh-tabs c-tertiary">· 2</span>
+              <div class="p25-oh-spacer"></div>
+              <button class="icon-btn" aria-label="새 탭"><i data-lucide="message-square-plus"></i></button>
+              <button class="icon-btn" aria-label="접기"><i data-lucide="panel-right-close"></i></button>
+            </div>
+            <div class="p25-messages">
+              <div class="p25-ai-msg"><span>버튼과 필드 스타일을 맞췄습니다.</span></div>
+            </div>
+            <!-- 컴포저: 칩 ① hover 중 -->
+            <div class="p25-composer">
+              <div class="p25-composer-chips">
+                <div class="p25-chip" style="box-shadow:var(--focus-ring);background:var(--accent-subtle)">
+                  <div class="p25-chip-thumb">①</div>
+                  <span>button.p25-submit</span>
+                  <div class="p25-num">1</div>
+                </div>
+                <div class="p25-chip"><div class="p25-chip-thumb">②</div><span>input[email]</span><div class="p25-num">2</div></div>
+              </div>
+              <div class="p25-composer-input">
+                <div class="p25-field placeholder">Claude에게 메시지…</div>
+                <button class="send-btn" aria-label="전송"><i data-lucide="arrow-up" class="i12"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <span class="pin" style="left:900px;top:580px">1</span>
+    <span class="pin" style="left:1010px;top:830px">2</span>
+    <div class="notes">
+      <p><b>상황</b>: 컴포저 칩 ①(button.p25-submit) hover 중. 프리뷰의 대응 요소에 파랑 점선(hint) 하이라이트 표시.</p>
+      <p><span class="pin-ref">1</span>프리뷰의 로그인 버튼에 점선 outline + 번호 핀. `ade:pin hint` 채널로 웹뷰에 전달.</p>
+      <p><span class="pin-ref">2</span>컴포저 칩 ① hover 상태(focus-ring 스타일). 칩 ②는 일반 상태.</p>
+      <ul>
+        <li>다른 화면 대상 칩 hover → "다른 화면 · /signup" 툴팁(현재 화면과 다름)</li>
+        <li>칩 hover 해제 → hint 사라짐 (`ade:pin clear`)</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 25-08 여러 대상 보낸 뒤 (전체 창) -->
+  <div class="frame" data-name="25-08 여러 대상 보낸 뒤" data-prd="UC-13, UC-15" style="width:1440px;height:900px">
+    <div class="app no-review">
+      <x-titlebar hide-review hide-bottom></x-titlebar>
+      <div class="app-body">
+        <x-activitybar active="explorer"></x-activitybar>
+        <x-explorer></x-explorer>
+        <div class="p25-preview-area">
+          <div class="p25-preview-header">
+            <div class="p25-nav">
+              <button class="icon-btn" aria-label="이전"><i data-lucide="chevron-left"></i></button>
+              <button class="icon-btn" aria-label="다음"><i data-lucide="chevron-right"></i></button>
+              <button class="icon-btn" aria-label="새로고침"><i data-lucide="refresh-cw"></i></button>
+            </div>
+            <div class="p25-addr"><i data-lucide="globe" class="i12"></i>localhost:5173/login</div>
+            <button class="btn sm" style="gap:var(--space-2)"><i data-lucide="crosshair"></i>⌖ 선택</button>
+            <button class="icon-btn" aria-label="더 보기"><i data-lucide="more-horizontal"></i></button>
+          </div>
+          <div class="p25-webview">
+            <div class="p25-login-form" style="position:relative">
+              <h2>로그인</h2>
+              <div class="p25-form-field"><label>이메일</label><input type="email"></div>
+              <div class="p25-form-field"><label>비밀번호</label><input type="password"></div>
+              <button class="p25-submit">로그인</button>
+              <!-- 핀 3개 (응답 완료 → success) -->
+              <div class="p25-pin done" style="position:absolute;right:-14px;top:0;width:16px;height:16px;font-size:9px">1</div>
+              <div class="p25-pin done" style="position:absolute;right:-14px;top:60px;width:16px;height:16px;font-size:9px">2</div>
+              <div class="p25-pin done" style="position:absolute;right:-14px;bottom:0;width:16px;height:16px;font-size:9px">3</div>
+            </div>
+          </div>
+          <!-- 겹친 대화 (W=440px) -->
+          <div class="p25-overlay" style="--p25-ow:440px">
+            <div class="p25-resize-handle" aria-label="대화 폭 조절"></div>
+            <div class="p25-oh">
+              <div class="p25-oh-status done"><i data-lucide="circle-check" class="i14"></i></div>
+              <div class="p25-oh-title"><span class="ellipsis">로그인 폼 작업</span><i data-lucide="chevron-down" class="i12 c-tertiary"></i></div>
+              <span class="p25-oh-tabs c-tertiary">· 2</span>
+              <div class="p25-oh-spacer"></div>
+              <button class="icon-btn" aria-label="새 탭"><i data-lucide="message-square-plus"></i></button>
+              <button class="icon-btn" aria-label="접기"><i data-lucide="panel-right-close"></i></button>
+            </div>
+            <div class="p25-messages">
+              <!-- 사용자 메시지: 3개 대상 -->
+              <div class="p25-req-block">
+                <div class="p25-req-row">
+                  <span class="p25-req-label">요청</span>
+                  <span class="p25-req-val">세 요소 색과 간격을 디자인 가이드에 맞춰줘</span>
+                </div>
+                <div class="p25-req-row">
+                  <span class="p25-req-label">화면</span>
+                  <span class="p25-req-val c-secondary">localhost:5173/login</span>
+                </div>
+                <div class="p25-req-row">
+                  <span class="p25-req-label">대상</span>
+                  <span class="p25-req-val"><b>UI 선택 3개</b> · LoginForm.tsx:38 외 2</span>
+                </div>
+                <div class="p25-thumb-row">
+                  <div class="p25-thumb">h2<div class="p25-num">1</div></div>
+                  <div class="p25-thumb">inp<div class="p25-num">2</div></div>
+                  <div class="p25-thumb">btn<div class="p25-num">3</div></div>
+                </div>
+              </div>
+              <!-- AI 답변 -->
+              <div class="p25-ai-msg">
+                <span>세 요소의 색상과 간격을 수정했습니다.</span>
+                <div class="p25-tool-row"><i data-lucide="file-code" class="i12"></i><span>Edit LoginForm.tsx</span><span class="c-tertiary" style="margin-left:auto">+12 −5</span></div>
+              </div>
+            </div>
+            <div class="p25-composer">
+              <div class="p25-composer-input">
+                <div class="p25-field placeholder">Claude에게 메시지…</div>
+                <button class="send-btn" aria-label="전송"><i data-lucide="arrow-up" class="i12"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <span class="pin" style="left:850px;top:200px">1</span>
+    <span class="pin" style="left:1010px;top:400px">2</span>
+    <div class="notes">
+      <p><b>상황</b>: 3개 UI 대상을 붙여 보낸 뒤 응답 완료. 자동 접힘 없음(C16).</p>
+      <p><span class="pin-ref">1</span>프리뷰 핀 3개가 파랑→초록(success)으로 바뀜. 완료 상태 유지.</p>
+      <p><span class="pin-ref">2</span>요청 블록: "UI 선택 3개 · LoginForm.tsx:38 외 2" 형식 (C13 `buildUiRequest`). 이미지 타일 ①②③ 순서.</p>
+      <ul>
+        <li>360px 폭에서는 필드가 1열(요청/화면/대상 세로 쌓임)</li>
+        <li>머리 상태 아이콘이 circle-check(success) → 접힌 캡슐도 같은 색</li>
+      </ul>
+    </div>
+  </div>
+
+</section><!-- 25-C end -->
+
+<!-- ===================================================================
+  25-D 대화 목록 팝오버 · 이어가기 · 턴 끝
+=================================================================== -->
+<section class="group" data-title="25-D 대화 목록 팝오버 · 이어가기 · 턴 끝" data-desc="C7·C8·C9·C16. 제목 ▾ 팝오버, 열린 탭 목록, 이어가기, 자동 접힘 없앰.">
+
+  <!-- 25-09 대화 목록 팝오버 (근접 프레임) -->
+  <div class="frame" data-name="25-09 대화 목록 팝오버 상태" data-prd="UC-08, UC-09" style="width:1200px;height:720px">
+    <div class="cmp" style="display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-6);padding:var(--space-8)">
+
+      <!-- ① 기본 (열린 탭 3 + 날짜 그룹) -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-popover" style="position:relative;top:0;left:0;max-height:360px">
+          <div class="p25-pop-search">
+            <i data-lucide="search" class="i12 c-tertiary"></i>
+            <input placeholder="대화 검색…">
+          </div>
+          <div style="overflow-y:auto;flex:1">
+            <div class="p25-pop-section"><span class="p25-pop-section-label">열린 탭</span></div>
+            <div class="p25-pop-row active-tab focused">
+              <i data-lucide="circle-check" class="i14" style="color:var(--success)"></i>
+              <span class="grow ellipsis">로그인 폼 작업</span>
+              <span class="p25-tab-badge">현재</span>
+            </div>
+            <div class="p25-pop-row active-tab">
+              <i data-lucide="loader" class="i14" style="color:var(--accent)"></i>
+              <span class="grow ellipsis">버튼 스타일 수정</span>
+            </div>
+            <div class="p25-pop-row active-tab">
+              <i data-lucide="circle" class="i10" style="color:var(--text-tertiary)"></i>
+              <span class="grow ellipsis">레이아웃 개선</span>
+            </div>
+            <div class="p25-pop-section" style="margin-top:var(--space-2)"><span class="p25-pop-section-label">오늘</span></div>
+            <div class="p25-pop-row">
+              <i data-lucide="message-square-text" class="i14 c-tertiary"></i>
+              <span class="grow ellipsis">API 에러 처리</span>
+            </div>
+            <div class="p25-pop-row">
+              <i data-lucide="message-square-text" class="i14 c-tertiary"></i>
+              <span class="grow ellipsis">타입 오류 수정</span>
+            </div>
+            <div class="p25-pop-section" style="margin-top:var(--space-2)"><span class="p25-pop-section-label">어제</span></div>
+            <div class="p25-pop-row">
+              <i data-lucide="message-square-text" class="i14 c-tertiary"></i>
+              <span class="grow ellipsis">로그인 폼 초기 구현</span>
+            </div>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">① 기본 (열린 탭 3 + 날짜 그룹)</span>
+      </div>
+
+      <!-- ② 검색 결과 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-popover" style="position:relative;top:0;left:0;max-height:360px">
+          <div class="p25-pop-search" style="box-shadow:inset 0 0 0 1.5px var(--accent)">
+            <i data-lucide="search" class="i12 c-accent"></i>
+            <input value="로그인" style="color:var(--text-primary)">
+          </div>
+          <div style="overflow-y:auto;flex:1">
+            <div class="p25-pop-section"><span class="p25-pop-section-label">검색 결과 2개</span></div>
+            <div class="p25-pop-row focused">
+              <i data-lucide="message-square-text" class="i14 c-tertiary"></i>
+              <span class="grow ellipsis"><b style="color:var(--accent)">로그인</b> 폼 초기 구현</span>
+            </div>
+            <div class="p25-pop-row">
+              <i data-lucide="message-square-text" class="i14 c-tertiary"></i>
+              <span class="grow ellipsis"><b style="color:var(--accent)">로그인</b> 폼 작업</span>
+              <i data-lucide="circle-check" class="i14" style="color:var(--success)"></i>
+            </div>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">② 검색 결과</span>
+      </div>
+
+      <!-- ③ 결과 없음 / ④ 불러오는 중 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-5)">
+        <div>
+          <div class="p25-popover" style="position:relative;top:0;left:0;height:160px">
+            <div class="p25-pop-search">
+              <i data-lucide="search" class="i12 c-tertiary"></i>
+              <input value="회원가입" style="color:var(--text-primary)">
+            </div>
+            <div style="flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:var(--space-2)">
+              <i data-lucide="search-x" class="i20 c-tertiary"></i>
+              <span class="t-callout c-tertiary">일치하는 대화 없음</span>
+            </div>
+          </div>
+          <span class="t-callout c-secondary" style="margin-top:4px;display:block">③ 결과 없음</span>
+        </div>
+        <div>
+          <div class="p25-popover" style="position:relative;top:0;left:0;height:140px">
+            <div class="p25-pop-search">
+              <i data-lucide="search" class="i12 c-tertiary"></i>
+              <input placeholder="대화 검색…">
+            </div>
+            <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:var(--space-2)">
+              <i data-lucide="loader" class="i14 spin c-tertiary"></i>
+              <span class="t-callout c-tertiary">불러오는 중…</span>
+            </div>
+          </div>
+          <span class="t-callout c-secondary" style="margin-top:4px;display:block">④ 불러오는 중</span>
+        </div>
+      </div>
+
+      <!-- ⑤ 읽기 실패 / ⑦ 탭 1개 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-5)">
+        <div>
+          <div class="p25-popover" style="position:relative;top:0;left:0;height:160px">
+            <div class="p25-pop-search">
+              <i data-lucide="search" class="i12 c-tertiary"></i>
+              <input placeholder="대화 검색…">
+            </div>
+            <div style="flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:var(--space-3);padding:var(--space-4)">
+              <i data-lucide="octagon-alert" class="i20 c-danger"></i>
+              <span class="t-callout c-secondary" style="text-align:center">대화 목록을 불러올 수 없어요</span>
+              <button class="btn sm plain"><i data-lucide="refresh-cw" class="i12"></i>다시 시도</button>
+            </div>
+          </div>
+          <span class="t-callout c-secondary" style="margin-top:4px;display:block">⑤ 읽기 실패</span>
+        </div>
+        <div>
+          <div class="p25-popover" style="position:relative;top:0;left:0;height:160px">
+            <div class="p25-pop-search">
+              <i data-lucide="search" class="i12 c-tertiary"></i>
+              <input placeholder="대화 검색…">
+            </div>
+            <div style="overflow-y:auto;flex:1">
+              <!-- 탭 1개: 열린 탭 섹션 없음 -->
+              <div class="p25-pop-section"><span class="p25-pop-section-label">오늘</span></div>
+              <div class="p25-pop-row focused">
+                <i data-lucide="message-square-text" class="i14 c-tertiary"></i>
+                <span class="grow ellipsis">로그인 폼 작업</span>
+                <span class="p25-tab-badge">현재</span>
+              </div>
+            </div>
+          </div>
+          <span class="t-callout c-secondary" style="margin-top:4px;display:block">⑦ 탭 1개 (열린 탭 섹션 없음)</span>
+        </div>
+      </div>
+
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 겹친 대화 머리의 `제목 ▾`을 누르면 팝오버(C7). 폭 320px, 겹친 대화 머리 바로 아래.</p>
+      <ul>
+        <li>위 섹션 "열린 탭": 현재 탭 `현재` 배지, 나머지 탭 행에는 탭 상태 아이콘(완료/응답중/대기)</li>
+        <li>아래 섹션: 기존 SessionsPanel(검색·날짜 그룹·보관함)</li>
+        <li>팝오버 등장: 160ms, scale 0.97→1 + opacity (C7 확정값)</li>
+        <li>⑧ 키보드 포커스: Tab/↑↓로 행 이동, Enter로 선택, Esc로 닫기</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 25-10 이어가기 (근접 프레임) -->
+  <div class="frame" data-name="25-10 이어가기 상태" data-prd="UC-09, UC-10" style="width:1100px;height:400px">
+    <div class="cmp" style="display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-6);padding:var(--space-8)">
+
+      <!-- ① 활성 탭 응답 중 → 전환 확인 대화상자 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div style="width:280px;background:var(--bg-surface-raised);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:var(--space-5);display:flex;flex-direction:column;gap:var(--space-4)">
+          <div style="font:600 14px/20px var(--font-ui)">대화를 전환할까요?</div>
+          <div style="font:400 13px/20px var(--font-ui);color:var(--text-secondary)">Claude가 응답 중입니다. 지금 전환하면 현재 응답이 중단됩니다.</div>
+          <div style="display:flex;gap:var(--space-2);justify-content:flex-end">
+            <button class="btn plain sm">취소</button>
+            <button class="btn destructive sm">중단 후 전환</button>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">① 응답 중 탭에서 다른 대화 선택</span>
+      </div>
+
+      <!-- ② 불러오는 중 대화 (스켈레톤) -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div style="width:280px;background:var(--bg-surface);border-radius:var(--radius-pane);overflow:hidden;box-shadow:0 0 0 1px var(--separator)">
+          <div class="p25-oh">
+            <div class="p25-oh-status"><i data-lucide="circle" class="i10"></i></div>
+            <div style="height:12px;background:var(--bg-surface-sunken);border-radius:4px;width:120px;animation:p25-bounce 1.2s ease infinite"></div>
+            <div class="p25-oh-spacer"></div>
+          </div>
+          <div style="padding:var(--space-3);display:flex;flex-direction:column;gap:var(--space-3)">
+            <div style="height:10px;background:var(--bg-surface-sunken);border-radius:4px;width:90%"></div>
+            <div style="height:10px;background:var(--bg-surface-sunken);border-radius:4px;width:70%"></div>
+            <div style="height:10px;background:var(--bg-surface-sunken);border-radius:4px;width:80%"></div>
+          </div>
+        </div>
+        <span class="t-callout c-secondary">② 대화 불러오는 중 (스켈레톤)</span>
+      </div>
+
+      <!-- ③ 사이드 목록에서 이어감 → 겹친 대화 펼쳐짐 -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div style="width:280px;background:var(--bg-surface);border-radius:var(--radius-pane);overflow:hidden;box-shadow:0 0 0 1px var(--accent)">
+          <div class="p25-oh" style="background:var(--accent-subtle)">
+            <div class="p25-oh-status"><i data-lucide="circle" class="i10"></i></div>
+            <div class="p25-oh-title"><span class="ellipsis">로그인 폼 초기 구현</span><i data-lucide="chevron-down" class="i12 c-tertiary"></i></div>
+            <div class="p25-oh-spacer"></div>
+            <button class="icon-btn" aria-label="접기"><i data-lucide="panel-right-close"></i></button>
+          </div>
+          <div style="padding:var(--space-3);font:400 12px/18px var(--font-ui);color:var(--text-secondary)">
+            (접혀 있던 대화가 펼쳐짐 — C9)
+          </div>
+        </div>
+        <span class="t-callout c-secondary">③ 사이드 목록 이어가기 → 접혀 있던 대화 펼쳐짐 (C9)</span>
+      </div>
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 대화 이어가기(팝오버·사이드·⌘K 모두 같은 `resumeOrActivate` 함수, C8·Q7 권장 A).</p>
+      <ul>
+        <li>다른 탭에 이미 열린 대화 → 그 탭으로 전환(새 resume 없음)</li>
+        <li>응답 중인 탭에서 다른 대화 선택 → ① 확인 대화상자</li>
+        <li>UI 모드에서 이어가기 → 겹친 대화가 접혀 있으면 펼쳐짐 (C9)</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 25-11 턴 끝 (자동 접힘 없음) -->
+  <div class="frame" data-name="25-11 턴 끝 · 자동 접힘 없음" data-prd="UC-07" style="width:1440px;height:900px">
+    <div class="app no-review">
+      <x-titlebar hide-review hide-bottom></x-titlebar>
+      <div class="app-body">
+        <x-activitybar active="explorer"></x-activitybar>
+        <x-explorer></x-explorer>
+        <div class="p25-preview-area">
+          <div class="p25-preview-header">
+            <div class="p25-nav">
+              <button class="icon-btn" aria-label="이전"><i data-lucide="chevron-left"></i></button>
+              <button class="icon-btn" aria-label="다음"><i data-lucide="chevron-right"></i></button>
+              <button class="icon-btn" aria-label="새로고침"><i data-lucide="refresh-cw"></i></button>
+            </div>
+            <div class="p25-addr"><i data-lucide="globe" class="i12"></i>localhost:5173/login</div>
+            <button class="btn sm" style="gap:var(--space-2)"><i data-lucide="crosshair"></i>⌖ 선택</button>
+            <button class="icon-btn" aria-label="더 보기"><i data-lucide="more-horizontal"></i></button>
+          </div>
+          <div class="p25-webview">
+            <div class="p25-login-form" style="position:relative">
+              <h2>로그인</h2>
+              <div class="p25-form-field"><label>이메일</label><input type="email" placeholder="user@example.com"></div>
+              <div class="p25-form-field"><label>비밀번호</label><input type="password" placeholder="••••••••"></div>
+              <button class="p25-submit" style="background:#C6613F">로그인</button>
+              <!-- 완료 핀 -->
+              <div class="p25-pin done" style="position:absolute;right:-14px;bottom:4px;width:16px;height:16px;font-size:9px">1</div>
+            </div>
+          </div>
+          <!-- 겹친 대화: 턴 끝, 접히지 않음 (C16) -->
+          <div class="p25-overlay" style="--p25-ow:440px">
+            <div class="p25-resize-handle" aria-label="대화 폭 조절"></div>
+            <div class="p25-oh">
+              <div class="p25-oh-status done"><i data-lucide="circle-check" class="i14"></i></div>
+              <div class="p25-oh-title"><span class="ellipsis">로그인 폼 작업</span><i data-lucide="chevron-down" class="i12 c-tertiary"></i></div>
+              <span class="p25-oh-tabs c-tertiary">· 2</span>
+              <div class="p25-oh-spacer"></div>
+              <button class="icon-btn" aria-label="새 탭"><i data-lucide="message-square-plus"></i></button>
+              <button class="icon-btn" aria-label="접기"><i data-lucide="panel-right-close"></i></button>
+            </div>
+            <div class="p25-messages">
+              <div class="p25-req-block">
+                <div class="p25-req-row"><span class="p25-req-label">요청</span><span class="p25-req-val">버튼 색을 오렌지로</span></div>
+                <div class="p25-req-row"><span class="p25-req-label">대상</span><span class="p25-req-val"><span class="t-code">button.p25-submit</span></span></div>
+              </div>
+              <div class="p25-ai-msg">
+                <span>LoginForm.tsx의 버튼 배경을 <code style="background:var(--bg-surface-sunken);padding:1px 4px;border-radius:3px">#C6613F</code>로 변경했습니다.</span>
+                <div class="p25-tool-row"><i data-lucide="file-code" class="i12"></i><span>Edit LoginForm.tsx</span><span style="margin-left:auto;color:var(--success)">완료</span></div>
+              </div>
+            </div>
+            <div class="p25-composer">
+              <div class="p25-composer-input">
+                <div class="p25-field placeholder">Claude에게 메시지…</div>
+                <button class="send-btn" aria-label="전송"><i data-lucide="arrow-up" class="i12"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <span class="pin" style="left:900px;top:580px">1</span>
+    <span class="pin" style="left:1010px;top:56px">2</span>
+    <div class="notes">
+      <p><b>상황</b>: 턴 완료. 자동 접힘 없음(C16, 권장 A). 대화는 사용자가 `─`(⌘⇧J)를 눌러야만 접힘.</p>
+      <p><span class="pin-ref">1</span>프리뷰 핀이 초록(success)으로 바뀜. 버튼 색도 오렌지로 적용된 것이 보임.</p>
+      <p><span class="pin-ref">2</span>머리 상태 아이콘이 circle-check(success 초록). 사용자가 답변을 읽고 다음 요청을 보낼 수 있음.</p>
+      <ul>
+        <li>접혀 있었다면 캡슐이 "완료" + success 색으로 바뀜(기존 캡슐 동작 유지)</li>
+        <li>대기열 2턴: 앞 턴 끝에 접히지 않음, 첫 핀만 초록 → 다음 턴이 계속됨</li>
+      </ul>
+    </div>
+  </div>
+
+</section><!-- 25-D end -->
+
+<!-- ===================================================================
+  25-E 좁은 폭 규칙 비교 · 승인 대기
+=================================================================== -->
+<section class="group" data-title="25-E 좁은 폭 규칙 · 승인 대기" data-desc="C6·C13. 360·440·560px에서 블록 렌더 비교, 승인 카드 좁음 처리.">
+
+  <!-- 25-12 좁은 폭 규칙 비교 (근접 프레임) -->
+  <div class="frame" data-name="25-12 좁은 폭 규칙 비교" data-prd="UC-06" style="width:1440px;height:800px">
+    <div class="cmp" style="display:grid;grid-template-columns:360px 440px 560px;gap:var(--space-6);padding:var(--space-8);align-items:start">
+
+      <!-- 360px -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-compare-label">360px (최소)</div>
+        <div style="background:var(--bg-surface);border-radius:0 0 var(--radius-pane) var(--radius-pane);overflow:hidden;display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3)">
+          <!-- 코드 블록: 줄바꿈 -->
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary)">코드 블록</div>
+          <div class="p25-code" style="font-size:11px">const isAuthenticated =
+  useAuthStore(s => s.isAuth);
+export default
+  withAuth(LoginForm);</div>
+          <!-- diff: 줄바꿈 -->
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary)">diff</div>
+          <div style="background:var(--bg-surface-sunken);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-2);font:400 11px/16px var(--font-mono)">
+            <div style="color:var(--git-added)">+ background:
++   #C6613F;</div>
+            <div style="color:var(--git-deleted)">- background:
+-   #2563EB;</div>
+            <div style="color:var(--text-tertiary);text-align:center;margin-top:4px">··· 3줄 더 · 검토 열에서 보기</div>
+          </div>
+          <!-- 표: 오른쪽 흐림 마스크 -->
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary)">표</div>
+          <div style="overflow:hidden;position:relative;border-radius:var(--radius-sm);box-shadow:inset 0 0 0 1px var(--separator)">
+            <table style="font:400 11px/16px var(--font-ui);border-collapse:collapse;width:max-content">
+              <tr><th style="padding:3px 6px;background:var(--bg-surface-sunken)">항목</th><th style="padding:3px 6px;background:var(--bg-surface-sunken)">설명</th><th style="padding:3px 6px;background:var(--bg-surface-sunken)">비고</th></tr>
+              <tr><td style="padding:3px 6px">C1</td><td style="padding:3px 6px">폭 드래그</td><td style="padding:3px 6px">440px</td></tr>
+            </table>
+            <div style="position:absolute;top:0;right:0;bottom:0;width:32px;background:linear-gradient(to right,transparent,var(--bg-surface))"></div>
+          </div>
+          <!-- 요청 블록: 필드 1열 -->
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary)">요청 블록 필드 (1열)</div>
+          <div class="p25-req-block" style="font-size:11px">
+            <div class="p25-req-row"><span class="p25-req-label">요청</span><span class="p25-req-val" style="font-size:11px">버튼 색을 오렌지로</span></div>
+            <div class="p25-req-row"><span class="p25-req-label">화면</span><span class="p25-req-val c-secondary" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">localhost:5173/lo…</span></div>
+          </div>
+          <!-- 전체 허용 배지 (아이콘만) -->
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary)">전체 허용 배지 (&lt;480px)</div>
+          <div style="display:inline-flex;align-items:center;gap:var(--space-2);padding:2px var(--space-2);background:var(--danger-subtle);border-radius:var(--radius-full);font:600 11px/14px var(--font-ui);color:var(--danger)">
+            <i data-lucide="shield-off" class="i12"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- 440px -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-compare-label ok">440px (기본)</div>
+        <div style="background:var(--bg-surface);border-radius:0 0 var(--radius-pane) var(--radius-pane);overflow:hidden;display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3)">
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary)">코드 블록</div>
+          <div class="p25-code" style="font-size:12px">const isAuthenticated =
+  useAuthStore(s => s.isAuth);
+export default withAuth(LoginForm);</div>
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary)">diff</div>
+          <div style="background:var(--bg-surface-sunken);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);font:400 12px/16px var(--font-mono)">
+            <div style="color:var(--git-added)">+ background: #C6613F;</div>
+            <div style="color:var(--git-deleted)">- background: #2563EB;</div>
+          </div>
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary)">요청 블록 (2열)</div>
+          <div class="p25-req-block">
+            <div class="p25-req-row"><span class="p25-req-label">요청</span><span class="p25-req-val">버튼 색을 오렌지로</span></div>
+            <div class="p25-req-row"><span class="p25-req-label">화면</span><span class="p25-req-val c-secondary" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">localhost:5173/login</span></div>
+          </div>
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary)">전체 허용 배지</div>
+          <div style="display:inline-flex;align-items:center;gap:var(--space-2);padding:2px var(--space-2);background:var(--danger-subtle);border-radius:var(--radius-full);font:600 11px/14px var(--font-ui);color:var(--danger)">
+            <i data-lucide="shield-off" class="i12"></i><span>전체 허용</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 560px -->
+      <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+        <div class="p25-compare-label ok">560px</div>
+        <div style="background:var(--bg-surface);border-radius:0 0 var(--radius-pane) var(--radius-pane);overflow:hidden;display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3)">
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary)">코드 블록 (가로 스크롤)</div>
+          <div class="p25-code" style="font-size:12px;white-space:pre">const isAuthenticated = useAuthStore(s => s.isAuth);
+export default withAuth(LoginForm);</div>
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary)">표 (전체 보임)</div>
+          <div style="border-radius:var(--radius-sm);box-shadow:inset 0 0 0 1px var(--separator)">
+            <table style="font:400 12px/18px var(--font-ui);border-collapse:collapse;width:100%">
+              <tr><th style="padding:4px 8px;background:var(--bg-surface-sunken);text-align:left">항목</th><th style="padding:4px 8px;background:var(--bg-surface-sunken);text-align:left">설명</th><th style="padding:4px 8px;background:var(--bg-surface-sunken);text-align:left">비고</th></tr>
+              <tr><td style="padding:4px 8px">C1</td><td style="padding:4px 8px">폭 드래그</td><td style="padding:4px 8px">440px 기본</td></tr>
+            </table>
+          </div>
+          <div style="font:600 11px/14px var(--font-ui);color:var(--text-secondary)">턴 변경 요약</div>
+          <div style="background:var(--bg-surface-sunken);border-radius:var(--radius-md);padding:var(--space-3)">
+            <div style="font:600 12px/16px var(--font-ui);margin-bottom:var(--space-2)">턴 변경 요약</div>
+            <div style="display:flex;align-items:center;gap:var(--space-2);font:400 12px/16px var(--font-mono)">
+              <i data-lucide="file-code" class="i12 c-secondary"></i>
+              <span>LoginForm.tsx</span>
+              <span style="margin-left:auto;color:var(--git-added)">+12</span>
+              <span style="color:var(--git-deleted)">−5</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <div class="notes">
+      <p><b>상황</b>: 같은 대화를 360·440·560px에서 렌더. CSS `@container chat-area` 규칙(C6)으로 처리. 별도 prop 없음.</p>
+      <ul>
+        <li>코드 블록: 360/440 → <code>white-space:pre-wrap; word-break:break-all</code>. 560+ → <code>pre</code>(가로 스크롤)</li>
+        <li>표: 360/440 → 오른쪽 흐림 마스크 + 가로 스크롤. 560+ → 전체 보임</li>
+        <li>요청 블록 필드: 360 → 1열(세로 쌓임). 440+ → 2열(레이블·값 나란히)</li>
+        <li>전체 허용 배지: 480 미만 → 아이콘만. 480+ → 아이콘 + 텍스트</li>
+        <li>승인 카드 버튼: 360 → 두 줄 wrap. 440+ → 한 줄</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 25-13 승인 대기 (다크, 360px) -->
+  <div class="frame" data-name="25-13 승인 대기 · 360px · 다크" data-prd="UC-06, PM-01" data-theme="dark" style="width:1440px;height:900px">
+    <div class="app no-review" data-theme="dark">
+      <x-titlebar hide-review hide-bottom></x-titlebar>
+      <div class="app-body">
+        <x-activitybar active="explorer"></x-activitybar>
+        <x-explorer></x-explorer>
+        <div class="p25-preview-area">
+          <div class="p25-preview-header">
+            <div class="p25-nav">
+              <button class="icon-btn" aria-label="이전"><i data-lucide="chevron-left"></i></button>
+              <button class="icon-btn" aria-label="다음"><i data-lucide="chevron-right"></i></button>
+              <button class="icon-btn" aria-label="새로고침"><i data-lucide="refresh-cw"></i></button>
+            </div>
+            <div class="p25-addr"><i data-lucide="globe" class="i12"></i>localhost:5173/login</div>
+            <button class="btn sm" style="gap:var(--space-2)"><i data-lucide="crosshair"></i>⌖ 선택</button>
+            <button class="icon-btn" aria-label="더 보기"><i data-lucide="more-horizontal"></i></button>
+          </div>
+          <div class="p25-webview">
+            <div class="p25-login-form">
+              <h2>로그인</h2>
+              <div class="p25-form-field"><label>이메일</label><input type="email" placeholder="user@example.com"></div>
+              <div class="p25-form-field"><label>비밀번호</label><input type="password" placeholder="••••••••"></div>
+              <button class="p25-submit">로그인</button>
+            </div>
+          </div>
+          <!-- 겹친 대화 W=360px, 승인 대기 -->
+          <div class="p25-overlay" style="--p25-ow:360px">
+            <div class="p25-resize-handle" aria-label="대화 폭 조절"></div>
+            <!-- 머리: 상태 warn -->
+            <div class="p25-oh">
+              <div class="p25-oh-status warn"><i data-lucide="triangle-alert" class="i14"></i></div>
+              <div class="p25-oh-title">
+                <span class="ellipsis">로그인 폼 작업</span>
+                <i data-lucide="chevron-down" class="i12 c-tertiary"></i>
+              </div>
+              <span class="p25-oh-tabs c-tertiary">· 1</span>
+              <div class="p25-oh-spacer"></div>
+              <button class="icon-btn" aria-label="새 탭"><i data-lucide="message-square-plus"></i></button>
+              <button class="icon-btn" aria-label="접기"><i data-lucide="panel-right-close"></i></button>
+            </div>
+            <!-- 메시지 -->
+            <div class="p25-messages">
+              <div class="p25-req-block" style="font-size:11px">
+                <div class="p25-req-row"><span class="p25-req-label">요청</span><span class="p25-req-val">LoginForm.tsx 버튼 스타일 수정</span></div>
+              </div>
+              <div class="p25-tool-row"><i data-lucide="file-code" class="i12"></i><span>Read LoginForm.tsx</span><span style="margin-left:auto;color:var(--success)">완료</span></div>
+            </div>
+            <!-- 승인 카드 R2 (360px: 버튼 두 줄) -->
+            <div class="p25-approval-card">
+              <div class="p25-ap-title">
+                <i data-lucide="triangle-alert" class="i14" style="color:var(--warning)"></i>
+                파일 쓰기 · LoginForm.tsx
+              </div>
+              <div class="p25-ap-cmd">Edit src/components/
+LoginForm.tsx +12 −5</div>
+              <div class="p25-ap-btns">
+                <button class="btn primary sm" style="flex:1">허용 <span class="kbd">⏎</span></button>
+                <button class="btn sm secondary" style="flex:1">거부 <span class="kbd">⌫</span></button>
+              </div>
+              <div class="p25-ap-btns">
+                <button class="btn sm plain" style="flex:1">한 번만</button>
+                <button class="btn sm plain" style="flex:1">항상 허용</button>
+              </div>
+            </div>
+            <div class="p25-composer">
+              <div class="p25-composer-input">
+                <div class="p25-field placeholder">Claude에게 메시지…</div>
+                <button class="send-btn" aria-label="전송"><i data-lucide="arrow-up" class="i12"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <x-statusbar></x-statusbar>
+    </div>
+    <span class="pin" style="left:1010px;top:56px">1</span>
+    <span class="pin" style="left:1010px;top:650px">2</span>
+    <div class="notes">
+      <p><b>상황</b>: 다크 모드, 겹친 대화 W=360px(최소), 승인 카드(R2 위험도) 대기 중. 접혀 있다 펼쳐진 상태.</p>
+      <p><span class="pin-ref">1</span>머리 상태 아이콘 = triangle-alert(warning 노랑). 승인이 필요함을 색으로 알림.</p>
+      <p><span class="pin-ref">2</span>승인 카드: 360px에서 명령 줄이 세로 wrap, 버튼이 두 줄. 440px+ 에서는 한 줄. `flex-wrap: wrap`으로 처리(C6 컨테이너 쿼리).</p>
+      <ul>
+        <li>다크 프레임 — `data-theme="dark"` 적용</li>
+        <li>머리 상태: 완료=success, 응답중=accent, 승인대기=warning, 대기=tertiary</li>
+      </ul>
+    </div>
+  </div>
+
+</section><!-- 25-E end -->
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

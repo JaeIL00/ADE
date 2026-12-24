@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>02 워크스페이스 레이아웃 · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    .p02-split-states { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-6); }
+    .p02-split-cell { display: flex; flex-direction: column; gap: var(--space-3); }
+    .p02-split-demo { position: relative; height: 180px; display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--pane-gap); padding: var(--pane-gap); border-radius: var(--radius-lg); background: var(--vibrancy-sidebar); }
+    .p02-split-demo .pane { background: var(--bg-surface); border-radius: var(--radius-pane); box-shadow: 0 0 0 1px var(--separator); display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 12px; }
+    .p02-split-demo .pane.fading { opacity: 0.7; }
+    .p02-split-demo .pane.gone { background: transparent; box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+    .p02-preset { display: flex; flex-direction: column; gap: var(--space-2); align-items: center; }
+    .p02-preset .mini { width: 120px; height: 72px; border-radius: var(--radius-md); background: var(--vibrancy-sidebar); padding: 4px; display: grid; gap: 3px; }
+    .p02-preset .mini i { display: block; background: var(--bg-surface); border-radius: 4px; box-shadow: 0 0 0 1px var(--separator); }
+    .p02-preset .mini i.side { background: transparent; box-shadow: none; }
+    .p02-preset.on .mini { box-shadow: 0 0 0 2px var(--accent); }
+  </style>
+</head>
+<body>
+<main class="board">
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="02-A 기본 레이아웃 · 대화 중심" data-desc="PRD v0.2 LY-01. 가운데 대화 패널이 남는 너비를 모두 차지하고, 오른쪽 검토 패널(에디터·diff)과 그 아래 하단 패널(터미널·문제·작업)이 떠 있는 카드로 놓입니다. 사이드 패널과 액티비티 바는 창 가장자리에 붙은 유리 면입니다.">
+
+    <div class="frame" data-name="02-01 기본 · 라이트" data-prd="LY-01, 6.1" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <x-chat></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <span class="pin" style="left:120px;top:10px">1</span>
+      <span class="pin" style="left:12px;top:60px">2</span>
+      <span class="pin" style="left:200px;top:60px">3</span>
+      <span class="pin" style="left:600px;top:92px">4</span>
+      <span class="pin" style="left:600px;top:560px">5</span>
+      <span class="pin" style="left:600px;top:760px">6</span>
+      <span class="pin" style="left:1100px;top:60px">7</span>
+      <span class="pin" style="left:1100px;top:600px">8</span>
+      <span class="pin" style="left:40px;top:872px">9</span>
+      <div class="notes">
+        <p><span class="pin-ref">1</span><b>타이틀 바</b> 44px (<code>--bar-lg</code>) · 구분선 없음 · 오른쪽 패널 토글 3개를 <b>하나의 유리 캡슐</b>로 묶음 (켜진 패널은 채움)</p>
+        <p><span class="pin-ref">2</span><b>액티비티 바</b> 44px · 선택 항목은 액센트 아이콘 + <code>--accent-subtle</code> 36×36 배경</p>
+        <p><span class="pin-ref">3</span><b>사이드 패널</b> 240px · 창 가장자리에 붙은 L0 유리 · 헤더·행 글자 시작선 = 정렬선 A(12px)</p>
+        <p><span class="pin-ref">4</span><b>대화 패널</b> 가운데, 남는 너비 전부(최소 420) · 헤더 32px(투명, 스크롤 시 유리) · 아래 <b>작업 목록</b> 고정 카드</p>
+        <p><span class="pin-ref">5</span><b>턴 변경 요약</b> 턴이 끝나면 붙는 카드 · 파일별 +/−, [모두 검토] [모두 stage] [이 턴 되돌리기]</p>
+        <p><span class="pin-ref">6</span><b>떠 있는 입력창</b> L3 캡슐, 반경 20, 패널 바닥에서 12px · 본문 폭 760에 맞춰 가운데</p>
+        <p><span class="pin-ref">7</span><b>검토 패널</b> 500px (360~) · 캡슐 탭 · 거터 변경 표시(3px 막대 + Claude 변경 점)</p>
+        <p><span class="pin-ref">8</span><b>하단 패널</b> 검토 패널 높이의 35% · 탭: 터미널 / 문제(TS 오류 수) / 작업(백그라운드)</p>
+        <p><span class="pin-ref">9</span><b>상태 바</b> 24px · 5h·주간 · ctx · <b>TS 상태</b> · 작업 수 · 비용 · CLI 버전</p>
+        <p>패널 사이 6px 간격(<code>--pane-gap</code>)이 곧 크기 조절 핸들입니다 (02-B).</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="02-02 기본 · 다크" data-prd="LY-01, ST-06" data-theme="dark" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <x-chat state="running"></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar ts="busy"></x-statusbar>
+      </div>
+      <div class="notes">
+        <p>다크 · <b>Claude 작업 중</b> 상태. 대화 패널 윗가장자리에 <b>Claude Glow</b>(2px 액센트 빛이 좌→우로 2.4초 주기)가 흐르고, 작업 목록은 "3/5 · 타입 검사 실행 중"을 표시합니다.</p>
+        <p>다크는 그림자 대신 표면 밝기 차이(<code>--bg-surface-sunken</code> → <code>--bg-surface</code> → <code>--bg-surface-raised</code>)와 <code>--glass-edge</code>로 깊이를 표현합니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="02-B 패널 크기 조절" data-desc="PRD LY-02·LY-03, DESIGN_SYSTEM 10.5. 모든 경계를 마우스로 드래그합니다. 패널 사이 6px 간격이 히트 영역이고, 평소에는 선이 보이지 않습니다.">
+
+    <div class="frame" data-name="02-03 검토 패널 경계 드래그 중" data-prd="LY-02" style="width:1440px;height:900px">
+      <div class="app" style="--review-w:620px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <x-chat></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <div class="split-guide" style="left:811px;top:56px;height:808px" data-spec="스플리터 / 드래그 중" data-note="드래그 중: 간격 가운데 2px 액센트 선이 패널 높이만큼. 커서 col-resize"></div>
+      <div class="tooltip" style="left:822px;top:440px">검토 620px · 대화 512px<span class="kbd">더블클릭 = 기본값</span></div>
+      <div class="notes">
+        <p><b>상황</b>: 대화와 검토 패널 사이 간격을 왼쪽으로 끄는 중. 검토 500 → 620px, 대화는 최소 420px까지 줄어듭니다.</p>
+        <ul><li>드래그 중 커서 옆 툴팁에 양쪽 크기를 함께 표시</li><li>검토 패널은 최대 "창 너비 − 대화 최소(420)"까지</li><li>놓으면 프로젝트별 <code>config.json</code>에 저장 (LY-03)</li></ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="02-04 하단 패널 경계 hover" data-prd="LY-02" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <x-chat></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <div class="split-handle h" style="left:1184px;top:586px" data-spec="스플리터 핸들 / hover" data-note="150ms 지연 후 32×4 캡슐 핸들 표시 · 커서 row-resize"></div>
+      <div class="notes">
+        <p><b>상황</b>: 에디터와 하단 패널 사이 간격에 마우스를 올림. 150ms 뒤 가운데에 32×4px 캡슐 핸들이 나타납니다.</p>
+        <p>키보드: 핸들에 포커스 후 ↑↓로 16px, ⇧+↑↓로 64px씩 조절합니다.</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="02-05 스플리터 상태 · 스냅 · 프리셋" data-prd="LY-02, LY-05" style="width:1100px;height:520px">
+      <div class="cmp" style="padding:32px 40px;gap:var(--space-7)">
+        <div class="p02-split-states">
+          <div class="p02-split-cell"><div class="p02-split-demo"><div class="pane">대화</div><div class="pane">검토</div></div><span class="t-callout">① 기본 — 선 없음</span></div>
+          <div class="p02-split-cell"><div class="p02-split-demo"><div class="pane">대화</div><div class="pane">검토</div><div class="split-handle" style="left:50%;top:50%"></div></div><span class="t-callout">② hover — 4×32 캡슐</span></div>
+          <div class="p02-split-cell"><div class="p02-split-demo"><div class="pane">대화</div><div class="pane">검토</div><div class="split-guide" style="left:50%;top:6px;bottom:6px"></div></div><span class="t-callout">③ 드래그 — 2px 액센트</span></div>
+          <div class="p02-split-cell"><div class="p02-split-demo" style="grid-template-columns:1fr 36px"><div class="pane">대화</div><div class="pane gone"><i data-lucide="panel-right-close" class="i14"></i></div></div><span class="t-callout">④ 스냅 예고 — 최소의 50% 아래</span></div>
+        </div>
+        <div class="col-flex" style="gap:var(--space-4)">
+          <div class="t-section">레이아웃 프리셋 (창 메뉴 · ⌘K)</div>
+          <div class="row-flex" style="gap:var(--space-7)">
+            <div class="p02-preset"><div class="mini" style="grid-template-columns:18px 1fr"><i class="side"></i><i></i></div><span class="t-callout">대화 집중 <span class="kbd">⌘⇧Enter</span></span></div>
+            <div class="p02-preset on"><div class="mini" style="grid-template-columns:18px 1.3fr 1fr"><i class="side"></i><i></i><i></i></div><span class="t-callout">균형 (기본)</span></div>
+            <div class="p02-preset"><div class="mini" style="grid-template-columns:18px 0.7fr 1.6fr"><i class="side"></i><i></i><i></i></div><span class="t-callout">검토 집중</span></div>
+            <div class="p02-preset"><div class="mini" style="grid-template-columns:18px 1fr;grid-template-rows:1fr"><i class="side"></i><i></i></div><span class="t-callout c-secondary">레이아웃 초기화</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>스냅</b>: 최소 크기의 50% 아래로 끌면 패널 내용이 30% 흐려지며 접힘을 예고하고, 놓으면 접힙니다. 접힌 패널은 타이틀 바 캡슐 그룹의 토글로 다시 엽니다.</p>
+        <p><b>우선순위</b>: 창이 줄어들면 검토 → 사이드 → 대화 순으로 최소 크기까지 줄어듭니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="02-C 패널 상황별" data-desc="패널을 열고 닫을 때의 레이아웃. 너비 전환은 --duration-slow(360ms), 내용은 고정 너비로 잘리며 찌그러지지 않습니다 (8.4).">
+
+    <div class="frame" data-name="02-06 대화 집중 (검토 패널 접힘)" data-prd="LY-04, LY-05" style="width:1440px;height:900px">
+      <div class="app no-review">
+        <x-titlebar hide-review hide-bottom></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: <code>⌘J</code> 또는 <code>⌘⇧Enter</code>로 검토 패널을 접음. 대화가 오른쪽 끝까지 넓어지고 본문은 760px 가운데 정렬을 유지합니다.</p>
+        <p><b>자동 펼침 (LY-04)</b>: 이 상태에서 대화의 파일 경로·턴 변경 요약의 파일을 클릭하면 검토 패널이 마지막 너비로 다시 열립니다.</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="02-07 하단 패널 닫힘" data-prd="TM-04" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar hide-bottom></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <x-chat></x-chat>
+          <div class="main no-term"><x-editor></x-editor></div>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: <code>⌃`</code>로 하단 패널을 닫음. 에디터가 검토 패널 세로 전체를 씁니다. 터미널 프로세스(pty)는 유지됩니다.</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="02-08 사이드 패널 닫힘" data-prd="LY-02" style="width:1440px;height:900px">
+      <div class="app no-side">
+        <x-titlebar hide-side></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active=""></x-activitybar>
+          <x-chat></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 활성 액티비티 아이콘을 다시 클릭하거나 <code>⌘B</code>. 대화 패널이 액티비티 바 옆에서 6px 떠서 시작합니다.</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="02-09 검토 집중" data-prd="LY-05" style="width:1440px;height:900px">
+      <div class="app no-side" style="--review-w:880px">
+        <x-titlebar hide-side></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active=""></x-activitybar>
+          <x-chat></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 프리셋 "검토 집중". 대화는 최소 너비(420)로 줄고 검토 패널이 넓어집니다. 커밋 전 diff를 꼼꼼히 볼 때 씁니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="02-D 창 상태 · 재질 · 반응형" data-desc="창 비활성 시 액센트 무채색화, Tinted 재질, 1024~1279px과 1024px 미만 규칙 (10.2).">
+
+    <div class="frame" data-name="02-10 창 비활성" data-prd="3.2" data-window-focus="blur" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <x-chat></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 다른 앱으로 전환. <code>--accent</code> → <code>--gray-500</code>. 신호등·선택 행·액티비티 표시·전송 버튼이 회색이 됩니다. <b>승인 대기 카드와 danger 색은 유지</b>합니다.</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="02-11 Tinted 재질 · 투명도 줄이기" data-prd="7.3, 12.1" data-material="tinted" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <x-chat></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 시스템 "투명도 줄이기" 또는 재질 강도 Tinted. 유리가 불투명 <code>--bg-window</code>로 바뀌고 입력창 캡슐도 불투명해집니다. 떠 있는 패널 구조는 유지됩니다.</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="02-12 1180px · 사이드 오버레이" data-prd="10.2" style="width:1180px;height:760px">
+      <div class="app no-side" style="--review-w:420px;--pane-gap:4px;--radius-pane:8px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body" style="position:relative">
+          <x-activitybar></x-activitybar>
+          <x-chat></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <div style="position:absolute;left:44px;top:0;bottom:0;width:260px;display:flex;box-shadow:var(--shadow-lg);z-index:10" data-spec="사이드 패널 / 오버레이" data-note="1024~1279px: 액티비티 클릭 시 대화 위에 떠서 열림. 바깥 클릭·Esc로 닫힘">
+            <x-explorer></x-explorer>
+          </div>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 창 너비 1180px. 사이드 패널은 자동 접힘 → 오버레이로 열림. <code>--pane-gap</code> 4px, 패널 반경 8px로 줄여 공간을 확보합니다 (DESIGN_SYSTEM D6).</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="02-13 900px · 단일 영역 전환" data-prd="10.2" style="width:900px;height:700px">
+      <div class="app no-side no-review">
+        <div class="titlebar">
+          <div class="traffic"><i></i><i></i><i></i></div>
+          <div class="tb-project"><i data-lucide="folder" class="i14"></i>my-app</div>
+          <div class="tb-center">
+            <div class="segmented" data-spec="영역 전환 세그먼트" data-note="1024px 미만에서만 표시. ⌘1 대화 / ⌘2 검토">
+              <span class="on"><i data-lucide="messages-square" class="i12"></i>대화</span><span><i data-lucide="file-code" class="i12"></i>검토</span>
+            </div>
+          </div>
+          <div class="tb-group"><div class="icon-btn" title="하단 패널" aria-label="하단 패널"><i data-lucide="panel-bottom"></i></div></div>
+        </div>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: 창 너비 1024px 미만. 대화와 검토 중 하나만 표시하고, 타이틀 바 가운데 세그먼트로 전환합니다. 기본은 대화입니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="02-E 명령 팔레트 (⌘K)" data-desc="L3 Floating Glass. 파일·명령·대화를 한 곳에서 검색합니다. 접두어: > 명령, # 대화, : 줄 이동.">
+
+    <div class="frame" data-name="02-14 명령 팔레트 · TS 서버 재시작 검색" data-prd="6.3, TS-04" style="width:1440px;height:900px">
+      <div class="app">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar></x-activitybar>
+          <x-explorer></x-explorer>
+          <x-chat></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar></x-statusbar>
+        <div class="quickopen glass-l3" data-component="CommandPalette" data-note="너비 560px · --radius-xl · 타이틀 바 아래 8px · ↑↓ 이동 ⏎ 실행 Esc 닫기">
+          <div class="qo-input"><i data-lucide="chevron-right" class="c-accent"></i><span>&gt; ts 재</span><span class="caret"></span></div>
+          <div class="qo-list">
+            <div class="menu-label">명령</div>
+            <div class="qo-row on"><i data-lucide="refresh-cw"></i><span><b>TypeScript</b> 서버 <b>재</b>시작</span><span class="spacer"></span><span class="c-tertiary t-caption">TS 5.6</span></div>
+            <div class="qo-row"><i data-lucide="circle-dot"></i><span>문제 패널 열기</span><span class="spacer"></span><span class="kbd">⌘⇧U</span></div>
+            <div class="qo-row"><i data-lucide="layout-panel-left"></i><span>레이아웃 <b>재</b>설정</span><span class="spacer"></span></div>
+            <div class="qo-row"><i data-lucide="message-square-plus"></i><span>새 대화</span><span class="spacer"></span><span class="kbd">⌘N</span></div>
+          </div>
+          <div class="qo-foot"><span>↑↓ 이동</span><span>⏎ 실행</span><span class="spacer"></span><span>&gt; 명령 · # 대화 · : 줄</span></div>
+        </div>
+      </div>
+      <div class="notes">
+        <p><b>상황</b>: <code>⌘K</code> 후 "&gt; ts 재" 입력. <b>TypeScript 서버 재시작</b>이 첫 결과로 나옵니다 (TS-04). 실행하면 상태 바 TS 항목이 "재시작 중"으로 바뀝니다 (15-typescript 참고).</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

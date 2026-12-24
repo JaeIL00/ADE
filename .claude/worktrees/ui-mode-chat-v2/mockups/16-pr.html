@@ -1,0 +1,1228 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>16 PR 만들기 · 수정 (GitHub · Gitea) · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+    /* 16 PR 페이지 전용 — .p16- 접두어, 토큰만 사용 */
+    .p16-app { --side-w: 320px; }
+    .p16-panel { height: 100%; }
+    .p16-panel .sp-header .t-section { white-space: nowrap; }
+    .p16-branch { height: 20px; padding: 0 var(--space-3); font-size: 11px; flex: none; }
+    .p16-branch svg.lucide { width: 12px; height: 12px; }
+    .p16-actions { display: flex; gap: var(--space-3); }
+    .p16-actions .split-btn { flex: 1; min-width: 0; }
+    .p16-actions .split-btn .btn:last-child { border-left-color: var(--separator-strong); }
+    .p16-lists { display: flex; flex-direction: column; gap: 1px; }
+    .p16-lists .sp-section-head { margin-top: var(--space-2); }
+    .p16-empty-mini { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--inset-panel); font-size: 12px; color: var(--text-secondary); }
+    .p16-hash { font: 400 11px/14px var(--font-mono); color: var(--text-tertiary); flex: none; }
+    .p16-title-line { font-weight: 600; }
+    /* PR 영역 */
+    .p16-pr-area { margin: 0 var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
+    .p16-pr-cta { display: flex; align-items: center; gap: var(--space-3); }
+    .p16-pr-cta .btn { flex: 1; }
+    .p16-pr-sub { font: 400 11.5px/16px var(--font-mono); color: var(--text-secondary); padding-left: var(--space-2); }
+    .p16-pr-hint { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); background: var(--accent-subtle); color: var(--accent); font: 500 11.5px/16px var(--font-ui); }
+    .p16-pr-note { display: flex; align-items: center; gap: var(--space-2); font: 400 11.5px/16px var(--font-ui); color: var(--text-secondary); }
+    .p16-m { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+    .p16-m .spinner { width: 10px; height: 10px; }
+    .p16-mini { width: 20px; height: 20px; }
+    .p16-pill-muted { color: var(--text-tertiary); }
+    .p16-dim-title .pr-title { color: var(--text-tertiary); }
+    .p16-err .pr-top { font-weight: 600; }
+    .p16-skel .pr-top { color: var(--text-secondary); }
+    .p16-pr-notice { margin: 0 var(--space-4) var(--space-4); }
+    .p16-notice { margin: 0; }
+    .p16-code { font: 400 11.5px/1 var(--font-mono); background: var(--bg-surface-sunken); padding: 1px 4px; border-radius: var(--radius-xs); color: var(--text-primary); }
+    .p16-gap-sm { gap: var(--space-3); }
+    .p16-gap-xs { gap: var(--space-2); }
+    .toast.p16-toast { position: absolute; left: var(--space-4); right: var(--space-4); bottom: var(--space-4); min-width: 0; font-size: 12px; }
+    .toast.p16-toast-top { position: relative; left: auto; right: auto; bottom: auto; margin: 0 var(--space-4) var(--space-4); }
+    /* 시트 */
+    .p16-sheet-desc { font-size: 12px; line-height: 18px; margin-top: calc(var(--space-2) * -1) !important; }
+    .p16-form { display: flex; flex-direction: column; gap: var(--stack-md); }
+    .p16-sheet-row { display: grid; grid-template-columns: 88px 1fr; align-items: center; gap: var(--space-4); font-size: 12px; min-height: 22px; }
+    .p16-sheet-row .select { justify-self: start; gap: var(--space-3); }
+    .p16-val { font-size: 12px; color: var(--text-primary); }
+    .p16-tpl { min-width: 0; }
+    .p16-commits { border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--separator); background: var(--bg-surface-sunken); padding: var(--space-2) 0; }
+    .p16-commit { height: var(--control-sm); display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--inset-card); font-size: 12px; }
+    .p16-unpushed { margin-left: auto; color: var(--accent); display: inline-flex; flex: none; }
+    .p16-sheet-actions { display: flex; gap: var(--space-4); justify-content: flex-end; }
+    .p16-sheet-cmp { padding: 0; align-items: center; background: var(--scrim); }
+    .p16-sheet-static { margin-top: 0; border-radius: 0 0 var(--radius-xl) var(--radius-xl); }
+    /* 대화: 자동 생성 요청 */
+    .p16-auto { display: flex; flex-direction: column; gap: var(--space-3); }
+    .p16-auto-head { display: flex; align-items: center; gap: var(--space-3); }
+    .p16-auto-body { font-size: 14px; line-height: 22px; }
+    .p16-req { display: grid; grid-template-columns: 88px 1fr; gap: var(--space-1) var(--space-4); padding: var(--space-4) var(--inset-card); border-radius: var(--radius-md); background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--separator); font-size: 12px; line-height: 18px; }
+    .p16-req .k { color: var(--text-secondary); }
+    .p16-req .v { font-family: var(--font-mono); font-size: 11.5px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .p16-req .v .host-pill { font-family: var(--font-ui); margin-right: var(--space-2); }
+    .p16-raw { display: flex; align-items: center; gap: var(--space-2); font: 400 12px/16px var(--font-ui); color: var(--text-secondary); }
+    .p16-cmd { font: 400 12px/18px var(--font-mono); padding: var(--space-4) var(--space-5); white-space: pre-wrap; word-break: break-all; }
+    .p16-url { font-family: var(--font-mono); font-size: 13px; }
+    .p16-queued { display: flex; align-items: center; gap: var(--space-3); height: var(--bar-md); padding: 0 var(--space-2) 0 var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-lg); font-size: 12px; background: var(--glass-tint-strong); box-shadow: var(--glass-edge), var(--glass-highlight), var(--shadow-sm); }
+    /* 근접 프레임 */
+    .p16-grid-cmp { padding: var(--space-7); }
+    .p16-grid { display: grid; grid-template-columns: repeat(4, 320px); gap: var(--space-7) var(--space-6); }
+    .p16-col { display: flex; flex-direction: column; gap: var(--space-3); flex: none; width: 320px; }
+    .p16-col-wide { width: 344px; }
+    .p16-label { font: 500 11px/14px var(--font-ui); color: var(--text-secondary); }
+    .p16-slot { border-radius: var(--radius-md); overflow: hidden; box-shadow: inset 0 0 0 1px var(--separator); background: var(--vibrancy-sidebar); padding-top: var(--space-4); position: relative; }
+    .p16-slot > .pr-card { margin-bottom: var(--space-4); }
+    .p16-slot > .sidepanel { height: auto; padding-bottom: var(--space-4); }
+    .p16-pair { flex-direction: row; gap: var(--space-7); align-items: flex-start; }
+    .p16-flush-pair { padding: var(--space-6); }
+    .p16-slot-tall { width: 320px; height: 100%; padding-top: 0; flex: none; }
+    .p16-slot-tall > .sidepanel { height: 100%; }
+    .p16-settings { background: var(--bg-surface); }
+    .p16-queue-pad .messages { padding-bottom: calc(var(--space-10) * 4 + var(--space-7)); }
+    .p16-steps { display: flex; flex-direction: column; gap: var(--space-4); width: 300px; padding-top: var(--space-2); }
+    .p16-step { display: flex; align-items: center; gap: var(--space-4); font-size: 12.5px; }
+    .p16-n { width: 20px; height: 20px; border-radius: var(--radius-full); background: var(--accent); color: var(--on-accent); font: 600 11px/20px var(--font-ui); text-align: center; flex: none; }
+    .p16-auto-step { color: var(--text-secondary); padding-left: var(--space-1); }
+  </style>
+</head>
+<body>
+<main class="board">
+
+  <section class="group" data-title="16-A PR 만들기 (GitHub)" data-desc="PRD 5.6.1 PR-01~07 · 시나리오 E · DESIGN_SYSTEM 11.26. 앱은 PR을 <b>조회만</b> 하고, 만들기·수정은 <b>메인 대화에 구조화된 요청</b>을 보내 Claude Code가 <code>gh pr create/edit</code>로 수행합니다 (D7). 인증은 사용자의 <code>gh auth</code>를 그대로 쓰며 앱은 토큰을 다루지 않습니다.">
+
+    <div class="frame" data-name="16-01 푸시 후 PR 없음 → PR 만들기" data-prd="PR-01, PR-02, PR-03, GT-01" style="width:1440px;height:900px">
+      <div class="app p16-app ">
+        <x-titlebar ahead="0" behind="0"></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="git" git="0"></x-activitybar>
+      <aside class="sidepanel p16-panel" data-component="GitPanel" data-note="L0 Window Glass · 폭 320px · PR 영역은 커밋 입력 위에 고정 (11.13 v0.2)">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        
+        <div class="p16-pr-area" data-component="PullRequestArea" data-spec="PR 영역 / PR 없음 (PR-02, PR-03)">
+          <div class="p16-pr-cta">
+            <button class="btn secondary" data-spec="PR 만들기 버튼" data-note="Secondary · 아이콘 git-pull-request-create-arrow · 클릭 → 확인 시트 (PR-05)"><i data-lucide="git-pull-request-create-arrow" class="i14"></i>PR 만들기</button>
+            <span class="host-pill" data-spec="호스트 캡슐 (PR-01)" data-note="원격 URL로 판별한 호스트 · 브랜드 로고 금지, 글자 캡슐">GitHub</span>
+          </div>
+          <div class="p16-pr-sub mono">feat/login-form → main · 커밋 3개</div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><span class="ph">메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary is-disabled"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-disabled" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+        <div class="sp-scroll p16-lists">
+          <div class="p16-empty-mini"><i data-lucide="circle-check" class="i14 c-success"></i>커밋할 변경 사항이 없습니다</div>
+          <div class="sp-section-head" data-spec="섹션 헤더 · 최근 커밋 (GT-10)"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">최근 커밋</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 인증 오류 메시지 표시</span><span class="p16-hash">3b7e2c1</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] useAuth 훅 추가</span><span class="p16-hash">9d41a0f</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 로그인 폼 컴포넌트 추가</span><span class="p16-hash">a1b2c3d</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-tertiary"></i><span class="ellipsis grow c-secondary">[chore] Vite 설정 정리</span><span class="p16-hash">5e0f9aa</span></div>
+        </div>
+        <div class="toast glass-l3 p16-toast" data-component="Toast" data-spec="푸시 완료 토스트 (GT-07)" data-note="4초 후 사라짐 · 푸시 직후 PR 조회(PR-02)를 한 번 실행"><i data-lucide="circle-check" class="c-success"></i><span class="grow">푸시함 · <span class="mono">origin/feat/login-form</span></span><div class="icon-btn " title="닫기" aria-label="닫기"><i data-lucide="x" class="i12"></i></div></div>
+      </aside><x-chat todo="none"></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar ></x-statusbar>
+      </div>
+      <span class="pin" style="left:26px;top:79px">1</span><span class="pin" style="left:366px;top:79px">2</span><span class="pin" style="left:26px;top:105px">3</span><span class="pin" style="left:164px;top:49px">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 커밋 3개를 푸시한 직후. 브랜치 캡슐이 <code>↑0 ↓0</code>이 되고, 앱이 읽기 전용 조회(<code>gh pr view --json number,state,url</code>)로 <b>현재 브랜치에 열린 PR이 없음</b>을 확인했습니다 (PR-02).</p>
+        <p><span class="pin-ref">1</span><b>PR 영역</b>: 커밋 입력 <b>위에 고정</b>. Secondary 버튼 <code>git-pull-request-create-arrow</code> "PR 만들기" + 호스트 글자 캡슐 "GitHub" (브랜드 로고 금지).</p>
+        <p><span class="pin-ref">2</span><b>호스트 판별 (PR-01)</b>: <code>origin</code> URL이 <code>github.com</code>·GitHub Enterprise면 GitHub, 설정의 Gitea 도메인이면 Gitea. 판별 불가 → 16-10.</p>
+        <p><span class="pin-ref">3</span>한 줄 요약 <code>head → base · 커밋 n개</code> (mono 11.5px, <code>--text-secondary</code>). base 기본값 = 원격 기본 브랜치.</p>
+        <p><span class="pin-ref">4</span>브랜치 <code>↑0</code>: 푸시할 커밋 없음 → [푸시] 비활성. ahead &gt; 0이면 시트에서 먼저 푸시 (16-03).</p>
+        <ul>
+          <li>표시 조건: 현재 브랜치 ≠ base, upstream 있음, 열린 PR 없음. base 브랜치 자체에서는 PR 영역을 숨깁니다.</li>
+          <li>조회 시점: 패널 열 때 · 푸시 직후 · 창 포커스 · 60초 간격(패널이 보일 때만). 조회는 <code>gh</code>/<code>tea</code>의 기존 인증을 그대로 씀 — <b>앱은 토큰을 읽거나 저장하지 않습니다</b> (PR-06).</li>
+        </ul>
+        <p><b>다음 상태</b>: [PR 만들기] → 16-02 확인 시트 (푸시 안 된 커밋이 있으면 16-03).</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="16-02 PR 만들기 확인 시트" data-prd="PR-04, PR-05, 11.26" style="width:1440px;height:900px">
+      <div class="app p16-app ">
+        <x-titlebar ahead="0" behind="0"></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="git" git="0"></x-activitybar>
+      <aside class="sidepanel p16-panel" data-component="GitPanel" data-note="L0 Window Glass · 폭 320px · PR 영역은 커밋 입력 위에 고정 (11.13 v0.2)">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        
+        <div class="p16-pr-area" data-component="PullRequestArea" data-spec="PR 영역 / PR 없음 (PR-02, PR-03)">
+          <div class="p16-pr-cta">
+            <button class="btn secondary is-hover" data-spec="PR 만들기 버튼" data-note="Secondary · 아이콘 git-pull-request-create-arrow · 클릭 → 확인 시트 (PR-05)"><i data-lucide="git-pull-request-create-arrow" class="i14"></i>PR 만들기</button>
+            <span class="host-pill" data-spec="호스트 캡슐 (PR-01)" data-note="원격 URL로 판별한 호스트 · 브랜드 로고 금지, 글자 캡슐">GitHub</span>
+          </div>
+          <div class="p16-pr-sub mono">feat/login-form → main · 커밋 3개</div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><span class="ph">메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary is-disabled"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-disabled" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+        <div class="sp-scroll p16-lists">
+          <div class="p16-empty-mini"><i data-lucide="circle-check" class="i14 c-success"></i>커밋할 변경 사항이 없습니다</div>
+          <div class="sp-section-head" data-spec="섹션 헤더 · 최근 커밋 (GT-10)"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">최근 커밋</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 인증 오류 메시지 표시</span><span class="p16-hash">3b7e2c1</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] useAuth 훅 추가</span><span class="p16-hash">9d41a0f</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 로그인 폼 컴포넌트 추가</span><span class="p16-hash">a1b2c3d</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-tertiary"></i><span class="ellipsis grow c-secondary">[chore] Vite 설정 정리</span><span class="p16-hash">5e0f9aa</span></div>
+        </div>
+      </aside><x-chat todo="none"></x-chat>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar ></x-statusbar>
+        <div class="scrim top" data-spec="시트 스크림">
+          <div class="sheet" data-component="PullRequestSheet" data-spec="PR 만들기 확인 시트 (PR-05)" data-note="11.17 Sheet · 520px · 타이틀 바 아래에서 내려옴 · --inset-dialog 24 · 기본 버튼 ⏎, Esc 취소">
+            <div class="row-flex"><i data-lucide="git-pull-request-create-arrow" class="i20 c-accent"></i><span class="t-title2">PR 만들기</span><span class="spacer"></span><span class="host-pill">GitHub</span></div>
+            <p class="c-secondary p16-sheet-desc">Claude가 대화 맥락과 아래 정보로 PR을 만듭니다. 이미 열린 PR이 있으면 새로 만들지 않고 수정합니다.</p>
+            <div class="p16-form" data-spec="요청 옵션">
+              <div class="p16-sheet-row"><span class="c-secondary">원격</span><span class="mono p16-val">origin · github.com/jay/my-app</span></div>
+              <div class="p16-sheet-row"><span class="c-secondary">base</span><span class="row-flex"><span class="select" data-spec="base 브랜치 선택"><i data-lucide="git-branch"></i>main<i data-lucide="chevron-down"></i></span><span class="c-tertiary t-callout">← <span class="mono">feat/login-form</span></span></span></div>
+              <div class="p16-sheet-row"><span class="c-secondary">초안</span><span class="row-flex"><span class="toggle" data-spec="초안 토글"></span><span class="t-callout c-secondary">초안으로 만들기 (<span class="mono">--draft</span>)</span></span></div>
+              <div class="p16-sheet-row"><span class="c-secondary">담당자</span><span class="row-flex"><span class="toggle on" data-spec="담당자 @me 토글"></span><span class="t-callout">나에게 할당 (<span class="mono">--assignee @me</span>)</span></span></div>
+              <div class="p16-sheet-row"><span class="c-secondary">템플릿</span><span class="row-flex p16-tpl" data-spec="PR 템플릿 (PR-04)"><i data-lucide="file-text" class="i14 c-secondary"></i><span class="mono ellipsis">.github/PULL_REQUEST_TEMPLATE.md</span><span class="pill success">사용</span></span></div>
+            </div>
+            <div class="col-flex p16-gap-xs">
+              <span class="t-section">포함될 커밋 3</span>
+            <div class="p16-commits" data-spec="포함될 커밋 목록" data-note="base...head 범위 · 최대 10개 표시 후 '외 n개'">
+              <div class="p16-commit"><span class="p16-hash">a1b2c3d</span><span class="ellipsis">[feat] 로그인 폼 컴포넌트 추가</span></div>
+              <div class="p16-commit"><span class="p16-hash">9d41a0f</span><span class="ellipsis">[feat] useAuth 훅 추가</span></div>
+              <div class="p16-commit"><span class="p16-hash">3b7e2c1</span><span class="ellipsis">[feat] 인증 오류 메시지 표시</span></div>
+            </div>
+            </div>
+            <div class="notice info p16-notice" data-spec="사용자 규칙 안내 (PR-04)"><i data-lucide="book-open" class="i14"></i><span>CLAUDE.md의 PR 규칙을 적용합니다 · 템플릿이 없으면 기본 한국어 양식, 담당자 <span class="mono">@me</span>. 본문은 Claude가 대화 맥락으로 작성합니다.</span></div>
+            <div class="p16-sheet-actions">
+              <button class="btn secondary">취소<span class="kbd">Esc</span></button>
+              <button class="btn primary is-focus" data-spec="요청 버튼 (Primary)"><i data-lucide="git-pull-request-create-arrow" class="i14"></i>Claude에게 PR 만들기 요청<span class="kbd">⏎</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="pin" style="left:554px;top:178px">1</span><span class="pin" style="left:554px;top:246px">2</span><span class="pin" style="left:554px;top:280px">3</span><span class="pin" style="left:458px;top:335px">4</span><span class="pin" style="left:458px;top:421px">5</span><span class="pin" style="left:708px;top:485px">6</span>
+      <div class="notes">
+        <p><b>상황</b>: 16-01에서 [PR 만들기] 클릭. 요청 전에 사람이 정해야 하는 값만 묻는 시트 (PR-05). 제목·본문은 묻지 않습니다 — Claude가 작성합니다.</p>
+        <p><span class="pin-ref">1</span><b>base 브랜치</b>: 팝업 선택, 기본값 = 원격 기본 브랜치(<code>main</code>). 목록은 원격 브랜치만.</p>
+        <p><span class="pin-ref">2</span><b>초안</b> 토글(기본 끔) · <b>담당자 @me</b> 토글(기본 켬 — 사용자 규칙 "항상 <code>--assignee @me</code>"). 마지막 선택을 저장소별로 기억.</p>
+        <p><span class="pin-ref">3</span><b>템플릿</b>: 앱이 <code>.github/PULL_REQUEST_TEMPLATE.md</code>(Gitea는 <code>.gitea/…</code>, 대소문자·<code>docs/</code> 변형 포함)를 찾아 경로만 표시. 없으면 "없음 · CLAUDE.md 기본 양식" (<code>--text-secondary</code>).</p>
+        <p><span class="pin-ref">4</span><b>포함될 커밋</b>: <code>git log main..HEAD</code> · 해시 mono + 제목. 10개 초과 시 "외 n개".</p>
+        <p><span class="pin-ref">5</span><b>규칙 안내</b> (info): 적용될 사용자 규칙을 한 줄로. <code>book-open</code> = CLAUDE.md.</p>
+        <p><span class="pin-ref">6</span>버튼 <code>[취소]</code> <code>[Claude에게 PR 만들기 요청]</code>(Primary, 기본 포커스, ⏎). 요청은 되돌릴 수 있는 동작이라 R3 확인이 없습니다.</p>
+        <ul><li>시트 520px, <code>--inset-dialog</code> 24, 행 간격 <code>--stack-md</code> 12, 라벨 열 88px.</li><li>대화가 실행 중이면 버튼 문구가 "대기열에 추가"로 바뀜 (16-11).</li></ul>
+        <p><b>다음 상태</b>: 요청 → 16-04 (시트 닫힘 · 대화 패널로 포커스 이동).</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="16-03 푸시 안 된 커밋 → 먼저 푸시" data-prd="PR-05, GT-07" style="width:568px;height:560px">
+      <div class="cmp p16-sheet-cmp">
+          <div class="sheet p16-sheet-static" data-component="PullRequestSheet" data-spec="PR 만들기 확인 시트 (PR-05)" data-note="11.17 Sheet · 520px · 타이틀 바 아래에서 내려옴 · --inset-dialog 24 · 기본 버튼 ⏎, Esc 취소">
+            <div class="row-flex"><i data-lucide="git-pull-request-create-arrow" class="i20 c-accent"></i><span class="t-title2">PR 만들기</span><span class="spacer"></span><span class="host-pill">GitHub</span></div>
+            <p class="c-secondary p16-sheet-desc">Claude가 대화 맥락과 아래 정보로 PR을 만듭니다. 이미 열린 PR이 있으면 새로 만들지 않고 수정합니다.</p>
+            <div class="banner warning rounded" data-spec="푸시 먼저 배너 (PR-05)" data-note="--bar-md 32 · warning-subtle · 요청 버튼 문구도 바뀜"><i data-lucide="triangle-alert" class="i14"></i><span class="grow">커밋 2개가 아직 푸시되지 않았습니다. 먼저 푸시합니다.</span></div>
+            <div class="p16-form" data-spec="요청 옵션">
+              <div class="p16-sheet-row"><span class="c-secondary">원격</span><span class="mono p16-val">origin · github.com/jay/my-app</span></div>
+              <div class="p16-sheet-row"><span class="c-secondary">base</span><span class="row-flex"><span class="select" data-spec="base 브랜치 선택"><i data-lucide="git-branch"></i>main<i data-lucide="chevron-down"></i></span><span class="c-tertiary t-callout">← <span class="mono">feat/login-form</span></span></span></div>
+              <div class="p16-sheet-row"><span class="c-secondary">초안</span><span class="row-flex"><span class="toggle" data-spec="초안 토글"></span><span class="t-callout c-secondary">초안으로 만들기 (<span class="mono">--draft</span>)</span></span></div>
+              <div class="p16-sheet-row"><span class="c-secondary">담당자</span><span class="row-flex"><span class="toggle on" data-spec="담당자 @me 토글"></span><span class="t-callout">나에게 할당 (<span class="mono">--assignee @me</span>)</span></span></div>
+              <div class="p16-sheet-row"><span class="c-secondary">템플릿</span><span class="row-flex p16-tpl" data-spec="PR 템플릿 (PR-04)"><i data-lucide="file-text" class="i14 c-secondary"></i><span class="mono ellipsis">.github/PULL_REQUEST_TEMPLATE.md</span><span class="pill success">사용</span></span></div>
+            </div>
+            <div class="col-flex p16-gap-xs">
+              <span class="t-section">포함될 커밋 3</span>
+            <div class="p16-commits">
+              <div class="p16-commit"><span class="p16-hash">a1b2c3d</span><span class="ellipsis">[feat] 로그인 폼 컴포넌트 추가</span></div>
+              <div class="p16-commit"><span class="p16-hash">9d41a0f</span><span class="ellipsis">[feat] useAuth 훅 추가</span><span class="p16-unpushed" title="푸시 안 됨" aria-label="푸시 안 됨"><i data-lucide="arrow-up-from-line" class="i12"></i></span></div>
+              <div class="p16-commit"><span class="p16-hash">3b7e2c1</span><span class="ellipsis">[feat] 인증 오류 메시지 표시</span><span class="p16-unpushed" title="푸시 안 됨" aria-label="푸시 안 됨"><i data-lucide="arrow-up-from-line" class="i12"></i></span></div>
+            </div>
+            </div>
+            <div class="notice info p16-notice" data-spec="사용자 규칙 안내 (PR-04)"><i data-lucide="book-open" class="i14"></i><span>CLAUDE.md의 PR 규칙을 적용합니다 · 템플릿이 없으면 기본 한국어 양식, 담당자 <span class="mono">@me</span>. 본문은 Claude가 대화 맥락으로 작성합니다.</span></div>
+            <div class="p16-sheet-actions">
+              <button class="btn secondary">취소<span class="kbd">Esc</span></button>
+              <button class="btn primary is-focus" data-spec="요청 버튼 (Primary)"><i data-lucide="git-pull-request-create-arrow" class="i14"></i>푸시 후 PR 만들기 요청<span class="kbd">⏎</span></button>
+            </div>
+          </div>
+      </div>
+      <span class="pin" style="left:22px;top:103px">1</span><span class="pin" style="left:470px;top:358px">2</span><span class="pin" style="left:300px;top:485px">3</span>
+      <div class="notes">
+        <p><b>상황</b>: 브랜치가 <code>↑2</code>인 상태에서 [PR 만들기]. PR은 원격 브랜치 기준이므로 푸시가 먼저입니다 (PR-05).</p>
+        <p><span class="pin-ref">1</span><b>warning 배너</b> (시트 상단, <code>--bar-md</code> 32): "커밋 2개가 아직 푸시되지 않았습니다. 먼저 푸시합니다." 원인 + 앱이 할 일을 한 문장으로.</p>
+        <p><span class="pin-ref">2</span>푸시 안 된 커밋 행 끝에 <code>arrow-up-from-line</code> 12px(<code>--accent</code>, 툴팁 "푸시 안 됨").</p>
+        <p><span class="pin-ref">3</span>Primary 문구 "푸시 후 PR 만들기 요청". 클릭 → <b>앱이 직접</b> <code>git push</code>(R2, 08-09와 동일, force 없음) → 성공하면 요청 전송. 푸시는 앱 동작이고 PR 생성만 Claude에게 맡깁니다.</p>
+        <ul>
+          <li>upstream이 없으면 <code>--set-upstream</code>을 함께 실행 (배너 문구: "브랜치가 원격에 없습니다. upstream을 설정하고 푸시합니다.").</li>
+          <li>푸시 거부(non-fast-forward) → 시트 안 배너가 danger로 바뀜: "원격에 새 커밋이 있어 푸시하지 못했습니다. pull 후 다시 시도하세요." <code>[Pull]</code>. 요청은 보내지 않음.</li>
+        </ul>
+        <p><b>다음 상태</b>: 푸시 성공 → 16-04.</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="16-04 요청 전송 → Claude가 gh pr create 실행" data-prd="PR-03, PR-04, PR-06, PR-07, CH-06" style="width:1440px;height:900px">
+      <div class="app p16-app no-review ">
+        <x-titlebar ahead="0" behind="0" hide-review></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="git" git="0"></x-activitybar>
+      <aside class="sidepanel p16-panel" data-component="GitPanel" data-note="L0 Window Glass · 폭 320px · PR 영역은 커밋 입력 위에 고정 (11.13 v0.2)">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        
+        <div class="pr-card p16-skel" data-component="PullRequestCard" data-spec="PR 카드 / 생성 중 (스켈레톤)" data-note="요청 전송 ~ Claude 결과에서 PR URL 수신(PR-07)까지. 스켈레톤 shimmer 1.6s, reduced-motion에서 정지">
+          <div class="pr-top"><span class="spinner"></span><span class="c-secondary">PR 만드는 중…</span><span class="spacer"></span><span class="host-pill">GitHub</span></div>
+          <div class="skeleton" style="width:86%"></div>
+          <div class="skeleton" style="width:54%"></div>
+          <div class="pr-meta"><span class="c-link">대화에서 보기</span><span class="c-tertiary">· Claude가 작업 중</span></div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><span class="ph">메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary is-disabled"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-disabled" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+        <div class="sp-scroll p16-lists">
+          <div class="p16-empty-mini"><i data-lucide="circle-check" class="i14 c-success"></i>커밋할 변경 사항이 없습니다</div>
+          <div class="sp-section-head" data-spec="섹션 헤더 · 최근 커밋 (GT-10)"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">최근 커밋</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 인증 오류 메시지 표시</span><span class="p16-hash">3b7e2c1</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] useAuth 훅 추가</span><span class="p16-hash">9d41a0f</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 로그인 폼 컴포넌트 추가</span><span class="p16-hash">a1b2c3d</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-tertiary"></i><span class="ellipsis grow c-secondary">[chore] Vite 설정 정리</span><span class="p16-hash">5e0f9aa</span></div>
+        </div>
+      </aside>
+      <section class="chat running" data-component="ChatPanel" data-note="가운데 떠 있는 패널 · 본문 최대 760px · 작업 중 Claude Glow">
+        <div class="chat-header scrolled">
+          <span class="title">로그인 폼 컴포넌트 구현</span>
+          <span class="pill" data-spec="MCP 상태 캡슐 (CH-17)"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+          <div class="tb-group"><div class="icon-btn " title="대화 목록 ⌘⇧H" aria-label="대화 목록 ⌘⇧H"><i data-lucide="messages-square" class="i14"></i></div><div class="icon-btn " title="새 대화 ⌘N" aria-label="새 대화 ⌘N"><i data-lucide="message-square-plus" class="i14"></i></div></div>
+        </div>
+        <div class="messages bottom">
+          <div class="msg-user">에러 메시지 문구를 시안과 맞추고 타입 검사까지 돌려줘.</div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="tool-line"><i data-lucide="file-pen-line"></i>파일 2개 수정 · <span class="mono">LoginForm.tsx, useAuth.mts</span><i data-lucide="chevron-right" class="i12"></i></div>
+            <div class="md"><p>문구를 시안과 맞췄고 <code>npm run typecheck</code>가 통과했습니다.</p></div>
+          </div>
+          <div class="msg-user p16-auto" data-component="AutoRequestMessage" data-spec="자동 생성 요청 메시지 (PR-03, PR-04)" data-note="사용자 메시지와 같은 블록 + sparkles 캡슐. 요약 표시, 원문은 펼쳐서 확인. 전송 뒤에는 일반 사용자 메시지와 동일하게 되감기(CH-13) 가능">
+            <div class="p16-auto-head"><span class="pill accent" data-spec="자동 생성 캡슐"><i data-lucide="sparkles" class="i12"></i>자동 생성 요청</span><span class="c-tertiary t-caption">Git 패널 · PR 만들기</span></div>
+            <p class="p16-auto-body">현재 브랜치로 GitHub PR을 만들어 주세요. 이미 열린 PR이 있으면 새로 만들지 말고 그 PR을 수정하세요.</p>
+            <div class="p16-req" data-spec="구조화 요청 요약" data-note="앱이 채운 필드. 값은 mono · 키 88px 고정 열"><span class="k">호스트</span><span class="v"><span class="host-pill">GitHub</span> github.com/jay/my-app</span><span class="k">head → base</span><span class="v">feat/login-form → main</span><span class="k">옵션</span><span class="v">초안 아님 · --assignee @me</span><span class="k">템플릿</span><span class="v">.github/PULL_REQUEST_TEMPLATE.md</span><span class="k">커밋</span><span class="v">3개 · a1b2c3d 9d41a0f 3b7e2c1</span><span class="k">diff</span><span class="v">파일 3개 <span class="c-success">+42</span> <span class="c-danger">−8</span></span><span class="k">규칙</span><span class="v">CLAUDE.md · PR 작성 규칙</span></div>
+            <div class="p16-raw"><i data-lucide="chevron-right" class="i12"></i>요청 원문 보기 <span class="c-tertiary">· PR 만들기 · 12필드</span></div>
+          </div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="md"><p>템플릿과 규칙을 확인하고, 이 브랜치에 열린 PR이 있는지 먼저 보겠습니다.</p></div>
+            <div class="tool-line"><i data-lucide="file-search"></i>파일 2개 읽음 · <span class="mono">PULL_REQUEST_TEMPLATE.md, CLAUDE.md</span><i data-lucide="chevron-right" class="i12"></i></div>
+            
+            <div class="tool r2" data-component="ToolCard" data-spec="도구 카드 / 기존 PR 조회">
+              <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">gh pr view feat/login-form --json number,url,state</span><span class="t-caption c-tertiary">PR 없음</span><i data-lucide="chevron-down" class="chev"></i></div><div class="tool-body"><div class="bash-out"><span class="c-tertiary">no pull requests found for branch "feat/login-form"</span></div></div>
+            </div>
+            
+            <div class="tool r1" data-component="ToolCard" data-spec="도구 카드 / Write (PR 본문 임시 파일)">
+              <div class="tool-head"><i data-lucide="file-plus" class="i14"></i><span class="tname">Write</span><span class="target">/tmp/claude/pr-body-login-form.md</span><span class="stat c-success">+38</span><i data-lucide="chevron-right" class="chev"></i></div>
+            </div>
+            
+            <div class="approval r2" data-component="ApprovalCard" data-spec="승인 카드 / R2 gh pr create" data-note="권한 모드가 기본일 때만. Bash(gh pr:*)가 허용 규칙에 있거나 Auto 모드면 카드 없이 실행">
+              <div class="ap-top"><i data-lucide="shield-alert" class="i14"></i>승인 필요</div>
+              <div class="ap-title">Claude가 명령을 실행하려고 합니다</div>
+              <div class="ap-target"><i data-lucide="square-terminal" class="i14"></i><b>Bash</b>GitHub PR 만들기</div>
+              <div class="ap-preview"><div class="p16-cmd"><span class="c-tertiary">$ </span>gh pr create --base main --head feat/login-form --assignee @me --title "[feat] 로그인 폼 컴포넌트 추가" --body-file /tmp/claude/pr-body-login-form.md</div></div>
+              <div class="ap-actions"><button class="btn sm destructive-plain">거부…<span class="kbd">⌘⌫</span></button><span class="spacer"></span><button class="btn sm secondary">이 대화에서 항상 허용<span class="kbd">⌘⏎</span></button><button class="btn sm primary">이번만 허용<span class="kbd">⏎</span></button></div>
+            </div>
+          </div></div>
+        <div class="composer-wrap" data-component="Composer"><div class="progress-line" data-spec="진행 상태 줄 (6.3)"><span class="c-warning"><i data-lucide="shield-alert" class="i14"></i></span><span>승인 대기</span><span class="mono c-tertiary">gh pr create</span><span class="elapsed">00:09</span></div>
+          <div class="composer">
+            <div class="field"><span class="ph">메시지를 입력하세요. <span class="mono">/</span> 스킬, <span class="mono">@</span> 파일</span></div>
+            <div class="composer-actions">
+              <div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip"></i></div>
+              <div class="icon-btn md" title="스킬 (/)" aria-label="스킬 (/)"><i data-lucide="slash"></i></div>
+              <div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션 (@)"><i data-lucide="at-sign"></i></div>
+              <div class="spacer"></div><span class="queue">Esc 로 중단</span><button class="send-btn stop" title="중단 (Esc)" aria-label="중단"><span class="sq"></span></button>
+            </div>
+          </div>
+          <div class="configbar" data-component="ConfigBar">
+            <span class="cfg"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg"><i data-lucide="signal"></i>high<i data-lucide="chevron-down"></i></span>
+            <span class="cfg"><i data-lucide="brain"></i>Thinking<i data-lucide="lock"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg" data-spec="권한 모드 (CF-04)"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="spacer"></span>
+            <span class="cfg"><span class="ctx-gauge" style="--p:0.24"></span>ctx 24%</span>
+          </div>
+        </div>
+      </section>
+          
+        </div>
+        <x-statusbar ></x-statusbar>
+      </div>
+      <span class="pin" style="left:539px;top:85px">1</span><span class="pin" style="left:539px;top:427px">2</span><span class="pin" style="left:539px;top:533px">3</span><span class="pin" style="left:26px;top:79px">4</span>
+      <div class="notes">
+        <p><b>상황</b>: 시트에서 [Claude에게 PR 만들기 요청]. 앱은 <b>메인 대화</b>에 구조화된 사용자 메시지를 넣고(D7) 턴을 시작합니다. 검토 패널은 자동으로 접지 않음 — 이 프레임은 대화 집중 레이아웃.</p>
+        <p><span class="pin-ref">1</span><b>자동 생성 요청</b>: 사용자 메시지 블록 + <code>sparkles</code> 캡슐 "자동 생성 요청" + 출처 "Git 패널 · PR 만들기". 요약 7행만 보이고 "요청 원문 보기"로 전체 프롬프트를 펼칩니다.</p>
+        <p><span class="pin-ref">2</span>Claude의 R0 읽기(템플릿·CLAUDE.md) → <b>기존 PR 조회</b> <code>gh pr view</code> (없음) → PR 본문을 임시 파일로 Write.</p>
+        <p><span class="pin-ref">3</span><b>R2 승인 카드</b>: <code>gh pr create --base main --assignee @me --title … --body-file …</code> 전체 명령을 줄바꿈해 표시. 권한 모드·허용 규칙에 따라 생략될 수 있음.</p>
+        <p><span class="pin-ref">4</span><b>PR 카드 스켈레톤</b> "PR 만드는 중…" + [대화에서 보기] 링크(해당 메시지로 스크롤). 진행 상태 줄은 "승인 대기 · gh pr create".</p>
+        <p><b>보내는 구조화 프롬프트 필드</b> (PR-04, 순서 고정):</p>
+        <ul>
+          <li><code>action</code>: <code>create</code> (열린 PR이 있으면 <code>edit</code>로 전환하라는 지시 포함)</li>
+          <li><code>host</code>: <code>github</code> · <code>repo</code>: <code>jay/my-app</code> · <code>remote</code>: <code>origin</code> · <code>tool</code>: <code>gh</code></li>
+          <li><code>head</code>: <code>feat/login-form</code> (푸시된 HEAD <code>3b7e2c1</code>) · <code>base</code>: <code>main</code></li>
+          <li><code>draft</code>: <code>false</code> · <code>assignee</code>: <code>@me</code></li>
+          <li><code>template_path</code>: <code>.github/PULL_REQUEST_TEMPLATE.md</code> (없으면 <code>null</code> + "CLAUDE.md 기본 양식 사용")</li>
+          <li><code>commits</code>: 해시·제목 목록 (최대 50) · <code>diff_stat</code>: <code>git diff --stat main...HEAD</code> (5만 자 초과 시 파일별 요약, CM-05와 같은 규칙)</li>
+          <li><code>user_rules</code>: "CLAUDE.md의 PR 작성 규칙을 따를 것" (내용을 복사하지 않고 Claude Code가 읽는 메모리에 맡김)</li>
+          <li><code>output</code>: "마지막 줄에 PR URL만 출력" — 앱이 결과에서 URL을 파싱(PR-07)</li>
+        </ul>
+        <p><b>인증</b>: 명령은 Claude Code 프로세스가 사용자 셸 환경으로 실행 → <code>gh auth</code> 자격을 그대로 사용. <b>앱은 토큰을 읽거나 전달하지 않습니다.</b></p>
+        <p><b>다음 상태</b>: 이번만 허용 → 16-05. 거부 → 카드 "거부됨", PR 카드는 16-01 상태로 복귀.</p>
+      </div>
+    </div>
+
+    <div class="frame" data-name="16-05 PR 생성 완료" data-prd="PR-02, PR-07, CH-12" style="width:1440px;height:900px">
+      <div class="app p16-app no-review ">
+        <x-titlebar ahead="0" behind="0" hide-review></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="git" git="0"></x-activitybar>
+      <aside class="sidepanel p16-panel" data-component="GitPanel" data-note="L0 Window Glass · 폭 320px · PR 영역은 커밋 입력 위에 고정 (11.13 v0.2)">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        
+        <div class="pr-card " data-component="PullRequestCard" data-spec="PR 카드 / 열림 · 체크 진행 중" data-note="--radius-md · 앱은 조회만 (gh pr view / Gitea API 읽기 전용) · 60초마다 + 푸시 직후 + 창 포커스 시 갱신">
+          <div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#42</span><span class="pill success">열림</span><span class="spacer"></span><div class="icon-btn p16-mini" title="PR 상태 새로 고침" aria-label="PR 상태 새로 고침"><i data-lucide="refresh-cw" class="i12"></i></div><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p16-m" data-spec="체크 요약"><span class="spinner"></span>체크 1/3 진행 중</span><span class="p16-m"><span class="dot"></span>리뷰 대기</span></div>
+          <div class="pr-actions"><button class="btn sm secondary" data-spec="PR 수정 (PR-03)"><i data-lucide="pencil" class="i12"></i>PR 수정</button><button class="btn sm plain" data-spec="브라우저에서 열기">브라우저에서 열기</button></div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><span class="ph">메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary is-disabled"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-disabled" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+        <div class="sp-scroll p16-lists">
+          <div class="p16-empty-mini"><i data-lucide="circle-check" class="i14 c-success"></i>커밋할 변경 사항이 없습니다</div>
+          <div class="sp-section-head" data-spec="섹션 헤더 · 최근 커밋 (GT-10)"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">최근 커밋</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 인증 오류 메시지 표시</span><span class="p16-hash">3b7e2c1</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] useAuth 훅 추가</span><span class="p16-hash">9d41a0f</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 로그인 폼 컴포넌트 추가</span><span class="p16-hash">a1b2c3d</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-tertiary"></i><span class="ellipsis grow c-secondary">[chore] Vite 설정 정리</span><span class="p16-hash">5e0f9aa</span></div>
+        </div>
+      </aside>
+      <section class="chat" data-component="ChatPanel" data-note="가운데 떠 있는 패널 · 본문 최대 760px · 작업 중 Claude Glow">
+        <div class="chat-header scrolled">
+          <span class="title">로그인 폼 컴포넌트 구현</span>
+          <span class="pill" data-spec="MCP 상태 캡슐 (CH-17)"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+          <div class="tb-group"><div class="icon-btn " title="대화 목록 ⌘⇧H" aria-label="대화 목록 ⌘⇧H"><i data-lucide="messages-square" class="i14"></i></div><div class="icon-btn " title="새 대화 ⌘N" aria-label="새 대화 ⌘N"><i data-lucide="message-square-plus" class="i14"></i></div></div>
+        </div>
+        <div class="messages bottom">
+          <div class="msg-user">에러 메시지 문구를 시안과 맞추고 타입 검사까지 돌려줘.</div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="tool-line"><i data-lucide="file-pen-line"></i>파일 2개 수정 · <span class="mono">LoginForm.tsx, useAuth.mts</span><i data-lucide="chevron-right" class="i12"></i></div>
+            <div class="md"><p>문구를 시안과 맞췄고 <code>npm run typecheck</code>가 통과했습니다.</p></div>
+          </div>
+          <div class="msg-user p16-auto" data-component="AutoRequestMessage" data-spec="자동 생성 요청 메시지 (PR-03, PR-04)" data-note="사용자 메시지와 같은 블록 + sparkles 캡슐. 요약 표시, 원문은 펼쳐서 확인. 전송 뒤에는 일반 사용자 메시지와 동일하게 되감기(CH-13) 가능">
+            <div class="p16-auto-head"><span class="pill accent" data-spec="자동 생성 캡슐"><i data-lucide="sparkles" class="i12"></i>자동 생성 요청</span><span class="c-tertiary t-caption">Git 패널 · PR 만들기</span></div>
+            <p class="p16-auto-body">현재 브랜치로 GitHub PR을 만들어 주세요. 이미 열린 PR이 있으면 새로 만들지 말고 그 PR을 수정하세요.</p>
+            <div class="p16-req" data-spec="구조화 요청 요약" data-note="앱이 채운 필드. 값은 mono · 키 88px 고정 열"><span class="k">호스트</span><span class="v"><span class="host-pill">GitHub</span> github.com/jay/my-app</span><span class="k">head → base</span><span class="v">feat/login-form → main</span><span class="k">옵션</span><span class="v">초안 아님 · --assignee @me</span><span class="k">템플릿</span><span class="v">.github/PULL_REQUEST_TEMPLATE.md</span></div>
+            <div class="p16-raw"><i data-lucide="chevron-right" class="i12"></i>요청 원문 보기 <span class="c-tertiary">· PR 만들기 · 12필드</span></div>
+          </div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="tool-line"><i data-lucide="file-search"></i>파일 2개 읽음 · 기존 PR 조회 · 본문 작성<i data-lucide="chevron-right" class="i12"></i></div>
+            <div class="approval decided"><div class="ap-decided"><i data-lucide="shield-check" class="i14 c-success"></i>허용됨 · 이번만 · <span class="mono">gh pr create</span></div></div>
+            
+            <div class="tool r2" data-component="ToolCard" data-spec="도구 카드 / gh pr create 완료">
+              <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">gh pr create --base main --assignee @me --title "[feat] 로그인 폼 컴포넌트 추가" …</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-down" class="chev"></i></div><div class="tool-body"><div class="bash-out"><span class="c-tertiary">Creating pull request for feat/login-form into main in jay/my-app</span>
+https://github.com/jay/my-app/pull/42</div></div>
+            </div>
+            <div class="md"><p>PR을 만들었습니다: <a class="c-link p16-url" data-spec="PR URL 링크 (PR-07)">github.com/jay/my-app/pull/42</a></p>
+              <ul><li><code>.github/PULL_REQUEST_TEMPLATE.md</code> 양식으로 변경 요약·테스트 항목 작성</li><li>커밋 3개 기준, 담당자 <code>@me</code>, base <code>main</code></li></ul></div>
+            <div class="turn-summary" data-component="TurnChangeSummary" data-spec="턴 요약 / PR 결과" data-note="파일 변경이 없는 턴이므로 파일 목록 대신 PR 결과 행">
+              <div class="turn-head"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="ttl">PR #42 만듦</span><span class="stat c-tertiary">파일 변경 없음</span><span class="spacer"></span><span class="t-caption c-tertiary">14:12</span></div>
+              <div class="turn-files">
+                <div class="turn-file"><span class="fname">[feat] 로그인 폼 컴포넌트 추가</span><span class="fpath mono">main ← feat/login-form</span><span class="host-pill">GitHub</span></div>
+              </div>
+              <div class="turn-actions"><button class="btn sm secondary">브라우저에서 열기</button><button class="btn sm plain"><i data-lucide="git-branch" class="i12"></i>Git 패널에서 보기</button></div>
+            </div>
+          </div></div>
+        <div class="composer-wrap" data-component="Composer">
+          <div class="composer">
+            <div class="field"><span class="ph">메시지를 입력하세요. <span class="mono">/</span> 스킬, <span class="mono">@</span> 파일</span></div>
+            <div class="composer-actions">
+              <div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip"></i></div>
+              <div class="icon-btn md" title="스킬 (/)" aria-label="스킬 (/)"><i data-lucide="slash"></i></div>
+              <div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션 (@)"><i data-lucide="at-sign"></i></div>
+              <div class="spacer"></div><button class="send-btn is-disabled" title="전송 ⏎" aria-label="전송"><i data-lucide="arrow-up"></i></button>
+            </div>
+          </div>
+          <div class="configbar" data-component="ConfigBar">
+            <span class="cfg"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg"><i data-lucide="signal"></i>high<i data-lucide="chevron-down"></i></span>
+            <span class="cfg"><i data-lucide="brain"></i>Thinking<i data-lucide="lock"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg" data-spec="권한 모드 (CF-04)"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="spacer"></span>
+            <span class="cfg"><span class="ctx-gauge" style="--p:0.24"></span>ctx 24%</span>
+          </div>
+        </div>
+      </section>
+          
+        </div>
+        <x-statusbar ></x-statusbar>
+      </div>
+      <span class="pin" style="left:26px;top:79px">1</span><span class="pin" style="left:34px;top:133px">2</span><span class="pin" style="left:34px;top:160px">3</span><span class="pin" style="left:653px;top:524px">4</span><span class="pin" style="left:539px;top:613px">5</span>
+      <div class="notes">
+        <p><b>상황</b>: 승인 후 <code>gh pr create</code> 성공. 앱이 Bash 결과(stdout 마지막 URL)에서 <code>/pull/42</code>를 파싱해(PR-07) 즉시 읽기 전용 조회로 카드를 채웁니다.</p>
+        <p><span class="pin-ref">1</span><b>PR 카드</b>: <code>git-pull-request</code>(success) <code>#42</code> + 상태 캡슐 "열림"(<code>--success</code>) + 호스트 캡슐. 새로 고침은 12px 아이콘 버튼.</p>
+        <p><span class="pin-ref">2</span><b>체크 요약</b>: 진행 중 스피너 "체크 1/3 진행 중" → 완료 시 <code>circle-check</code> 3/3 · <b>리뷰</b>: "리뷰 대기"(회색 점).</p>
+        <p><span class="pin-ref">3</span><b>동작</b>: <code>[PR 수정]</code>(Secondary, <code>pencil</code>) <code>[브라우저에서 열기]</code>(Plain). 카드 전체 클릭 = 브라우저.</p>
+        <p><span class="pin-ref">4</span>대화의 최종 메시지: PR URL 링크 + 적용한 규칙 요약. 링크는 기본 브라우저로 열기.</p>
+        <p><span class="pin-ref">5</span><b>턴 요약 카드</b>: 파일 변경이 없는 턴이므로 파일 행 대신 PR 결과 1행 (제목 · base ← head · 호스트). 스켈레톤 → 카드 전환은 크로스페이드 <code>--duration-base</code> (8.4).</p>
+        <ul><li>URL 파싱 실패 시: 앱이 <code>gh pr view --json</code>로 한 번 더 조회. 그래도 없으면 16-06 "조회 실패" 카드.</li><li>체크·리뷰는 60초 간격 갱신. 체크 완료 시 알림 없음(조용하게, P3) — 실패만 Dock 배지.</li></ul>
+        <p><b>다음 상태</b>: 커밋을 더 푸시 → 16-07. 병합되면 카드가 "병합됨"으로 바뀜 (16-06).</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" data-title="16-B PR 카드 상태" data-desc="Git 패널 커밋 입력 위에 고정되는 PR 카드. 상태는 아이콘 모양(9.4)과 캡슐 색으로 함께 구분합니다.">
+
+    <div class="frame" data-name="16-06 PR 카드 상태" data-prd="PR-02, 11.26, 9.3" style="width:1392px;height:700px">
+      <div class="cmp p16-grid-cmp">
+        <div class="p16-grid">
+        <div class="p16-col"><span class="p16-label">열림 · 체크 통과 · 승인</span><div class="p16-slot">
+        <div class="pr-card " data-component="PullRequestCard" data-spec="PR 카드 / 열림" data-note="--radius-md · 앱은 조회만 (gh pr view / Gitea API 읽기 전용) · 60초마다 + 푸시 직후 + 창 포커스 시 갱신">
+          <div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#42</span><span class="pill success">열림</span><span class="spacer"></span><div class="icon-btn p16-mini" title="PR 상태 새로 고침" aria-label="PR 상태 새로 고침"><i data-lucide="refresh-cw" class="i12"></i></div><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p16-m c-success"><i data-lucide="circle-check"></i>체크 3/3</span><span class="p16-m c-success"><i data-lucide="circle-check"></i>승인 1</span></div>
+          <div class="pr-actions"><button class="btn sm secondary" data-spec="PR 수정 (PR-03)"><i data-lucide="pencil" class="i12"></i>PR 수정</button><button class="btn sm plain" data-spec="브라우저에서 열기">브라우저에서 열기</button></div>
+        </div></div></div>
+        <div class="p16-col"><span class="p16-label">초안</span><div class="p16-slot">
+        <div class="pr-card " data-component="PullRequestCard" data-spec="PR 카드 / 초안" data-note="--radius-md · 앱은 조회만 (gh pr view / Gitea API 읽기 전용) · 60초마다 + 푸시 직후 + 창 포커스 시 갱신">
+          <div class="pr-top"><i data-lucide="git-pull-request-draft" class="i14 c-secondary"></i><span class="num">#42</span><span class="pill">초안</span><span class="spacer"></span><div class="icon-btn p16-mini" title="PR 상태 새로 고침" aria-label="PR 상태 새로 고침"><i data-lucide="refresh-cw" class="i12"></i></div><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p16-m c-success"><i data-lucide="circle-check"></i>체크 3/3</span></div>
+          <div class="pr-actions"><button class="btn sm secondary"><i data-lucide="pencil" class="i12"></i>PR 수정</button><button class="btn sm plain">브라우저에서 열기</button></div>
+        </div></div></div>
+        <div class="p16-col"><span class="p16-label">체크 실패</span><div class="p16-slot">
+        <div class="pr-card " data-component="PullRequestCard" data-spec="PR 카드 / 체크 실패" data-note="--radius-md · 앱은 조회만 (gh pr view / Gitea API 읽기 전용) · 60초마다 + 푸시 직후 + 창 포커스 시 갱신">
+          <div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#42</span><span class="pill success">열림</span><span class="spacer"></span><div class="icon-btn p16-mini" title="PR 상태 새로 고침" aria-label="PR 상태 새로 고침"><i data-lucide="refresh-cw" class="i12"></i></div><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p16-m c-danger"><i data-lucide="octagon-alert"></i>체크 1/3 실패</span><span class="p16-m"><span class="dot"></span>리뷰 대기</span></div><div class="p16-pr-note c-danger"><i data-lucide="circle-x" class="i12"></i><span class="mono">test (ubuntu-latest)</span> 실패 · 3분 전</div>
+          <div class="pr-actions"><button class="btn sm secondary" data-spec="PR 수정 (PR-03)"><i data-lucide="pencil" class="i12"></i>PR 수정</button><button class="btn sm plain" data-spec="브라우저에서 열기">브라우저에서 열기</button></div>
+        </div></div></div>
+        <div class="p16-col"><span class="p16-label">리뷰 변경 요청</span><div class="p16-slot">
+        <div class="pr-card " data-component="PullRequestCard" data-spec="PR 카드 / 변경 요청" data-note="--radius-md · 앱은 조회만 (gh pr view / Gitea API 읽기 전용) · 60초마다 + 푸시 직후 + 창 포커스 시 갱신">
+          <div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#42</span><span class="pill success">열림</span><span class="spacer"></span><div class="icon-btn p16-mini" title="PR 상태 새로 고침" aria-label="PR 상태 새로 고침"><i data-lucide="refresh-cw" class="i12"></i></div><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p16-m c-success"><i data-lucide="circle-check"></i>체크 3/3</span><span class="p16-m c-warning"><i data-lucide="triangle-alert"></i>변경 요청 1</span></div><div class="p16-pr-note"><i data-lucide="triangle-alert" class="i12 c-warning"></i><span>@bomi · "에러 문구 i18n 키로"</span></div>
+          <div class="pr-actions"><button class="btn sm secondary" data-spec="PR 수정 (PR-03)"><i data-lucide="pencil" class="i12"></i>PR 수정</button><button class="btn sm plain" data-spec="브라우저에서 열기">브라우저에서 열기</button></div>
+        </div></div></div>
+        <div class="p16-col"><span class="p16-label">병합됨</span><div class="p16-slot">
+        <div class="pr-card " data-component="PullRequestCard" data-spec="PR 카드 / 병합됨" data-note="--radius-md · 앱은 조회만 (gh pr view / Gitea API 읽기 전용) · 60초마다 + 푸시 직후 + 창 포커스 시 갱신">
+          <div class="pr-top"><i data-lucide="git-merge" class="i14 c-accent"></i><span class="num">#42</span><span class="pill accent">병합됨</span><span class="spacer"></span><div class="icon-btn p16-mini" title="PR 상태 새로 고침" aria-label="PR 상태 새로 고침"><i data-lucide="refresh-cw" class="i12"></i></div><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p16-m c-success"><i data-lucide="circle-check"></i>체크 3/3</span><span class="p16-m c-success"><i data-lucide="circle-check"></i>승인 1</span></div><div class="p16-pr-note"><i data-lucide="git-merge" class="i12 c-accent"></i><span>main에 병합 · 10분 전</span></div>
+          <div class="pr-actions"><button class="btn sm plain">브라우저에서 열기</button></div>
+        </div></div></div>
+        <div class="p16-col"><span class="p16-label">닫힘 (병합 안 됨)</span><div class="p16-slot">
+        <div class="pr-card p16-dim-title" data-component="PullRequestCard" data-spec="PR 카드 / 닫힘" data-note="--radius-md · 앱은 조회만 (gh pr view / Gitea API 읽기 전용) · 60초마다 + 푸시 직후 + 창 포커스 시 갱신">
+          <div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-tertiary"></i><span class="num">#42</span><span class="pill p16-pill-muted">닫힘</span><span class="spacer"></span><div class="icon-btn p16-mini" title="PR 상태 새로 고침" aria-label="PR 상태 새로 고침"><i data-lucide="refresh-cw" class="i12"></i></div><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"></div>
+          <div class="pr-actions"><button class="btn sm secondary"><i data-lucide="git-pull-request-create-arrow" class="i12"></i>새 PR 만들기</button><button class="btn sm plain">브라우저에서 열기</button></div>
+        </div></div></div>
+        <div class="p16-col"><span class="p16-label">조회 실패</span><div class="p16-slot">
+        <div class="pr-card p16-err" data-component="PullRequestCard" data-spec="PR 카드 / 조회 실패" data-note="마지막으로 받은 값은 흐리게 유지 (P5) · 자동 재시도 60초">
+          <div class="pr-top"><i data-lucide="octagon-alert" class="i14 c-danger"></i><span class="c-danger">PR 상태를 가져오지 못했습니다</span><span class="spacer"></span><span class="host-pill">GitHub</span></div>
+          <div class="t-callout c-secondary">네트워크를 확인하고 다시 시도하세요. 마지막 확인 14:02 · <span class="mono">#42</span> 열림</div>
+          <div class="pr-actions"><button class="btn sm secondary"><i data-lucide="refresh-cw" class="i12"></i>다시 시도</button><button class="btn sm plain">브라우저에서 열기</button></div>
+        </div></div></div>
+        <div class="p16-col"><span class="p16-label">생성·수정 중 (스켈레톤)</span><div class="p16-slot">
+        <div class="pr-card p16-skel" data-component="PullRequestCard" data-spec="PR 카드 / 생성 중 (스켈레톤)" data-note="요청 전송 ~ Claude 결과에서 PR URL 수신(PR-07)까지. 스켈레톤 shimmer 1.6s, reduced-motion에서 정지">
+          <div class="pr-top"><span class="spinner"></span><span class="c-secondary">PR 만드는 중…</span><span class="spacer"></span><span class="host-pill">GitHub</span></div>
+          <div class="skeleton" style="width:86%"></div>
+          <div class="skeleton" style="width:54%"></div>
+          <div class="pr-meta"><span class="c-link">대화에서 보기</span><span class="c-tertiary">· Claude가 작업 중</span></div>
+        </div></div></div>
+        </div>
+      </div>
+      
+      <div class="notes">
+        <p><b>상황</b>: Git 패널 PR 카드의 상태 변형 (폭 320 패널 안, 카드 좌우 여백 8). 상태는 <b>아이콘 모양 + 캡슐 색</b> 두 가지로 구분 — 색만으로 구분하지 않음 (12장).</p>
+        <ul>
+          <li><b>열림</b>: <code>git-pull-request</code> + "열림" <code>--success</code>. 체크 <code>circle-check</code> 3/3, 리뷰 "승인 1".</li>
+          <li><b>초안</b>: <code>git-pull-request-draft</code> + "초안" <code>--text-secondary</code>. 리뷰 요약 숨김.</li>
+          <li><b>체크 실패</b>: <code>octagon-alert</code> "체크 1/3 실패"(<code>--danger</code>) + 실패한 job 이름 한 줄. 클릭 → 브라우저의 체크 페이지.</li>
+          <li><b>리뷰 변경 요청</b>: <code>triangle-alert</code> "변경 요청 1"(<code>--warning</code>) + 리뷰어·코멘트 첫 줄.</li>
+          <li><b>병합됨</b>: <code>git-merge</code> + "병합됨" <code>--accent</code>. [PR 수정] 숨김. 다음 푸시가 생기면 새 PR 만들기 영역으로 전환.</li>
+          <li><b>닫힘</b>: <code>git-pull-request</code>(<code>--text-tertiary</code>) + "닫힘". 제목 흐림, <code>[새 PR 만들기]</code> 제공.</li>
+          <li><b>조회 실패</b>: <code>octagon-alert</code> + 원인·다음 행동 문장 + 마지막 확인 시각. 이전 값을 "알 수 없음"으로 바꾸지 않고 시각과 함께 유지 (P5).</li>
+          <li><b>스켈레톤</b>: 요청 전송 ~ URL 수신. 12px 스피너 + shimmer 2줄 + [대화에서 보기].</li>
+        </ul>
+        <p><b>수치</b>: 카드 패딩 8 · 행 간격 6 · 반경 <code>--radius-md</code>(8, 패널 안 동심원) · 제목 13/18 600 · 메타 11.5 · 아이콘 12~14.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" data-title="16-C PR 수정" data-desc="PR-03. 열린 PR이 있으면 [PR 수정] 한 번으로 Claude가 기존 PR의 제목·본문을 갱신합니다. 새 PR을 만들지 않습니다.">
+
+    <div class="frame" data-name="16-07 커밋 추가 푸시 후 PR 수정" data-prd="PR-02, PR-03, PR-07" style="width:1440px;height:900px">
+      <div class="app p16-app no-review ">
+        <x-titlebar ahead="0" behind="0" hide-review></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="git" git="0"></x-activitybar>
+      <aside class="sidepanel p16-panel" data-component="GitPanel" data-note="L0 Window Glass · 폭 320px · PR 영역은 커밋 입력 위에 고정 (11.13 v0.2)">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        
+        <div class="pr-card " data-component="PullRequestCard" data-spec="PR 카드 / 수정 중" data-note="--radius-md · 앱은 조회만 (gh pr view / Gitea API 읽기 전용) · 60초마다 + 푸시 직후 + 창 포커스 시 갱신">
+          <div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#42</span><span class="pill success">열림</span><span class="spacer"></span><span class="spinner"></span><span class="c-secondary t-caption">갱신 중…</span><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p16-m" data-spec="체크 요약"><span class="spinner"></span>체크 1/3 진행 중</span><span class="p16-m"><span class="dot"></span>리뷰 대기</span></div><div class="p16-pr-hint" data-spec="본문 갱신 필요 힌트" data-note="PR 생성·마지막 수정 이후 푸시된 커밋 수. PR 수정 후 사라짐"><i data-lucide="git-commit-horizontal" class="i12"></i><span>새 커밋 2개 · 본문 갱신 필요</span></div>
+          <div class="pr-actions"><button class="btn sm secondary is-disabled"><i data-lucide="pencil" class="i12"></i>PR 수정</button><button class="btn sm plain">브라우저에서 열기</button></div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><span class="ph">메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary is-disabled"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-disabled" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+        <div class="sp-scroll p16-lists">
+          <div class="p16-empty-mini"><i data-lucide="circle-check" class="i14 c-success"></i>커밋할 변경 사항이 없습니다</div>
+          <div class="sp-section-head"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">최근 커밋</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-accent"></i><span class="ellipsis grow">[fix] 비밀번호 필드 autocomplete 지정</span><span class="p16-hash">c7d8e90</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-accent"></i><span class="ellipsis grow">[test] LoginForm 단위 테스트 추가</span><span class="p16-hash">b4f1d22</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 인증 오류 메시지 표시</span><span class="p16-hash">3b7e2c1</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] useAuth 훅 추가</span><span class="p16-hash">9d41a0f</span></div>
+        </div>
+      </aside>
+      <section class="chat running" data-component="ChatPanel" data-note="가운데 떠 있는 패널 · 본문 최대 760px · 작업 중 Claude Glow">
+        <div class="chat-header scrolled">
+          <span class="title">로그인 폼 컴포넌트 구현</span>
+          <span class="pill" data-spec="MCP 상태 캡슐 (CH-17)"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+          <div class="tb-group"><div class="icon-btn " title="대화 목록 ⌘⇧H" aria-label="대화 목록 ⌘⇧H"><i data-lucide="messages-square" class="i14"></i></div><div class="icon-btn " title="새 대화 ⌘N" aria-label="새 대화 ⌘N"><i data-lucide="message-square-plus" class="i14"></i></div></div>
+        </div>
+        <div class="messages bottom">
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="md"><p>테스트를 추가하고 비밀번호 필드에 <code>autocomplete</code>를 지정했습니다. 두 커밋 모두 푸시했습니다.</p></div>
+            <div class="turn-summary"><div class="turn-head"><i data-lucide="git-compare" class="i14"></i><span class="ttl">이 턴에서 파일 2개 변경</span><span class="stat"><span class="c-success">+48</span> <span class="c-danger">−1</span></span><span class="spacer"></span><span class="t-caption c-tertiary">체크포인트 15:20</span></div></div>
+          </div>
+          <div class="msg-user p16-auto" data-component="AutoRequestMessage" data-spec="자동 생성 요청 / PR 수정 (PR-03)" data-note="사용자 메시지와 같은 블록 + sparkles 캡슐. 요약 표시, 원문은 펼쳐서 확인. 전송 뒤에는 일반 사용자 메시지와 동일하게 되감기(CH-13) 가능">
+            <div class="p16-auto-head"><span class="pill accent" data-spec="자동 생성 캡슐"><i data-lucide="sparkles" class="i12"></i>자동 생성 요청</span><span class="c-tertiary t-caption">Git 패널 · PR 수정</span></div>
+            <p class="p16-auto-body">기존 PR #42의 제목·본문을 갱신해 주세요. 새 PR은 만들지 말고, 리뷰어가 체크한 항목과 코멘트 링크는 유지하세요.</p>
+            <div class="p16-req" data-spec="구조화 요청 요약" data-note="앱이 채운 필드. 값은 mono · 키 88px 고정 열"><span class="k">대상</span><span class="v"><span class="host-pill">GitHub</span> #42 · [feat] 로그인 폼 컴포넌트 추가</span><span class="k">새 커밋</span><span class="v">2개 · b4f1d22 c7d8e90</span><span class="k">갱신</span><span class="v">제목 · 본문 (base·담당자·라벨 유지)</span><span class="k">템플릿</span><span class="v">.github/PULL_REQUEST_TEMPLATE.md</span><span class="k">규칙</span><span class="v">CLAUDE.md · PR 작성 규칙</span></div>
+            <div class="p16-raw"><i data-lucide="chevron-right" class="i12"></i>요청 원문 보기 <span class="c-tertiary">· PR 수정 · 9필드</span></div>
+          </div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="md"><p>현재 본문을 읽고 새 커밋 2개(테스트, autocomplete 수정)를 반영하겠습니다.</p></div>
+            
+            <div class="tool r2" data-component="ToolCard" data-spec="도구 카드 / 현재 본문 조회">
+              <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">gh pr view 42 --json title,body</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-right" class="chev"></i></div>
+            </div>
+            
+            <div class="tool r1" data-component="ToolCard" data-spec="도구 카드 / Write (PR 본문 임시 파일)">
+              <div class="tool-head"><i data-lucide="file-plus" class="i14"></i><span class="tname">Write</span><span class="target">/tmp/claude/pr-body-42.md</span><span class="stat c-success">+44 −31</span><i data-lucide="chevron-right" class="chev"></i></div>
+            </div>
+            
+            <div class="tool r2" data-component="ToolCard" data-spec="도구 카드 / gh pr edit 실행 중">
+              <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">gh pr edit 42 --title "[feat] 로그인 폼 컴포넌트 추가" --body-file /tmp/claude/pr-body-42.md</span><span class="spinner"></span><i data-lucide="chevron-right" class="chev"></i></div>
+            </div>
+          </div></div>
+        <div class="composer-wrap" data-component="Composer"><div class="progress-line" data-spec="진행 상태 줄 (6.3)"><span class="pulse"><i></i><i></i><i></i></span><span>Bash 실행 중</span><span class="mono c-tertiary">gh pr edit 42</span><span class="elapsed">00:04</span></div>
+          <div class="composer">
+            <div class="field"><span class="ph">메시지를 입력하세요. <span class="mono">/</span> 스킬, <span class="mono">@</span> 파일</span></div>
+            <div class="composer-actions">
+              <div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip"></i></div>
+              <div class="icon-btn md" title="스킬 (/)" aria-label="스킬 (/)"><i data-lucide="slash"></i></div>
+              <div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션 (@)"><i data-lucide="at-sign"></i></div>
+              <div class="spacer"></div><span class="queue">Esc 로 중단</span><button class="send-btn stop" title="중단 (Esc)" aria-label="중단"><span class="sq"></span></button>
+            </div>
+          </div>
+          <div class="configbar" data-component="ConfigBar">
+            <span class="cfg"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg"><i data-lucide="signal"></i>high<i data-lucide="chevron-down"></i></span>
+            <span class="cfg"><i data-lucide="brain"></i>Thinking<i data-lucide="lock"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg" data-spec="권한 모드 (CF-04)"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="spacer"></span>
+            <span class="cfg"><span class="ctx-gauge" style="--p:0.24"></span>ctx 24%</span>
+          </div>
+        </div>
+      </section>
+          
+        </div>
+        <x-statusbar ></x-statusbar>
+      </div>
+      <span class="pin" style="left:34px;top:159px">1</span><span class="pin" style="left:34px;top:186px">2</span><span class="pin" style="left:539px;top:325px">3</span><span class="pin" style="left:539px;top:673px">4</span>
+      <div class="notes">
+        <p><b>상황</b>: PR #42가 열린 상태에서 커밋 2개를 더 푸시. 카드에 <b>"새 커밋 2개 · 본문 갱신 필요"</b> 힌트(<code>--accent-subtle</code>)가 붙고, 사용자가 [PR 수정]을 누름 (PR-03).</p>
+        <p><span class="pin-ref">1</span><b>힌트</b>: PR 생성·마지막 수정 이후 푸시된 커밋 수. 조건: 새 커밋 ≥ 1. [PR 수정] 성공 후 사라짐.</p>
+        <p><span class="pin-ref">2</span>[PR 수정]은 <b>시트 없이 바로</b> 요청 (base·담당자는 이미 정해져 있음 → 1클릭). 요청 중에는 버튼 비활성 + 카드 상단 "갱신 중…" 스피너. 기존 값은 그대로 표시(스켈레톤 아님).</p>
+        <p><span class="pin-ref">3</span><b>자동 생성 요청 / 수정</b>: "기존 PR #42의 제목·본문을 갱신" + 새 커밋 목록 + 유지 조건. 필드: <code>action=edit</code>, <code>number=42</code>, <code>host</code>, <code>new_commits</code>, <code>template_path</code>, <code>user_rules</code>, <code>preserve</code>(체크된 체크리스트, 리뷰 코멘트 링크), <code>output</code>(URL).</p>
+        <p><span class="pin-ref">4</span>Claude: <code>gh pr view 42 --json title,body</code>(현재 본문) → Write 새 본문 → <code>gh pr edit 42 --body-file …</code>. 기본 모드면 edit에도 R2 승인 카드가 뜸 (16-04와 동일, 여기서는 "이 대화에서 항상 허용" 이후 상태).</p>
+        <p><b>다음 상태</b>: 완료 → 카드 힌트 제거, 체크 재실행 표시. 대화 턴 요약 "PR #42 수정함".</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" data-title="16-D Gitea · 인증 · 호스트 판별" data-desc="PR-01, PR-06. Gitea는 <code>tea</code> CLI 또는 Gitea MCP로 같은 흐름을 따릅니다. 인증이 없거나 호스트를 모르면 카드 자리에 원인과 다음 행동을 안내합니다.">
+
+    <div class="frame" data-name="16-08 Gitea 원격 · MCP로 PR 만들기" data-prd="PR-01, PR-03, PR-04, PR-07, CH-17" style="width:1440px;height:900px">
+      <div class="app p16-app no-review ">
+        <x-titlebar ahead="0" behind="0" hide-review></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="git" git="0"></x-activitybar>
+      <aside class="sidepanel p16-panel" data-component="GitPanel" data-note="L0 Window Glass · 폭 320px · PR 영역은 커밋 입력 위에 고정 (11.13 v0.2)">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        
+        <div class="pr-card " data-component="PullRequestCard" data-spec="PR 카드 / Gitea 열림" data-note="--radius-md · 앱은 조회만 (gh pr view / Gitea API 읽기 전용) · 60초마다 + 푸시 직후 + 창 포커스 시 갱신">
+          <div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#17</span><span class="pill success">열림</span><span class="spacer"></span><div class="icon-btn p16-mini" title="PR 상태 새로 고침" aria-label="PR 상태 새로 고침"><i data-lucide="refresh-cw" class="i12"></i></div><span class="host-pill">Gitea</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p16-m" data-spec="체크 요약"><span class="spinner"></span>체크 1/3 진행 중</span><span class="p16-m"><span class="dot"></span>리뷰 대기</span></div>
+          <div class="pr-actions"><button class="btn sm secondary" data-spec="PR 수정 (PR-03)"><i data-lucide="pencil" class="i12"></i>PR 수정</button><button class="btn sm plain" data-spec="브라우저에서 열기">브라우저에서 열기</button></div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><span class="ph">메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary is-disabled"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-disabled" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+        <div class="sp-scroll p16-lists">
+          <div class="p16-empty-mini"><i data-lucide="circle-check" class="i14 c-success"></i>커밋할 변경 사항이 없습니다</div>
+          <div class="sp-section-head" data-spec="섹션 헤더 · 최근 커밋 (GT-10)"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">최근 커밋</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 인증 오류 메시지 표시</span><span class="p16-hash">3b7e2c1</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] useAuth 훅 추가</span><span class="p16-hash">9d41a0f</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 로그인 폼 컴포넌트 추가</span><span class="p16-hash">a1b2c3d</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-tertiary"></i><span class="ellipsis grow c-secondary">[chore] Vite 설정 정리</span><span class="p16-hash">5e0f9aa</span></div>
+        </div>
+      </aside>
+      <section class="chat" data-component="ChatPanel" data-note="가운데 떠 있는 패널 · 본문 최대 760px · 작업 중 Claude Glow">
+        <div class="chat-header scrolled">
+          <span class="title">로그인 폼 컴포넌트 구현</span>
+          <span class="pill" data-spec="MCP 상태 캡슐 (CH-17)"><i data-lucide="plug" class="i12"></i>MCP 3</span>
+          <div class="tb-group"><div class="icon-btn " title="대화 목록 ⌘⇧H" aria-label="대화 목록 ⌘⇧H"><i data-lucide="messages-square" class="i14"></i></div><div class="icon-btn " title="새 대화 ⌘N" aria-label="새 대화 ⌘N"><i data-lucide="message-square-plus" class="i14"></i></div></div>
+        </div>
+        <div class="messages bottom">
+          <div class="msg-user">에러 메시지 문구를 시안과 맞추고 타입 검사까지 돌려줘.</div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="tool-line"><i data-lucide="file-pen-line"></i>파일 2개 수정 · <span class="mono">LoginForm.tsx, useAuth.mts</span><i data-lucide="chevron-right" class="i12"></i></div>
+            <div class="md"><p>문구를 시안과 맞췄고 <code>npm run typecheck</code>가 통과했습니다.</p></div>
+          </div>
+          <div class="msg-user p16-auto" data-component="AutoRequestMessage" data-spec="자동 생성 요청 / Gitea" data-note="사용자 메시지와 같은 블록 + sparkles 캡슐. 요약 표시, 원문은 펼쳐서 확인. 전송 뒤에는 일반 사용자 메시지와 동일하게 되감기(CH-13) 가능">
+            <div class="p16-auto-head"><span class="pill accent" data-spec="자동 생성 캡슐"><i data-lucide="sparkles" class="i12"></i>자동 생성 요청</span><span class="c-tertiary t-caption">Git 패널 · PR 만들기</span></div>
+            <p class="p16-auto-body">현재 브랜치로 Gitea PR을 만들어 주세요. 이미 열린 PR이 있으면 새로 만들지 말고 그 PR을 수정하세요.</p>
+            <div class="p16-req" data-spec="구조화 요청 요약" data-note="앱이 채운 필드. 값은 mono · 키 88px 고정 열"><span class="k">호스트</span><span class="v"><span class="host-pill">Gitea</span> git.company.com/jay/my-app</span><span class="k">head → base</span><span class="v">feat/login-form → main</span><span class="k">옵션</span><span class="v">초안 아님 · 담당자 @me (jay)</span><span class="k">템플릿</span><span class="v">.gitea/PULL_REQUEST_TEMPLATE.md</span><span class="k">도구</span><span class="v">Gitea MCP 우선 · 없으면 tea</span></div>
+            <div class="p16-raw"><i data-lucide="chevron-right" class="i12"></i>요청 원문 보기 <span class="c-tertiary">· PR 만들기 · 12필드</span></div>
+          </div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="tool-line"><i data-lucide="file-search"></i>파일 2개 읽음 · <span class="mono">.gitea/PULL_REQUEST_TEMPLATE.md, CLAUDE.md</span><i data-lucide="chevron-right" class="i12"></i></div>
+            <div class="tool r2" data-spec="도구 카드 / MCP 기존 PR 조회"><div class="tool-head"><i data-lucide="plug" class="i14"></i><span class="tname">list_pull_requests</span><span class="pill">gitea</span><span class="target">state=open · head=feat/login-form</span><span class="t-caption c-tertiary">PR 없음</span><i data-lucide="chevron-right" class="chev"></i></div></div>
+            
+            <div class="tool r2" data-component="ToolCard" data-spec="도구 카드 / MCP (Gitea)" data-note="plug 아이콘 + 서버 캡슐 + 도구명(mcp__gitea__ 접두 제거) · 인자는 JSON">
+              <div class="tool-head"><i data-lucide="plug" class="i14"></i><span class="tname">pull_request_write</span><span class="pill">gitea</span><span class="target"></span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-down" class="chev"></i></div>
+              <div class="tool-body"><div class="bash-out"><span class="c-tertiary">{</span>
+  <span class="s">"method"</span>: <span class="s">"create"</span>, <span class="s">"owner"</span>: <span class="s">"jay"</span>, <span class="s">"repo"</span>: <span class="s">"my-app"</span>,
+  <span class="s">"head"</span>: <span class="s">"feat/login-form"</span>, <span class="s">"base"</span>: <span class="s">"main"</span>,
+  <span class="s">"title"</span>: <span class="s">"[feat] 로그인 폼 컴포넌트 추가"</span>,
+  <span class="s">"assignees"</span>: [<span class="s">"jay"</span>], <span class="s">"body"</span>: <span class="s">"## 변경 사항 요약\n…"</span>
+<span class="c-tertiary">}</span>  <span class="c-tertiary">→</span> https://git.company.com/jay/my-app/pulls/17</div></div>
+            </div>
+            <div class="md"><p>Gitea에 PR을 만들었습니다: <a class="c-link p16-url">git.company.com/jay/my-app/pulls/17</a></p></div>
+          </div></div>
+        <div class="composer-wrap" data-component="Composer">
+          <div class="composer">
+            <div class="field"><span class="ph">메시지를 입력하세요. <span class="mono">/</span> 스킬, <span class="mono">@</span> 파일</span></div>
+            <div class="composer-actions">
+              <div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip"></i></div>
+              <div class="icon-btn md" title="스킬 (/)" aria-label="스킬 (/)"><i data-lucide="slash"></i></div>
+              <div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션 (@)"><i data-lucide="at-sign"></i></div>
+              <div class="spacer"></div><button class="send-btn is-disabled" title="전송 ⏎" aria-label="전송"><i data-lucide="arrow-up"></i></button>
+            </div>
+          </div>
+          <div class="configbar" data-component="ConfigBar">
+            <span class="cfg"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg"><i data-lucide="signal"></i>high<i data-lucide="chevron-down"></i></span>
+            <span class="cfg"><i data-lucide="brain"></i>Thinking<i data-lucide="lock"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg" data-spec="권한 모드 (CF-04)"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="spacer"></span>
+            <span class="cfg"><span class="ctx-gauge" style="--p:0.24"></span>ctx 24%</span>
+          </div>
+        </div>
+      </section>
+          
+        </div>
+        <x-statusbar ></x-statusbar>
+      </div>
+      <span class="pin" style="left:358px;top:83px">1</span><span class="pin" style="left:551px;top:279px">2</span><span class="pin" style="left:539px;top:529px">3</span>
+      <div class="notes">
+        <p><b>상황</b>: <code>origin</code> = <code>git@git.company.com:jay/my-app.git</code>, 설정에 Gitea 도메인으로 등록됨 (16-10). 흐름은 GitHub와 같고 <b>호스트 캡슐·템플릿 경로·도구</b>만 다릅니다.</p>
+        <p><span class="pin-ref">1</span>호스트 캡슐 "Gitea" (글자 캡슐, 로고 없음). PR 번호는 Gitea의 <code>pulls/17</code>.</p>
+        <p><span class="pin-ref">2</span>요청 필드 차이: <code>host=gitea</code>, <code>base_url=https://git.company.com</code>, <code>template_path=.gitea/PULL_REQUEST_TEMPLATE.md</code>, <code>tool</code>: "Gitea MCP가 연결되어 있으면 MCP, 없으면 <code>tea pulls create</code>". 담당자 <code>@me</code>는 Gitea 사용자명(<code>jay</code>)으로 풀어서 전달.</p>
+        <p><span class="pin-ref">3</span><b>MCP 도구 카드</b>: <code>plug</code> + 도구명 <code>pull_request_write</code> + 서버 캡슐 "gitea" (원래 이름 <code>mcp__gitea__pull_request_write</code>). R2 — 인자 JSON을 펼쳐 보여줌. 결과의 URL로 카드 갱신(PR-07).</p>
+        <ul>
+          <li><code>tea</code> 경로: Bash 카드 <code>tea pulls create --base main --head feat/login-form --title … --description "$(cat …)" --assignees jay</code>.</li>
+          <li>앱의 상태 조회는 Gitea REST <code>GET /repos/{owner}/{repo}/pulls?state=open</code>을 <b>tea 설정 또는 MCP 서버에 위임</b>해 읽기 전용으로 수행. 앱은 토큰을 저장하지 않음 (PR-06).</li>
+          <li>대화 헤더 MCP 캡슐이 "MCP 3"(gitea 포함).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="16-09 인증 없음 → 터미널에서 로그인" data-prd="PR-06" style="width:760px;height:470px">
+      <div class="cmp p16-pair">
+        <div class="p16-col"><span class="p16-label">GitHub · gh 로그인 없음</span><div class="p16-slot">
+          <aside class="sidepanel p16-panel" data-component="GitPanel">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        <div class="notice info p16-notice p16-pr-notice" data-component="PullRequestArea" data-spec="PR 영역 / 인증 없음 (PR-06)" data-note="카드 자리에 표시 · 로그인 후 창 포커스 때 자동 재조회"><i data-lucide="info" class="i14"></i>
+          <div class="col-flex p16-gap-sm">
+            <span><b>gh 로그인이 필요합니다.</b></span>
+            <span class="c-secondary">터미널에서 <code class="p16-code">gh auth login</code>을 실행하세요.</span>
+            <div class="row-flex"><button class="btn sm secondary"><i data-lucide="square-terminal" class="i12"></i>터미널 열기</button><span class="spacer"></span><span class="host-pill">GitHub</span></div>
+          </div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><span class="ph">메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary is-disabled"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-disabled" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+          </aside></div></div>
+        <div class="p16-col"><span class="p16-label">Gitea · tea 로그인·MCP 없음</span><div class="p16-slot">
+          <aside class="sidepanel p16-panel" data-component="GitPanel">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        <div class="notice info p16-notice p16-pr-notice" data-component="PullRequestArea" data-spec="PR 영역 / 인증 없음 (PR-06)" data-note="카드 자리에 표시 · 로그인 후 창 포커스 때 자동 재조회"><i data-lucide="info" class="i14"></i>
+          <div class="col-flex p16-gap-sm">
+            <span><b>tea 로그인 또는 Gitea MCP 설정이 필요합니다.</b></span>
+            <span class="c-secondary">터미널에서 <code class="p16-code">tea login add</code>를 실행하거나 <code class="p16-code">.mcp.json</code>에 Gitea 서버를 추가하세요.</span>
+            <div class="row-flex"><button class="btn sm secondary"><i data-lucide="square-terminal" class="i12"></i>터미널 열기</button><span class="spacer"></span><span class="host-pill">Gitea</span></div>
+          </div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><span class="ph">메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary is-disabled"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-disabled" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+          </aside></div></div>
+      </div>
+      <span class="pin" style="left:28px;top:81px">1</span><span class="pin" style="left:342px;top:81px">2</span>
+      <div class="notes">
+        <p><b>상황</b>: PR 조회 단계에서 인증이 없다고 판단. GitHub: <code>gh auth status</code> 종료 코드 ≠ 0 · Gitea: <code>tea login list</code> 비어 있음 <b>그리고</b> 연결된 Gitea MCP 서버 없음. <code>gh</code>·<code>tea</code> 미설치도 같은 자리에서 "설치가 필요합니다"로 안내.</p>
+        <p><span class="pin-ref">1</span><b>info 안내</b> (카드 자리, 오류 아님): 제목 한 문장 + 다음 행동 + <code>[터미널 열기]</code>. 터미널 열기 = 하단 패널 터미널 탭을 열고 명령을 <b>입력만</b> 해 둠(실행은 사용자 ⏎) — 브라우저 로그인 흐름을 사용자가 직접 진행.</p>
+        <p><span class="pin-ref">2</span>Gitea 변형: 두 경로(tea / MCP) 중 하나만 있으면 됨을 한 문장에.</p>
+        <ul>
+          <li><b>앱은 토큰을 받거나 입력받지 않습니다</b> (PR-06). 입력 필드를 두지 않는 것이 의도.</li>
+          <li>로그인 후: 창 포커스 · 터미널 명령 종료 시 자동 재조회 → 16-01 상태.</li>
+          <li>커밋·푸시는 인증과 무관하게 계속 사용 가능(SSH/credential helper).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="16-10 호스트 판별 불가 → Gitea로 등록" data-prd="PR-01, ST" style="width:1160px;height:470px">
+      <div class="cmp p16-pair">
+        <div class="p16-col"><span class="p16-label">① 판별 불가 · 질문</span><div class="p16-slot">
+          <aside class="sidepanel p16-panel" data-component="GitPanel">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        <div class="notice info p16-notice p16-pr-notice" data-component="PullRequestArea" data-spec="PR 영역 / 호스트 판별 불가 (PR-01)" data-note="github.com·GHE가 아니고 등록된 Gitea 도메인도 아닐 때"><i data-lucide="info" class="i14"></i>
+          <div class="col-flex p16-gap-sm">
+            <span><b><span class="mono">git.company.com</span>을 Gitea로 등록할까요?</b></span>
+            <span class="c-secondary">등록하면 이 원격에서 PR을 만들고 상태를 볼 수 있습니다.</span>
+            <div class="row-flex"><button class="btn sm secondary">Gitea로 등록</button><button class="btn sm plain">무시</button></div>
+          </div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><span class="ph">메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary is-disabled"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-disabled" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+          </aside></div></div>
+        <div class="p16-col"><span class="p16-label">② [Gitea로 등록] 후</span><div class="p16-slot">
+          <aside class="sidepanel p16-panel" data-component="GitPanel">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        <div class="toast glass-l3 p16-toast p16-toast-top" data-spec="등록 완료 토스트"><i data-lucide="circle-check" class="c-success"></i><span class="grow">Gitea로 등록함</span><button class="btn sm plain">설정 열기</button></div>
+        <div class="p16-pr-area" data-component="PullRequestArea" data-spec="PR 영역 / PR 없음 (PR-02, PR-03)">
+          <div class="p16-pr-cta">
+            <button class="btn secondary" data-spec="PR 만들기 버튼" data-note="Secondary · 아이콘 git-pull-request-create-arrow · 클릭 → 확인 시트 (PR-05)"><i data-lucide="git-pull-request-create-arrow" class="i14"></i>PR 만들기</button>
+            <span class="host-pill" data-spec="호스트 캡슐 (PR-01)" data-note="원격 URL로 판별한 호스트 · 브랜드 로고 금지, 글자 캡슐">Gitea</span>
+          </div>
+          <div class="p16-pr-sub mono">feat/login-form → main · 커밋 3개</div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><span class="ph">메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary is-disabled"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-disabled" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+          </aside></div></div>
+        <div class="p16-col p16-col-wide"><span class="p16-label">③ 설정 › Git 호스트</span>
+        <div class="form-group p16-settings" data-spec="설정 › Git 호스트" data-note="설정 화면 Git 섹션의 목록. 등록·삭제·종류 변경">
+          <div class="form-row"><div class="label"><span class="t-headline">Git 호스트</span><span class="hint">자체 호스팅 도메인을 GitHub Enterprise 또는 Gitea로 지정합니다.</span></div></div>
+          <div class="form-row"><span class="mono grow">github.com</span><span class="c-tertiary t-callout">기본</span><span class="host-pill">GitHub</span></div>
+          <div class="form-row"><span class="mono grow">git.company.com</span><span class="select">Gitea<i data-lucide="chevron-down"></i></span><div class="icon-btn " title="등록 삭제" aria-label="등록 삭제"><i data-lucide="trash-2" class="i14"></i></div></div>
+        </div></div>
+      </div>
+      <span class="pin" style="left:28px;top:81px">1</span><span class="pin" style="left:350px;top:81px">2</span><span class="pin" style="left:686px;top:47px">3</span>
+      <div class="notes">
+        <p><b>상황</b>: <code>origin</code> 호스트가 <code>github.com</code>도, 설정에 등록된 도메인도 아님 (PR-01). 앱은 추측하지 않고 한 번 묻습니다.</p>
+        <p><span class="pin-ref">1</span><b>질문</b>: "<code>git.company.com</code>을 Gitea로 등록할까요?" <code>[Gitea로 등록]</code>(Secondary) <code>[무시]</code>(Plain). 무시 = 이 저장소에서 PR 영역 숨김(설정에서 되돌림).</p>
+        <p><span class="pin-ref">2</span>등록 후 즉시 PR 영역이 Gitea 캡슐로 바뀌고 토스트 "Gitea로 등록함 [설정 열기]".</p>
+        <p><span class="pin-ref">3</span><b>설정 연결</b>: 설정 › Git 호스트 목록. GitHub Enterprise 도메인도 여기서 등록 (종류 선택: GitHub / Gitea).</p>
+        <ul><li>선택적 자동 감지(<code>/api/v1/version</code> 응답)는 하지 않음 — 네트워크 요청 없이 사용자 확인만.</li><li>GitLab 등 미지원 호스트는 "이 호스트는 PR 기능을 지원하지 않습니다" 한 줄 + [무시].</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" data-title="16-E 흐름 단축 · 대기열" data-desc="D7: 요청은 메인 대화로 들어가며, 대화가 실행 중이면 큐에 넣습니다. G2: 커밋 → 푸시 → PR 요청을 분할 메뉴 하나로 3클릭 이내.">
+
+    <div class="frame" data-name="16-11 대화 실행 중 PR 요청 → 대기열" data-prd="PR-03, CH-06, D7" style="width:1440px;height:900px">
+      <div class="app p16-app no-review ">
+        <x-titlebar ahead="0" behind="0" hide-review></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="git" git="0"></x-activitybar>
+      <aside class="sidepanel p16-panel" data-component="GitPanel" data-note="L0 Window Glass · 폭 320px · PR 영역은 커밋 입력 위에 고정 (11.13 v0.2)">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        
+        <div class="p16-pr-area" data-component="PullRequestArea" data-spec="PR 영역 / 대기 중">
+          <div class="p16-pr-cta">
+            <button class="btn secondary is-disabled"><i data-lucide="git-pull-request-create-arrow" class="i14"></i>PR 만들기 대기 중</button>
+            <span class="host-pill">GitHub</span>
+          </div>
+          <div class="p16-pr-sub">대기 1 · 현재 턴이 끝나면 요청 <span class="c-link">취소</span></div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><span class="ph">메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary is-disabled"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-disabled" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+        <div class="sp-scroll p16-lists">
+          <div class="p16-empty-mini"><i data-lucide="circle-check" class="i14 c-success"></i>커밋할 변경 사항이 없습니다</div>
+          <div class="sp-section-head" data-spec="섹션 헤더 · 최근 커밋 (GT-10)"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">최근 커밋</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 인증 오류 메시지 표시</span><span class="p16-hash">3b7e2c1</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] useAuth 훅 추가</span><span class="p16-hash">9d41a0f</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 로그인 폼 컴포넌트 추가</span><span class="p16-hash">a1b2c3d</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-tertiary"></i><span class="ellipsis grow c-secondary">[chore] Vite 설정 정리</span><span class="p16-hash">5e0f9aa</span></div>
+        </div>
+      </aside>
+      <section class="chat running p16-queue-pad" data-component="ChatPanel" data-note="가운데 떠 있는 패널 · 본문 최대 760px · 작업 중 Claude Glow">
+        <div class="chat-header scrolled">
+          <span class="title">로그인 폼 컴포넌트 구현</span>
+          <span class="pill" data-spec="MCP 상태 캡슐 (CH-17)"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+          <div class="tb-group"><div class="icon-btn " title="대화 목록 ⌘⇧H" aria-label="대화 목록 ⌘⇧H"><i data-lucide="messages-square" class="i14"></i></div><div class="icon-btn " title="새 대화 ⌘N" aria-label="새 대화 ⌘N"><i data-lucide="message-square-plus" class="i14"></i></div></div>
+        </div>
+        <div class="messages bottom">
+          <div class="msg-user">에러 메시지 문구를 시안과 맞추고 타입 검사까지 돌려줘.</div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="tool-line"><i data-lucide="file-pen-line"></i>파일 2개 수정 · <span class="mono">LoginForm.tsx, useAuth.mts</span><i data-lucide="chevron-right" class="i12"></i></div>
+            <div class="md"><p>문구를 시안과 맞췄고 <code>npm run typecheck</code>가 통과했습니다.</p></div>
+          </div>
+          <div class="msg-user">로그인 성공 후 대시보드로 이동하는 라우팅도 추가해줘.</div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="tool-line"><i data-lucide="file-search"></i>파일 3개 읽음 · <span class="mono">App.tsx, routes.tsx, …</span><i data-lucide="chevron-right" class="i12"></i></div>
+            <div class="tool r1"><div class="tool-head"><i data-lucide="file-pen-line" class="i14"></i><span class="tname">Edit</span><span class="target">src/App.tsx</span><span class="stat"><span class="c-success">+6</span> <span class="c-danger">−1</span></span><i data-lucide="chevron-right" class="chev"></i></div></div>
+            
+            <div class="tool r2" data-component="ToolCard" data-spec="도구 카드 / Bash">
+              <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">npm run typecheck</span><span class="spinner"></span><i data-lucide="chevron-right" class="chev"></i></div>
+            </div>
+            <div class="md"><p>라우팅을 추가했고 타입 검사를 실행하고 있습니다<span class="stream-caret"></span></p></div>
+          </div></div>
+        <div class="composer-wrap" data-component="Composer"><div class="progress-line" data-spec="진행 상태 줄 (6.3)"><span class="pulse"><i></i><i></i><i></i></span><span>Bash 실행 중</span><span class="mono c-tertiary">npm run typecheck</span><span class="elapsed">00:11</span></div>
+          <div class="p16-queued" data-component="QueuedRequest" data-spec="대기 중인 요청 (CH-06, D7)" data-note="입력창 위 떠 있는 줄 · 턴 종료 시 자동 전송 · x로 취소">
+            <span class="pill accent"><i data-lucide="sparkles" class="i12"></i>자동 생성 요청</span><span class="grow ellipsis">PR 만들기 · feat/login-form → main</span><span class="t-caption c-tertiary">현재 턴이 끝나면 전송</span><div class="icon-btn " title="대기 취소" aria-label="대기 취소"><i data-lucide="x" class="i12"></i></div>
+          </div>
+          <div class="composer">
+            <div class="field"><span class="ph">메시지를 입력하세요. <span class="mono">/</span> 스킬, <span class="mono">@</span> 파일</span></div>
+            <div class="composer-actions">
+              <div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip"></i></div>
+              <div class="icon-btn md" title="스킬 (/)" aria-label="스킬 (/)"><i data-lucide="slash"></i></div>
+              <div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션 (@)"><i data-lucide="at-sign"></i></div>
+              <div class="spacer"></div><span class="queue">대기 1 · PR 만들기 요청</span><button class="send-btn stop" title="중단 (Esc)" aria-label="중단"><span class="sq"></span></button>
+            </div>
+          </div>
+          <div class="configbar" data-component="ConfigBar">
+            <span class="cfg"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg"><i data-lucide="signal"></i>high<i data-lucide="chevron-down"></i></span>
+            <span class="cfg"><i data-lucide="brain"></i>Thinking<i data-lucide="lock"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg" data-spec="권한 모드 (CF-04)"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="spacer"></span>
+            <span class="cfg"><span class="ctx-gauge" style="--p:0.24"></span>ctx 24%</span>
+          </div>
+        </div>
+      </section>
+          
+        </div>
+        <x-statusbar ></x-statusbar>
+      </div>
+      <span class="pin" style="left:26px;top:79px">1</span><span class="pin" style="left:499px;top:713px">2</span><span class="pin" style="left:1112px;top:799px">3</span>
+      <div class="notes">
+        <p><b>상황</b>: Claude가 다른 작업(라우팅 추가)을 실행 중일 때 [PR 만들기] → 시트에서 요청. PR 요청은 <b>메인 대화</b>로 가므로(D7) 현재 턴을 끊지 않고 <b>대기열</b>에 넣습니다.</p>
+        <p><span class="pin-ref">1</span>시트의 Primary 문구가 "대기열에 추가"로 바뀐 뒤 닫힘. PR 영역: 버튼 비활성 "PR 만들기 대기 중" + "대기 1 · 현재 턴이 끝나면 요청 [취소]".</p>
+        <p><span class="pin-ref">2</span><b>대기 줄</b>: 입력창 바로 위, <code>sparkles</code> 캡슐 + "PR 만들기 · head → base" + "현재 턴이 끝나면 전송" + x(대기 취소).</p>
+        <p><span class="pin-ref">3</span>입력창 오른쪽 큐 표시 "대기 1 · PR 만들기 요청" (CH-06과 같은 자리).</p>
+        <ul>
+          <li>턴 종료 시 커밋 목록·diff 요약을 <b>전송 시점에 다시 계산</b>(라우팅 변경이 커밋되지 않았다면 포함되지 않음 → 요청 메시지에 "커밋 안 된 변경 1개는 포함되지 않음" 한 줄).</li>
+          <li>턴이 오류·중단으로 끝나면 자동 전송하지 않고 대기 줄에 <code>[지금 보내기]</code> 표시.</li>
+          <li>사용자가 입력한 일반 메시지도 대기 중이면 순서는 입력 순서 그대로.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="frame" data-name="16-12 커밋 · 푸시 · PR 한 번에 (분할 메뉴)" data-prd="PR-03, PR-05, GT-06, GT-07, G2" style="width:700px;height:470px">
+      <div class="cmp p16-pair p16-flush-pair">
+        <div class="p16-slot p16-slot-tall">
+          <aside class="sidepanel p16-panel" data-component="GitPanel">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        <div class="p16-pr-area" data-component="PullRequestArea" data-spec="PR 영역 / PR 없음 (PR-02, PR-03)">
+          <div class="p16-pr-cta">
+            <button class="btn secondary" data-spec="PR 만들기 버튼" data-note="Secondary · 아이콘 git-pull-request-create-arrow · 클릭 → 확인 시트 (PR-05)"><i data-lucide="git-pull-request-create-arrow" class="i14"></i>PR 만들기</button>
+            <span class="host-pill" data-spec="호스트 캡슐 (PR-01)" data-note="원격 URL로 판별한 호스트 · 브랜드 로고 금지, 글자 캡슐">GitHub</span>
+          </div>
+          <div class="p16-pr-sub mono">feat/login-form → main · 커밋 3개 + 이번 커밋</div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><div class="p16-title-line">[test] LoginForm 단위 테스트 추가</div><div>&nbsp;</div><div>- 제출·오류 표시 케이스</div><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-pressed" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+          </aside>
+          <div class="menu glass-l3" style="left:16px;top:196px;width:288px" data-component="CommitSplitMenu" data-spec="커밋 분할 메뉴 (v0.2)" data-note="L3 메뉴 · ⌄ 아래 4px · 선택 항목은 분할 버튼 기본 동작으로 기억">
+            <div class="menu-item"><span class="tick"></span><i data-lucide="git-commit-horizontal" class="i14"></i>커밋만<span class="kbd">⌘⏎</span></div>
+            <div class="menu-item"><span class="tick"><i data-lucide="check" class="i12"></i></span><i data-lucide="arrow-up-from-line" class="i14"></i>커밋 &amp; 푸시<span class="kbd">⌘⇧⏎</span></div>
+            <div class="menu-item on" data-spec="메뉴 항목 / 커밋 · 푸시 · PR 만들기"><span class="tick"></span><i data-lucide="git-pull-request-create-arrow" class="i14"></i>커밋 · 푸시 · PR 만들기<span class="kbd">⌘⌥⏎</span></div>
+            <div class="menu-sep"></div>
+            <div class="menu-item tall"><span class="tick"></span><span class="desc">열린 PR이 있으면 "커밋 · 푸시 · PR 수정"으로 바뀌고 시트 없이 요청합니다.</span></div>
+          </div>
+        </div>
+        <div class="p16-steps" data-spec="G2 클릭 수">
+          <span class="t-section">G2 · 클릭 수</span>
+          <div class="p16-step"><span class="p16-n">1</span><span>⌄ 분할 메뉴 열기</span></div>
+          <div class="p16-step"><span class="p16-n">2</span><span>"커밋 · 푸시 · PR 만들기"</span></div>
+          <div class="p16-step"><span class="p16-n">3</span><span>시트 [Claude에게 PR 만들기 요청]</span></div>
+          <div class="p16-step p16-auto-step"><i data-lucide="circle-check" class="i14 c-success"></i><span>커밋 → 푸시 → 대화에 요청 (자동)</span></div>
+          <p class="t-callout c-secondary">기본 동작으로 기억된 뒤에는 <span class="kbd">⌘⌥⏎</span> 1회 + 시트 ⏎ = <b>2</b>. PR이 이미 있으면 시트 없이 <b>1~2</b>.</p>
+        </div>
+      </div>
+      <span class="pin" style="left:10px;top:260px">1</span><span class="pin" style="left:334px;top:16px">2</span>
+      <div class="notes">
+        <p><b>상황</b>: 테스트를 stage하고 메시지를 쓴 상태. 커밋 분할 버튼 ⌄ 메뉴에 v0.2 항목 <b>"커밋 · 푸시 · PR 만들기"</b>가 추가됩니다.</p>
+        <p><span class="pin-ref">1</span>메뉴 항목 아이콘: 커밋만 <code>git-commit-horizontal</code> · 커밋 &amp; 푸시 <code>arrow-up-from-line</code> · 커밋·푸시·PR <code>git-pull-request-create-arrow</code>. 체크 표시는 현재 기본 동작.</p>
+        <p><span class="pin-ref">2</span><b>G2 클릭 수</b>: ⌄(1) → 항목(2) → 시트 요청(3) = <b>3클릭</b>으로 PRD G2 "변경 확인부터 푸시까지 3회 이내"를 PR 요청까지 확장해도 충족. 커밋·푸시는 앱이 직접, PR만 Claude가 수행.</p>
+        <ul>
+          <li>순서: 커밋(실패 시 중단, 08-08) → 푸시(거부 시 중단, 08-11) → 시트(PR-05) → 요청. 단계별 진행은 PR 영역에 한 줄 "커밋함 · 푸시 중…"으로 표시.</li>
+          <li>열린 PR이 있으면 항목이 "커밋 · 푸시 · PR 수정"이 되고 시트 없이 16-07 요청.</li>
+          <li>단축키 <code>⌘⌥⏎</code> (⌘⏎ 커밋, ⌘⇧⏎ 커밋 &amp; 푸시와 같은 계열).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" data-title="16-F 다크 모드" data-desc="PR 카드와 대화 결과의 다크 테마 확인.">
+
+    <div class="frame" data-name="16-13 다크 · PR 카드 + 대화" data-prd="PR-02, PR-07, ST-06" data-theme="dark" style="width:1440px;height:900px">
+      <div class="app p16-app ">
+        <x-titlebar ahead="0" behind="0"></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="git" git="0"></x-activitybar>
+      <aside class="sidepanel p16-panel" data-component="GitPanel" data-note="L0 Window Glass · 폭 320px · PR 영역은 커밋 입력 위에 고정 (11.13 v0.2)">
+        <div class="sp-header" data-spec="Git 패널 헤더"><span class="t-section">Source Control</span>
+          <span class="tb-branch p16-branch" data-spec="브랜치 캡슐 (GT-01)" data-note="ahead/behind는 upstream 기준, tabular-nums. PR 영역은 이 브랜치 기준으로 조회"><i data-lucide="git-branch" class="i12"></i>feat/login-form<span class="num">↑0 ↓0</span></span>
+          <div class="icon-btn " title="더 보기 (pull · 기록 · 새로 고침)" aria-label="더 보기 (pull · 기록 · 새로 고침)"><i data-lucide="ellipsis" class="i14"></i></div>
+        </div>
+        
+        <div class="pr-card " data-component="PullRequestCard" data-spec="PR 카드 / 열림 · 다크" data-note="--radius-md · 앱은 조회만 (gh pr view / Gitea API 읽기 전용) · 60초마다 + 푸시 직후 + 창 포커스 시 갱신">
+          <div class="pr-top"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="num">#42</span><span class="pill success">열림</span><span class="spacer"></span><div class="icon-btn p16-mini" title="PR 상태 새로 고침" aria-label="PR 상태 새로 고침"><i data-lucide="refresh-cw" class="i12"></i></div><span class="host-pill">GitHub</span></div>
+          <div class="pr-title ellipsis">[feat] 로그인 폼 컴포넌트 추가</div>
+          <div class="pr-meta"><span class="p16-m c-success"><i data-lucide="circle-check"></i>체크 3/3</span><span class="p16-m c-success"><i data-lucide="circle-check"></i>승인 1</span></div>
+          <div class="pr-actions"><button class="btn sm secondary" data-spec="PR 수정 (PR-03)"><i data-lucide="pencil" class="i12"></i>PR 수정</button><button class="btn sm plain" data-spec="브라우저에서 열기">브라우저에서 열기</button></div>
+        </div>
+        <div class="git-commit" data-component="CommitComposer">
+          <div class="commit-box" data-component="CommitMessageInput" data-spec="커밋 메시지 입력"><span class="ph">메시지 (⌘⏎ 커밋)</span><div class="icon-btn ai" title="AI로 메시지 생성" aria-label="AI로 메시지 생성"><i data-lucide="sparkles" class="i14"></i></div></div>
+          <div class="p16-actions">
+            <div class="split-btn" data-component="CommitSplitButton" data-spec="커밋 분할 버튼" data-note="Primary · 기본 동작 + ⌄ 메뉴 (커밋만 / 커밋 &amp; 푸시 / 커밋 · 푸시 · PR 만들기)">
+              <button class="btn primary is-disabled"><i data-lucide="git-commit-horizontal" class="i14"></i>커밋<span class="kbd">⌘⏎</span></button>
+              <button class="btn primary is-disabled" title="커밋 옵션" aria-label="커밋 옵션"><i data-lucide="chevron-down" class="i14"></i></button>
+            </div>
+            <button class="btn secondary is-disabled" data-spec="푸시 버튼 (GT-07)" data-note="ahead 0이면 비활성"><i data-lucide="arrow-up-from-line" class="i14"></i>푸시<span class="num c-secondary">0</span></button>
+          </div>
+        </div>
+        <div class="sp-scroll p16-lists">
+          <div class="p16-empty-mini"><i data-lucide="circle-check" class="i14 c-success"></i>커밋할 변경 사항이 없습니다</div>
+          <div class="sp-section-head" data-spec="섹션 헤더 · 최근 커밋 (GT-10)"><i data-lucide="chevron-down" class="chev"></i><span class="t-section">최근 커밋</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 인증 오류 메시지 표시</span><span class="p16-hash">3b7e2c1</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] useAuth 훅 추가</span><span class="p16-hash">9d41a0f</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-secondary"></i><span class="ellipsis grow">[feat] 로그인 폼 컴포넌트 추가</span><span class="p16-hash">a1b2c3d</span></div>
+          <div class="list-row"><i data-lucide="git-commit-horizontal" class="i14 c-tertiary"></i><span class="ellipsis grow c-secondary">[chore] Vite 설정 정리</span><span class="p16-hash">5e0f9aa</span></div>
+        </div>
+      </aside>
+      <section class="chat" data-component="ChatPanel" data-note="가운데 떠 있는 패널 · 본문 최대 760px · 작업 중 Claude Glow">
+        <div class="chat-header scrolled">
+          <span class="title">로그인 폼 컴포넌트 구현</span>
+          <span class="pill" data-spec="MCP 상태 캡슐 (CH-17)"><i data-lucide="plug" class="i12"></i>MCP 2</span>
+          <div class="tb-group"><div class="icon-btn " title="대화 목록 ⌘⇧H" aria-label="대화 목록 ⌘⇧H"><i data-lucide="messages-square" class="i14"></i></div><div class="icon-btn " title="새 대화 ⌘N" aria-label="새 대화 ⌘N"><i data-lucide="message-square-plus" class="i14"></i></div></div>
+        </div>
+        <div class="messages bottom">
+          <div class="msg-user">에러 메시지 문구를 시안과 맞추고 타입 검사까지 돌려줘.</div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="tool-line"><i data-lucide="file-pen-line"></i>파일 2개 수정 · <span class="mono">LoginForm.tsx, useAuth.mts</span><i data-lucide="chevron-right" class="i12"></i></div>
+            <div class="md"><p>문구를 시안과 맞췄고 <code>npm run typecheck</code>가 통과했습니다.</p></div>
+          </div>
+          <div class="msg-user p16-auto" data-component="AutoRequestMessage" data-spec="자동 생성 요청 메시지 (PR-03, PR-04)" data-note="사용자 메시지와 같은 블록 + sparkles 캡슐. 요약 표시, 원문은 펼쳐서 확인. 전송 뒤에는 일반 사용자 메시지와 동일하게 되감기(CH-13) 가능">
+            <div class="p16-auto-head"><span class="pill accent" data-spec="자동 생성 캡슐"><i data-lucide="sparkles" class="i12"></i>자동 생성 요청</span><span class="c-tertiary t-caption">Git 패널 · PR 만들기</span></div>
+            <p class="p16-auto-body">현재 브랜치로 GitHub PR을 만들어 주세요. 이미 열린 PR이 있으면 새로 만들지 말고 그 PR을 수정하세요.</p>
+            <div class="p16-req" data-spec="구조화 요청 요약" data-note="앱이 채운 필드. 값은 mono · 키 88px 고정 열"><span class="k">호스트</span><span class="v"><span class="host-pill">GitHub</span> github.com/jay/my-app</span><span class="k">head → base</span><span class="v">feat/login-form → main</span><span class="k">옵션</span><span class="v">초안 아님 · --assignee @me</span><span class="k">템플릿</span><span class="v">.github/PULL_REQUEST_TEMPLATE.md</span></div>
+            <div class="p16-raw"><i data-lucide="chevron-right" class="i12"></i>요청 원문 보기 <span class="c-tertiary">· PR 만들기 · 12필드</span></div>
+          </div>
+          <div class="msg-claude">
+            <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+            <div class="tool-line"><i data-lucide="file-search"></i>파일 2개 읽음 · 기존 PR 조회 · 본문 작성<i data-lucide="chevron-right" class="i12"></i></div>
+            <div class="approval decided"><div class="ap-decided"><i data-lucide="shield-check" class="i14 c-success"></i>허용됨 · 이번만 · <span class="mono">gh pr create</span></div></div>
+            
+            <div class="tool r2" data-component="ToolCard" data-spec="도구 카드 / gh pr create 완료">
+              <div class="tool-head"><i data-lucide="square-terminal" class="i14"></i><span class="tname">Bash</span><span class="target">gh pr create --base main --assignee @me --title "[feat] 로그인 폼 컴포넌트 추가" …</span><span class="c-success"><i data-lucide="check" class="i14"></i></span><i data-lucide="chevron-down" class="chev"></i></div><div class="tool-body"><div class="bash-out"><span class="c-tertiary">Creating pull request for feat/login-form into main in jay/my-app</span>
+https://github.com/jay/my-app/pull/42</div></div>
+            </div>
+            <div class="md"><p>PR을 만들었습니다: <a class="c-link p16-url" data-spec="PR URL 링크 (PR-07)">github.com/jay/my-app/pull/42</a></p>
+              <ul><li><code>.github/PULL_REQUEST_TEMPLATE.md</code> 양식으로 변경 요약·테스트 항목 작성</li><li>커밋 3개 기준, 담당자 <code>@me</code>, base <code>main</code></li></ul></div>
+            <div class="turn-summary" data-component="TurnChangeSummary" data-spec="턴 요약 / PR 결과" data-note="파일 변경이 없는 턴이므로 파일 목록 대신 PR 결과 행">
+              <div class="turn-head"><i data-lucide="git-pull-request" class="i14 c-success"></i><span class="ttl">PR #42 만듦</span><span class="stat c-tertiary">파일 변경 없음</span><span class="spacer"></span><span class="t-caption c-tertiary">14:12</span></div>
+              <div class="turn-files">
+                <div class="turn-file"><span class="fname">[feat] 로그인 폼 컴포넌트 추가</span><span class="fpath mono">main ← feat/login-form</span><span class="host-pill">GitHub</span></div>
+              </div>
+              <div class="turn-actions"><button class="btn sm secondary">브라우저에서 열기</button><button class="btn sm plain"><i data-lucide="git-branch" class="i12"></i>Git 패널에서 보기</button></div>
+            </div>
+          </div></div>
+        <div class="composer-wrap" data-component="Composer">
+          <div class="composer">
+            <div class="field"><span class="ph">메시지를 입력하세요. <span class="mono">/</span> 스킬, <span class="mono">@</span> 파일</span></div>
+            <div class="composer-actions">
+              <div class="icon-btn md" title="파일 첨부" aria-label="파일 첨부"><i data-lucide="paperclip"></i></div>
+              <div class="icon-btn md" title="스킬 (/)" aria-label="스킬 (/)"><i data-lucide="slash"></i></div>
+              <div class="icon-btn md" title="파일 멘션 (@)" aria-label="파일 멘션 (@)"><i data-lucide="at-sign"></i></div>
+              <div class="spacer"></div><button class="send-btn is-disabled" title="전송 ⏎" aria-label="전송"><i data-lucide="arrow-up"></i></button>
+            </div>
+          </div>
+          <div class="configbar" data-component="ConfigBar">
+            <span class="cfg"><i data-lucide="cpu"></i>Opus 5.5<i data-lucide="chevron-down"></i></span>
+            <span class="cfg"><i data-lucide="signal"></i>high<i data-lucide="chevron-down"></i></span>
+            <span class="cfg"><i data-lucide="brain"></i>Thinking<i data-lucide="lock"></i></span>
+            <span class="cfg-sep"></span>
+            <span class="cfg" data-spec="권한 모드 (CF-04)"><i data-lucide="shield"></i>기본 모드<i data-lucide="chevron-down"></i></span>
+            <span class="spacer"></span>
+            <span class="cfg"><span class="ctx-gauge" style="--p:0.24"></span>ctx 24%</span>
+          </div>
+        </div>
+      </section>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+        </div>
+        <x-statusbar ></x-statusbar>
+      </div>
+      
+      <div class="notes">
+        <p>16-05와 같은 구성의 <b>다크</b> 확인용 (검토 패널 펼침 상태). 체크 3/3 통과 · 승인 1.</p>
+        <ul>
+          <li>PR 카드는 <code>--bg-surface</code> + <code>--separator-strong</code> 1px 외곽선. 다크에서 사이드 유리(<code>--vibrancy-sidebar</code>) 위 대비 확인.</li>
+          <li>상태 캡슐은 <code>--success-subtle</code>/<code>--accent-subtle</code> 배경 + 상태색 글자 — 다크 값이 자동 적용.</li>
+          <li>호스트 캡슐 <code>--bg-hover</code> 배경 · 대화의 <code>sparkles</code> 캡슐은 <code>--accent-subtle</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

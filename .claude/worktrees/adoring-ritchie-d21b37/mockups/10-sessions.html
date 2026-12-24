@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>10 대화 목록 · Claude ADE</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <link rel="stylesheet" href="shared/viewer.css">
+  <style>
+/* 10 페이지 전용 — 토큰만 사용 */
+.p10-panel { width: 288px; background: var(--vibrancy-sidebar); border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--separator); padding: var(--space-3) 0; flex: none; }
+.p10-scroll { display: flex; flex-direction: column; gap: 1px; }
+.p10-scroll .session-row, .p10-cell .session-row, .p10-panel .session-row { min-height: 52px; justify-content: center; }
+.p10-pin { color: var(--text-tertiary); }
+.p10-pill-warn { background: var(--warning-subtle); color: var(--warning); }
+.p10-time { color: var(--text-tertiary); font-variant-numeric: tabular-nums; flex: none; }
+.session-row .s-title .p10-live, .session-row .s-title .p10-row-actions, .session-row .s-title .p10-row-actions span, .session-row .s-title .p10-sel { flex: none; }
+.session-row .s-title .p10-rename { flex: 1; }
+.p10-row-actions { display: flex; gap: 1px; margin: -3px -4px -3px 0; }
+.p10-row-actions .icon-btn { width: 20px; height: 20px; }
+.p10-ctx-target { box-shadow: inset 0 0 0 2px var(--accent); }
+.p10-new .s-title span { color: var(--text-secondary); font-style: italic; font-weight: 500; }
+.p10-ext { color: var(--info); display: inline-flex; align-items: center; gap: 3px; flex: none; }
+.p10-ext-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--info); flex: none; }
+.p10-archived .s-title span { color: var(--text-secondary); }
+/* 보관함 진입 바: --bar-md, 구분선 없음(6.2) · 아이콘 = 정렬선 A */
+.p10-foot { flex: none; height: var(--bar-md); display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--inset-panel); margin: 0 var(--space-4) var(--space-2); border-radius: var(--radius-sm); background: var(--bg-hover); font: 500 12px/16px var(--font-ui); color: var(--text-secondary); }
+.p10-foot .num { color: var(--text-tertiary); }
+.p10-foot.bump { color: var(--accent); }
+.p10-foot.bump .num { color: var(--accent); }
+.p10-sel { background: var(--accent-subtle); border-radius: 2px; }
+.p10-rename { margin: -2px -4px; flex: 1; }
+.p10-rename-hint { font: 400 11px/14px var(--font-ui); color: var(--text-tertiary); }
+.p10-skel { height: 12px; border-radius: var(--radius-xs); background: linear-gradient(90deg, var(--bg-hover), var(--bg-pressed), var(--bg-hover)); background-size: 200% 100%; animation: shimmer 1.6s linear infinite; }
+.p10-skel.block { height: 56px; border-radius: var(--radius-lg); }
+.p10-skel.card { height: 32px; border-radius: var(--radius-md); }
+.p10-skel-group { display: flex; flex-direction: column; gap: var(--space-3); }
+.p10-divider { display: flex; align-items: center; gap: var(--space-4); font: 500 11px/14px var(--font-ui); color: var(--text-tertiary); white-space: nowrap; }
+.p10-divider::before, .p10-divider::after { content: ""; flex: 1; height: 1px; background: var(--separator); }
+.p10-divider .mono { color: var(--text-secondary); }
+.p10-loading { display: flex; align-items: center; gap: var(--space-3); font: 400 12px/16px var(--font-ui); color: var(--text-secondary); }
+.p10-shortcuts { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-5); width: 240px; }
+.p10-shortcuts > div { display: flex; align-items: center; gap: var(--space-4); font: 400 12px/16px var(--font-ui); color: var(--text-secondary); }
+.p10-shortcuts .kbd { min-width: 44px; justify-content: center; }
+.p10-legend { display: grid; grid-template-columns: 150px 288px; align-items: center; gap: var(--space-3) var(--space-6); }
+.p10-legend-label { font: 600 12px/16px var(--font-ui); display: flex; flex-direction: column; gap: 2px; }
+.p10-legend-label span { font: 400 11px/14px var(--font-ui); color: var(--text-tertiary); }
+.p10-legend .session-row { margin: 0; background-clip: padding-box; }
+.p10-cell { background: var(--vibrancy-sidebar); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); box-shadow: inset 0 0 0 1px var(--separator); position: relative; }
+.p10-back { font: 600 13px/18px var(--font-ui); flex: 1; display: flex; align-items: center; gap: var(--space-2); }
+.p10-archive-note { margin: 0 var(--space-4) var(--space-4); }
+/* 그룹 라벨도 정렬선 A(12px)에서 시작 */
+.p10-scroll .group-label { padding-left: var(--inset-panel); padding-right: var(--inset-panel); }
+/* 사이드 패널 단독 근접 프레임 */
+.app.p10-solo { display: flex; }
+.app.p10-solo > .sidepanel { margin: 0; width: 100%; }
+.p10-clear.icon-btn { width: 16px; height: 16px; }
+.p10-stop-icon { fill: currentColor; }
+.p10-empty-side { height: auto; padding-top: var(--space-10); }
+</style>
+</head>
+<body>
+<main class="board">
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="10-A 대화 목록" data-desc="11.15 대화 목록 (SS-01 ~ SS-07). 원본은 Claude Code의 <code>~/.claude/projects/</code> JSONL을 그대로 쓰고, 앱은 제목·고정·보관 같은 부가 정보만 따로 저장합니다. 그래서 터미널의 <code>claude --resume</code>과 같은 기록을 공유합니다. <b>v0.2</b>: 목록은 사이드 패널에 머물고, 선택한 대화는 <b>가운데 대화 패널</b>에 열립니다. 오른쪽 검토 패널·하단 패널은 대화를 바꿔도 그대로 유지됩니다.">
+
+    <div class="frame" data-name="10-01 대화 목록 기본" data-prd="SS-02, SS-03" style="width:1440px;height:900px">
+      <div class="app" style="--side-w:288px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="sessions"></x-activitybar>
+          <aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header"><span class="t-section">대화</span>
+            <div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div>
+            <div class="icon-btn" title="필터·정렬" aria-label="필터·정렬"><i data-lucide="list-filter" class="i14"></i></div>
+          </div>
+          <div class="sp-search"><div class="input sm " data-spec="검색 필드 (SS-05)" data-note="⌘F · 제목과 첫 프롬프트 대상 · 입력 즉시 필터 (100ms 디바운스)"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">제목, 첫 프롬프트 검색</span><span class="spacer"></span><span class="kbd">⌘F</span></div></div>
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="group-label">고정</div><div class="session-row " data-component="SessionRow" data-spec="행 / 고정">
+              <div class="s-title"><span>인증 API 설계 메모</span><i data-lucide="pin" class="i12 p10-pin"></i></div>
+              <div class="s-meta"><span class="prompt">auth API 엔드포인트 구조 정리해줘</span><span class="p10-time">9월 18일</span></div>
+            </div><div class="group-label">오늘</div><div class="session-row selected" data-component="SessionRow" data-spec="행 / 현재 대화 · 실행 중">
+              <div class="s-title"><span class="pulse p10-live" data-spec="실행 중 표시"><i></i><i></i><i></i></span><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="prompt">디자인 시안대로 로그인 폼 컴포넌트 만들어줘</span><span class="p10-time">14:30</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>useAuth 훅 에러 처리</span></div>
+              <div class="s-meta"><span class="prompt">useAuth에서 401 응답 처리 추가해줘</span><span class="p10-time">11:05</span></div>
+            </div><div class="session-row " data-component="SessionRow" data-spec="행 / 다른 브랜치">
+              <div class="s-title"><span>타입 검사 오류 수정</span></div>
+              <div class="s-meta"><span class="prompt">tsc 에러 12개 한 번에 고쳐줘</span><span class="p10-time">09:40</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">어제</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>로그인 폼 대화 상자 리팩터링</span></div>
+              <div class="s-meta"><span class="prompt">Modal 컴포넌트로 로그인 폼 감싸줘</span><span class="p10-time">어제</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>README 설치 가이드 갱신</span></div>
+              <div class="s-meta"><span class="prompt">README에 pnpm 설치 방법 추가</span><span class="p10-time">어제</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">지난 7일</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>Button 컴포넌트 variant 추가</span></div>
+              <div class="s-meta"><span class="prompt">Button에 ghost, danger variant 추가</span><span class="p10-time">9월 19일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>feat/button-variants</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>vite 설정 정리</span></div>
+              <div class="s-meta"><span class="prompt">vite.config에서 안 쓰는 플러그인 정리</span><span class="p10-time">9월 17일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">이전</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>프로젝트 초기 설정</span></div>
+              <div class="s-meta"><span class="prompt">React + TypeScript 프로젝트 세팅해줘</span><span class="p10-time">9월 2일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>ESLint 규칙 마이그레이션</span></div>
+              <div class="s-meta"><span class="prompt">flat config로 옮겨줘</span><span class="p10-time">8월 28일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>chore/eslint</span></div>
+            </div></div></div>
+          <div class="p10-foot " data-spec="보관함 진입점 (SS-07)" data-note="목록 하단 고정 34px · 클릭 시 보관함 보기(10-06b)"><i data-lucide="archive" class="i14"></i>보관함<span class="num">12</span><span class="spacer"></span><i data-lucide="chevron-right" class="i12 c-tertiary"></i></div>
+        </aside>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat state="running"></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+      </div>
+      <span class="pin" style="left:300px;top:84px">1</span>
+      <span class="pin" style="left:300px;top:140px">2</span>
+      <span class="pin" style="left:300px;top:218px">3</span>
+      <span class="pin" style="left:300px;top:340px">4</span>
+      <span class="pin" style="left:300px;top:842px">5</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 액티비티 바의 대화 목록 아이콘 또는 <code>⌘⇧H</code>. 현재 프로젝트(<code>~/.claude/projects/</code>의 JSONL)의 대화를 최근 수정 순으로 보여줍니다 (SS-02).</p>
+        <p><span class="pin-ref">1</span><b>검색</b> <code>⌘F</code> (SS-05) — 10-03.</p>
+        <p><span class="pin-ref">2</span><b>고정</b> 섹션은 날짜 그룹보다 위. 고정 행은 제목 오른쪽에 12px 핀 아이콘.</p>
+        <p><span class="pin-ref">3</span><b>현재 대화</b> <code>--accent-subtle</code>(사이드 패널 포커스가 없으면 <code>--bg-selected-inactive</code>). <b>실행 중</b>이면 제목 앞 Thinking Pulse. 단일 세션 원칙에 따라 실행 중인 대화는 항상 현재 대화 하나뿐입니다.</p>
+        <p><span class="pin-ref">4</span><b>브랜치 캡슐</b>: 대화를 만든 브랜치가 현재 브랜치(<code>feat/login-form</code>)와 <b>다를 때만</b> <code>--warning</code> 캡슐로 표시합니다. 같은 브랜치 행은 캡슐을 생략해 첫 프롬프트 요약 폭을 확보(288px 패널 기준 약 150px) — 브랜치 이름은 행 툴팁에 항상 포함.</p>
+        <p><span class="pin-ref">5</span><b>보관함</b> 진입점 — 목록 하단 고정. 구분선 없이 <code>--bg-hover</code> 32px(<code>--bar-md</code>) 행, 아이콘은 정렬선 A(12px).</p>
+        <p><b>가운데 대화</b>: 현재 대화(실행 중)가 열려 있고 Claude Glow가 흐름. 대화 헤더 캡슐 그룹의 <code>messages-square</code> 버튼(⌘⇧H)도 이 목록을 열고, <code>message-square-plus</code>(⌘N)는 새 대화.</p>
+        <ul><li>행 52px: 제목(<code>--font-headline</code> 13/600) + 첫 프롬프트 요약 · 수정 시각 · (다른 브랜치일 때) 브랜치 캡슐.</li><li>그룹: 고정 / 오늘 / 어제 / 지난 7일 / 이전. 시각 표기 13.3 규칙 (오늘 <code>14:30</code>, 그 외 <code>9월 21일</code>).</li><li>클릭: 대화 열기(SS-03) · 더블클릭: 이름 변경(SS-04) · 우클릭: 메뉴(10-04).</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="10-02 행 상태" data-prd="SS-02" style="width:560px;height:600px">
+      
+      <div class="cmp">
+        <div class="p10-legend">
+          <div class="p10-legend-label">기본<span></span></div><div class="p10-cell"><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>useAuth 훅 에러 처리</span></div>
+              <div class="s-meta"><span class="prompt">useAuth에서 401 응답 처리 추가해줘</span><span class="p10-time">11:05</span></div>
+            </div></div>
+          <div class="p10-legend-label">hover<span>--bg-hover · 액션 3개</span></div><div class="p10-cell"><div class="session-row is-hover" data-component="SessionRow" data-spec="행 / hover" data-note="hover 시 시각·브랜치는 유지하고 제목 줄 오른쪽에 고정·보관·더 보기 20px 버튼">
+              <div class="s-title"><span>useAuth 훅 에러 처리</span><span class="p10-row-actions" data-spec="행 액션 (hover)"><span class="icon-btn" title="고정" aria-label="고정"><i data-lucide="pin" class="i12"></i></span><span class="icon-btn" title="보관 ⌘⌫" aria-label="보관"><i data-lucide="archive" class="i12"></i></span><span class="icon-btn" title="더 보기" aria-label="더 보기"><i data-lucide="ellipsis" class="i12"></i></span></span></div>
+              <div class="s-meta"><span class="prompt">useAuth에서 401 응답 처리 추가해줘</span><span class="p10-time">11:05</span></div>
+            </div></div>
+          <div class="p10-legend-label">선택<span>현재 대화 · --accent-subtle</span></div><div class="p10-cell"><div class="session-row selected" data-component="SessionRow">
+              <div class="s-title"><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="prompt">디자인 시안대로 로그인 폼 컴포넌트 만들어줘</span><span class="p10-time">14:30</span></div>
+            </div></div>
+          <div class="p10-legend-label">선택 · 포커스 없음<span>--bg-selected-inactive</span></div><div class="p10-cell"><div class="session-row" style="background:var(--bg-selected-inactive)" data-component="SessionRow">
+              <div class="s-title"><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="prompt">디자인 시안대로 로그인 폼 컴포넌트 만들어줘</span><span class="p10-time">14:30</span></div>
+            </div></div>
+          <div class="p10-legend-label">실행 중<span>Thinking Pulse · 현재 대화만</span></div><div class="p10-cell"><div class="session-row selected" data-component="SessionRow" data-spec="행 / 실행 중">
+              <div class="s-title"><span class="pulse p10-live" data-spec="실행 중 표시"><i></i><i></i><i></i></span><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="prompt">디자인 시안대로 로그인 폼 컴포넌트 만들어줘</span><span class="p10-time">14:30</span></div>
+            </div></div>
+          <div class="p10-legend-label">고정<span>제목 오른쪽 핀 12px</span></div><div class="p10-cell"><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>인증 API 설계 메모</span><i data-lucide="pin" class="i12 p10-pin"></i></div>
+              <div class="s-meta"><span class="prompt">auth API 엔드포인트 구조 정리해줘</span><span class="p10-time">9월 18일</span></div>
+            </div></div>
+          <div class="p10-legend-label">터미널에서 갱신<span>--info · 10-12</span></div><div class="p10-cell"><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="p10-ext" data-spec="외부 갱신 표시"><i data-lucide="square-terminal" class="i12"></i>터미널에서 업데이트됨</span><span class="p10-time">14:41</span></div>
+            </div></div>
+          <div class="p10-legend-label">다른 브랜치<span>--warning 캡슐 + 툴팁</span></div><div class="p10-cell"><div class="session-row " data-component="SessionRow" data-spec="행 / 다른 브랜치" data-note="대화의 gitBranch ≠ 현재 브랜치. 열 수는 있으며 경고만 표시">
+              <div class="s-title"><span>타입 검사 오류 수정</span></div>
+              <div class="s-meta"><span class="prompt">tsc 에러 12개 한 번에 고쳐줘</span><span class="p10-time">09:40</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><span class="tooltip" style="left:40px;top:calc(100% + 4px)" data-spec="툴팁 / 다른 브랜치"><i data-lucide="git-branch" class="i12 c-warning"></i>main에서 만든 대화입니다. 현재 브랜치: feat/login-form</span></div>
+        </div>
+      </div>
+      <span class="pin" style="left:530px;top:520px">1</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 대화 목록 행이 가질 수 있는 상태 (11.15).</p>
+        <ul>
+          <li><b>hover</b>: 제목 줄 오른쪽에 고정 · 보관 · 더 보기(…) 버튼. 행 높이는 바뀌지 않습니다.</li>
+          <li><b>선택</b>: 사이드 패널에 포커스가 있으면 <code>--accent-subtle</code>, 없으면 <code>--bg-selected-inactive</code> (10.3).</li>
+          <li><b>실행 중</b>: 제목 앞 Thinking Pulse(5px 점 3개). 턴이 끝나면 즉시 사라짐.</li>
+          <li><b>터미널에서 갱신</b>: 앱 밖에서 JSONL이 바뀐 대화. 첫 프롬프트 자리에 <code>--info</code> "터미널에서 업데이트됨".</li>
+        </ul>
+        <p><span class="pin-ref">1</span><b>다른 브랜치</b>: 대화를 만든 브랜치가 현재 체크아웃과 다르면 <code>--warning</code> 캡슐 + 툴팁. 열면 가운데 대화 상단에 "이 대화는 main에서 시작했습니다" 안내 배너(자동 체크아웃하지 않음).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="10-B 검색 · 관리" data-desc="검색(SS-05), 우클릭 메뉴, 이름 변경(SS-04), 분기(SS-06), 보관(SS-07). 보관은 되돌릴 수 있으므로 확인 대화상자 대신 되돌리기 토스트를 씁니다.">
+
+    <div class="frame" data-name="10-03a 검색 결과" data-prd="SS-05" style="width:320px;height:520px">
+      
+      <div class="app p10-solo"><aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header"><span class="t-section">대화</span>
+            <div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div>
+            <div class="icon-btn" title="필터·정렬" aria-label="필터·정렬"><i data-lucide="list-filter" class="i14"></i></div>
+          </div>
+          <div class="sp-search"><div class="input sm is-focus" data-spec="검색 필드 (SS-05)" data-note="⌘F · 제목과 첫 프롬프트 대상 · 입력 즉시 필터 (100ms 디바운스)"><i data-lucide="search" class="i12 c-tertiary"></i><span>로그인</span><span class="caret"></span><span class="spacer"></span><span class="icon-btn p10-clear" title="검색어 지우기 Esc" aria-label="검색어 지우기"><i data-lucide="x" class="i12"></i></span></div></div>
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="group-label">결과 3개</div><div class="session-row selected" data-component="SessionRow" data-spec="검색 결과 행" data-note="일치 부분 mark.hl (--accent-subtle 배경). 첫 프롬프트는 일치 위치가 보이도록 앞부분 생략">
+              <div class="s-title"><span><mark class="hl">로그인</mark> 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="prompt">디자인 시안대로 <mark class="hl">로그인</mark> 폼 컴포넌트…</span><span class="p10-time">14:30</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span><mark class="hl">로그인</mark> 폼 대화 상자 리팩터링</span></div>
+              <div class="s-meta"><span class="prompt">Modal 컴포넌트로 <mark class="hl">로그인</mark> 폼 감싸줘</span><span class="p10-time">어제</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>useAuth 훅 에러 처리</span></div>
+              <div class="s-meta"><span class="prompt">…401이면 <mark class="hl">로그인</mark> 화면으로 보내줘</span><span class="p10-time">11:05</span></div>
+            </div></div></div>
+          
+        </aside></div>
+      <div class="notes">
+        
+        <p><b>상황</b>: 목록에서 <code>⌘F</code> 후 "로그인" 입력. 제목과 첫 프롬프트를 대상으로 즉시 필터(100ms 디바운스).</p>
+        <ul><li>일치 부분은 <code>mark.hl</code>(<code>--accent-subtle</code> 배경, 글자색 유지).</li><li>검색 중에는 날짜 그룹 대신 "결과 N개" 한 개 그룹, 최근 수정 순. 고정 대화도 섞어서 표시.</li><li>첫 프롬프트 뒤쪽에서 일치하면 앞을 "…"로 줄여 일치 위치가 보이게.</li><li><code>↓</code> 결과로 이동, <code>⏎</code> 열기, <code>Esc</code> 검색어 지우기 → 한 번 더 <code>Esc</code> 필드 포커스 해제.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="10-03b 검색 결과 없음" data-prd="SS-05, SS-07" style="width:320px;height:520px">
+      
+      <div class="app p10-solo"><aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header"><span class="t-section">대화</span>
+            <div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div>
+            <div class="icon-btn" title="필터·정렬" aria-label="필터·정렬"><i data-lucide="list-filter" class="i14"></i></div>
+          </div>
+          <div class="sp-search"><div class="input sm is-focus" data-spec="검색 필드 (SS-05)" data-note="⌘F · 제목과 첫 프롬프트 대상 · 입력 즉시 필터 (100ms 디바운스)"><i data-lucide="search" class="i12 c-tertiary"></i><span>pnpm 워크스페이스</span><span class="caret"></span><span class="spacer"></span><span class="icon-btn p10-clear" title="검색어 지우기 Esc" aria-label="검색어 지우기"><i data-lucide="x" class="i12"></i></span></div></div>
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="empty" style="height:auto;padding:var(--space-8) var(--space-6);" data-spec="검색 결과 없음">
+              <i data-lucide="search-x" class="i32"></i>
+              <div class="t-title2">일치하는 대화가 없습니다</div>
+              <div class="t-callout">제목과 첫 프롬프트만 검색합니다. 보관한 대화는 보관함에서 찾을 수 있습니다.</div>
+              <button class="btn sm secondary" style="margin-top:var(--space-3);"><i data-lucide="archive" class="i12"></i>보관함에서 검색</button>
+            </div></div></div>
+          
+        </aside></div>
+      <div class="notes">
+        
+        <p><b>상황</b>: 검색어와 일치하는 대화가 없음. 11.18 빈 상태 구조(32px 아이콘 + 제목 + 한 줄 설명 + 버튼 1개).</p>
+        <ul><li>검색 범위(제목·첫 프롬프트)를 알려 기대치를 맞추고, 보관함으로 같은 검색어를 넘기는 버튼 1개.</li><li>메시지 본문 전체 검색은 MVP 제외(PRD 3.2) — 문구로 약속하지 않습니다.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="10-04 우클릭 메뉴" data-prd="SS-04, SS-06, SS-07" style="width:1440px;height:900px">
+      <div class="app" style="--side-w:288px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="sessions"></x-activitybar>
+          <aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header"><span class="t-section">대화</span>
+            <div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div>
+            <div class="icon-btn" title="필터·정렬" aria-label="필터·정렬"><i data-lucide="list-filter" class="i14"></i></div>
+          </div>
+          <div class="sp-search"><div class="input sm " data-spec="검색 필드 (SS-05)" data-note="⌘F · 제목과 첫 프롬프트 대상 · 입력 즉시 필터 (100ms 디바운스)"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">제목, 첫 프롬프트 검색</span><span class="spacer"></span><span class="kbd">⌘F</span></div></div>
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="group-label">고정</div><div class="session-row " data-component="SessionRow" data-spec="행 / 고정">
+              <div class="s-title"><span>인증 API 설계 메모</span><i data-lucide="pin" class="i12 p10-pin"></i></div>
+              <div class="s-meta"><span class="prompt">auth API 엔드포인트 구조 정리해줘</span><span class="p10-time">9월 18일</span></div>
+            </div><div class="group-label">오늘</div><div class="session-row selected" data-component="SessionRow" data-spec="행 / 현재 대화">
+              <div class="s-title"><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="prompt">디자인 시안대로 로그인 폼 컴포넌트 만들어줘</span><span class="p10-time">14:30</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>useAuth 훅 에러 처리</span></div>
+              <div class="s-meta"><span class="prompt">useAuth에서 401 응답 처리 추가해줘</span><span class="p10-time">11:05</span></div>
+            </div><div class="session-row " data-component="SessionRow" data-spec="행 / 다른 브랜치">
+              <div class="s-title"><span>타입 검사 오류 수정</span></div>
+              <div class="s-meta"><span class="prompt">tsc 에러 12개 한 번에 고쳐줘</span><span class="p10-time">09:40</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">어제</div><div class="session-row p10-ctx-target" data-component="SessionRow">
+              <div class="s-title"><span>로그인 폼 대화 상자 리팩터링</span></div>
+              <div class="s-meta"><span class="prompt">Modal 컴포넌트로 로그인 폼 감싸줘</span><span class="p10-time">어제</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>README 설치 가이드 갱신</span></div>
+              <div class="s-meta"><span class="prompt">README에 pnpm 설치 방법 추가</span><span class="p10-time">어제</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">지난 7일</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>Button 컴포넌트 variant 추가</span></div>
+              <div class="s-meta"><span class="prompt">Button에 ghost, danger variant 추가</span><span class="p10-time">9월 19일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>feat/button-variants</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>vite 설정 정리</span></div>
+              <div class="s-meta"><span class="prompt">vite.config에서 안 쓰는 플러그인 정리</span><span class="p10-time">9월 17일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">이전</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>프로젝트 초기 설정</span></div>
+              <div class="s-meta"><span class="prompt">React + TypeScript 프로젝트 세팅해줘</span><span class="p10-time">9월 2일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>ESLint 규칙 마이그레이션</span></div>
+              <div class="s-meta"><span class="prompt">flat config로 옮겨줘</span><span class="p10-time">8월 28일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>chore/eslint</span></div>
+            </div></div></div>
+          <div class="p10-foot " data-spec="보관함 진입점 (SS-07)" data-note="목록 하단 고정 34px · 클릭 시 보관함 보기(10-06b)"><i data-lucide="archive" class="i14"></i>보관함<span class="num">12</span><span class="spacer"></span><i data-lucide="chevron-right" class="i12 c-tertiary"></i></div>
+        </aside>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+        <div class="menu glass-l3" style="left:240px;top:440px;width:220px" data-component="SessionContextMenu" data-spec="대화 우클릭 메뉴" data-note="L3 · 커서 위치에서 열림 · 대상 행은 2px accent 테두리(macOS 컨텍스트 대상 표시)">
+          <div class="menu-item on"><i data-lucide="pencil" class="i14"></i>이름 변경<span class="kbd">⏎</span></div>
+          <div class="menu-item"><i data-lucide="pin" class="i14"></i>고정</div>
+          <div class="menu-item" data-spec="복제해서 분기 (SS-06)" data-note="forkSession으로 새 세션 ID 생성 · 제목 뒤에 '(분기)' · 새 대화가 현재 대화가 됨"><i data-lucide="git-fork" class="i14"></i>복제해서 분기</div>
+          <div class="menu-sep"></div>
+          <div class="menu-item"><i data-lucide="folder-search" class="i14"></i>Finder에서 JSONL 보기</div>
+          <div class="menu-item"><i data-lucide="copy" class="i14"></i>세션 ID 복사</div>
+          <div class="menu-sep"></div>
+          <div class="menu-item" data-spec="보관 (SS-07)"><i data-lucide="archive" class="i14"></i>보관<span class="kbd">⌘⌫</span></div>
+        </div>
+      </div>
+      <span class="pin" style="left:464px;top:488px">1</span>
+      <span class="pin" style="left:464px;top:519px">2</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: "로그인 폼 대화 상자 리팩터링" 행을 우클릭(또는 hover 시 … 버튼). 대상 행은 선택을 바꾸지 않고 2px <code>--accent</code> 테두리로만 표시합니다.</p>
+        <ul><li><b>이름 변경</b> → 10-05 인라인 편집 (<code>customTitle</code>, SS-04).</li><li><b>고정</b> / 고정 행이면 "고정 해제".</li></ul>
+        <p><span class="pin-ref">1</span><b>복제해서 분기</b>(SS-06): <code>forkSession</code>으로 같은 기록을 가진 새 세션을 만들고 바로 엽니다. 원본은 그대로. 제목 "로그인 폼 대화 상자 리팩터링 (분기)".</p>
+        <p><span class="pin-ref">2</span><b>Finder에서 JSONL 보기</b>: <code>~/.claude/projects/…/&lt;session-id&gt;.jsonl</code>을 Finder에서 선택. 디버깅·백업용.</p>
+        <ul><li><b>보관</b>은 되돌릴 수 있으므로 확인 없이 실행 + 되돌리기 토스트 (10-06). "삭제"는 제공하지 않습니다(원본 JSONL은 Claude Code 소유).</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="10-05 인라인 이름 변경" data-prd="SS-04" style="width:360px;height:260px">
+      
+      <div class="cmp" style="padding:var(--space-6) var(--space-4);"><div class="p10-panel" style="width:100%"><div class="group-label">어제</div><div class="session-row selected" data-spec="행 / 이름 변경 중">
+              <div class="s-title"><div class="input sm is-focus p10-rename" data-spec="인라인 이름 변경 필드" data-note="행 높이 유지 · 제목 전체 선택 상태로 시작 · 최대 80자"><span class="p10-sel">로그인 폼 대화 상자 리팩터링</span><span class="caret"></span></div></div>
+              <div class="s-meta"><span class="p10-rename-hint">⏎ 저장 · Esc 취소 · 비우면 자동 제목으로</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>README 설치 가이드 갱신</span></div>
+              <div class="s-meta"><span class="prompt">README에 pnpm 설치 방법 추가</span><span class="p10-time">어제</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div></div></div>
+      <div class="notes">
+        
+        <p><b>상황</b>: 우클릭 → 이름 변경, 행 더블클릭, 또는 선택 후 <code>⏎</code>. 제목 줄이 같은 자리에서 입력 필드로 바뀌고 전체 선택됩니다.</p>
+        <ul><li><code>⏎</code> 저장 → 앱 부가 정보에 <code>customTitle</code> 저장 (JSONL은 수정하지 않음). 채팅 헤더 제목도 즉시 갱신.</li><li><code>Esc</code>는 취소, 포커스 이탈은 <b>저장</b> (Finder 규칙).</li><li>빈 값으로 저장하면 자동 생성 제목(첫 프롬프트 요약)으로 되돌림.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="10-06 보관 → 되돌리기 토스트" data-prd="SS-07" style="width:1440px;height:900px">
+      <div class="app" style="--side-w:288px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="sessions"></x-activitybar>
+          <aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header"><span class="t-section">대화</span>
+            <div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div>
+            <div class="icon-btn" title="필터·정렬" aria-label="필터·정렬"><i data-lucide="list-filter" class="i14"></i></div>
+          </div>
+          <div class="sp-search"><div class="input sm " data-spec="검색 필드 (SS-05)" data-note="⌘F · 제목과 첫 프롬프트 대상 · 입력 즉시 필터 (100ms 디바운스)"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">제목, 첫 프롬프트 검색</span><span class="spacer"></span><span class="kbd">⌘F</span></div></div>
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="group-label">고정</div><div class="session-row " data-component="SessionRow" data-spec="행 / 고정">
+              <div class="s-title"><span>인증 API 설계 메모</span><i data-lucide="pin" class="i12 p10-pin"></i></div>
+              <div class="s-meta"><span class="prompt">auth API 엔드포인트 구조 정리해줘</span><span class="p10-time">9월 18일</span></div>
+            </div><div class="group-label">오늘</div><div class="session-row selected" data-component="SessionRow" data-spec="행 / 현재 대화">
+              <div class="s-title"><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="prompt">디자인 시안대로 로그인 폼 컴포넌트 만들어줘</span><span class="p10-time">14:30</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>useAuth 훅 에러 처리</span></div>
+              <div class="s-meta"><span class="prompt">useAuth에서 401 응답 처리 추가해줘</span><span class="p10-time">11:05</span></div>
+            </div><div class="session-row " data-component="SessionRow" data-spec="행 / 다른 브랜치">
+              <div class="s-title"><span>타입 검사 오류 수정</span></div>
+              <div class="s-meta"><span class="prompt">tsc 에러 12개 한 번에 고쳐줘</span><span class="p10-time">09:40</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">어제</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>로그인 폼 대화 상자 리팩터링</span></div>
+              <div class="s-meta"><span class="prompt">Modal 컴포넌트로 로그인 폼 감싸줘</span><span class="p10-time">어제</span></div>
+            </div><div class="group-label">지난 7일</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>Button 컴포넌트 variant 추가</span></div>
+              <div class="s-meta"><span class="prompt">Button에 ghost, danger variant 추가</span><span class="p10-time">9월 19일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>feat/button-variants</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>vite 설정 정리</span></div>
+              <div class="s-meta"><span class="prompt">vite.config에서 안 쓰는 플러그인 정리</span><span class="p10-time">9월 17일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">이전</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>프로젝트 초기 설정</span></div>
+              <div class="s-meta"><span class="prompt">React + TypeScript 프로젝트 세팅해줘</span><span class="p10-time">9월 2일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>ESLint 규칙 마이그레이션</span></div>
+              <div class="s-meta"><span class="prompt">flat config로 옮겨줘</span><span class="p10-time">8월 28일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>chore/eslint</span></div>
+            </div></div></div>
+          <div class="p10-foot bump" data-spec="보관함 진입점 (SS-07)" data-note="목록 하단 고정 34px · 클릭 시 보관함 보기(10-06b)"><i data-lucide="archive" class="i14"></i>보관함<span class="num">12</span><span class="spacer"></span><i data-lucide="chevron-right" class="i12 c-tertiary"></i></div>
+        </aside>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+        <div class="toast glass-l3" style="left:496px;top:698px;right:auto;bottom:auto" data-component="Toast" data-spec="토스트 / 보관 되돌리기" data-note="6초 유지(되돌리기가 있는 토스트는 4초 → 6초) · hover 시 유지">
+          <i data-lucide="archive" class="c-secondary"></i><span class="ellipsis">대화 1개를 보관했습니다</span><span class="spacer"></span><button class="btn sm plain c-accent">되돌리기</button><span class="kbd">⌘Z</span>
+        </div>
+      </div>
+      <span class="pin" style="left:300px;top:842px">1</span>
+      <span class="pin" style="left:784px;top:690px">2</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: "README 설치 가이드 갱신"을 보관(우클릭 → 보관, hover 액션, <code>⌘⌫</code>). 확인 없이 바로 목록에서 빠집니다.</p>
+        <p><span class="pin-ref">1</span><b>보관함 진입점</b>: 개수 11 → 12로 바뀌고 1초 동안 <code>--accent</code>로 강조(행이 어디로 갔는지 알려줌).</p>
+        <p><span class="pin-ref">2</span><b>토스트</b>: "대화 1개를 보관했습니다"(여러 개 선택 시 개수만 바뀜) + 되돌리기(<code>⌘Z</code>). 되돌리면 원래 위치로 복귀. 가운데 대화의 떠 있는 입력창 바로 위 12px, 대화 패널 가운데 정렬 — 입력창과 오른쪽 검토·하단 패널을 가리지 않음.</p>
+        <ul><li>원본 JSONL은 삭제하지 않음 (SS-07). 앱 부가 정보에 <code>archived: true</code>만 기록.</li><li>현재 대화를 보관하면 목록의 다음 대화가 아니라 <b>빈 새 대화</b>로 전환 (의도치 않은 resume 방지).</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="10-06b 보관함 보기" data-prd="SS-07" style="width:320px;height:560px">
+      
+      <div class="app p10-solo"><aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header">
+            <div class="p10-back"><span class="icon-btn" title="대화 목록으로 ⌘[" aria-label="대화 목록으로"><i data-lucide="chevron-left" class="i14"></i></span>보관함<span class="t-caption c-tertiary">12</span></div>
+          </div>
+          <div class="sp-search"><div class="input sm " data-spec="보관함 검색" data-note="⌘F · 제목과 첫 프롬프트 대상 · 입력 즉시 필터 (100ms 디바운스)"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">보관함 검색</span><span class="spacer"></span><span class="kbd">⌘F</span></div></div>
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="group-label">이번 주 보관</div><div class="session-row p10-archived is-hover" data-component="SessionRow" data-spec="보관 행 / hover">
+              <div class="s-title"><span>README 설치 가이드 갱신</span><span class="p10-row-actions"><span class="btn sm secondary" style="height:20px"><i data-lucide="archive-restore" class="i12"></i>보관 해제</span></span></div>
+              <div class="s-meta"><span class="prompt">README에 pnpm 설치 방법 추가</span><span class="p10-time">어제</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="session-row p10-archived" data-component="SessionRow">
+              <div class="s-title"><span>로그인 버튼 스피너 실험</span></div>
+              <div class="s-meta"><span class="prompt">Button loading prop 실험해봐</span><span class="p10-time">9월 20일</span></div>
+            </div><div class="group-label">이전</div><div class="session-row p10-archived" data-component="SessionRow">
+              <div class="s-title"><span>vite 6 업그레이드 시도</span></div>
+              <div class="s-meta"><span class="prompt">vite 6으로 올려보고 깨지는 것 확인</span><span class="p10-time">9월 10일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="session-row p10-archived" data-component="SessionRow">
+              <div class="s-title"><span>storybook 도입 검토</span></div>
+              <div class="s-meta"><span class="prompt">storybook 붙이면 어떤지 봐줘</span><span class="p10-time">9월 4일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="session-row p10-archived" data-component="SessionRow">
+              <div class="s-title"><span>CSS modules 전환</span></div>
+              <div class="s-meta"><span class="prompt">styled-components 걷어내기</span><span class="p10-time">8월 30일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>chore/css</span></div>
+            </div></div></div>
+          
+        </aside></div>
+      <div class="notes">
+        
+        <p><b>상황</b>: 목록 하단 "보관함 12" 클릭. 같은 사이드 패널 안에서 보관함 목록으로 전환(뒤로 <code>⌘[</code>).</p>
+        <ul><li>그룹은 보관한 시점 기준 (이번 주 보관 / 이전). 행 제목은 <code>--text-secondary</code>.</li><li>hover 시 "보관 해제" 버튼 → 원래 날짜 그룹으로 복귀 + 토스트 "대화를 목록으로 되돌렸습니다".</li><li>보관된 대화를 클릭하면 읽기 전용으로 열고, 입력창 자리에 <code>[보관 해제하고 이어가기]</code> 버튼을 둡니다.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="10-C 열기 · 전환 · 새 대화" data-desc="SS-01 새 대화, SS-03 이전 대화 복원·resume. 한 번에 하나의 세션만 실행합니다(단일 세션 원칙).">
+
+    <div class="frame" data-name="10-07a 이전 대화 열기 · 복원 중" data-prd="SS-03" style="width:1440px;height:900px">
+      <div class="app" style="--side-w:288px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="sessions"></x-activitybar>
+          <aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header"><span class="t-section">대화</span>
+            <div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div>
+            <div class="icon-btn" title="필터·정렬" aria-label="필터·정렬"><i data-lucide="list-filter" class="i14"></i></div>
+          </div>
+          <div class="sp-search"><div class="input sm " data-spec="검색 필드 (SS-05)" data-note="⌘F · 제목과 첫 프롬프트 대상 · 입력 즉시 필터 (100ms 디바운스)"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">제목, 첫 프롬프트 검색</span><span class="spacer"></span><span class="kbd">⌘F</span></div></div>
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="group-label">고정</div><div class="session-row " data-component="SessionRow" data-spec="행 / 고정">
+              <div class="s-title"><span>인증 API 설계 메모</span><i data-lucide="pin" class="i12 p10-pin"></i></div>
+              <div class="s-meta"><span class="prompt">auth API 엔드포인트 구조 정리해줘</span><span class="p10-time">9월 18일</span></div>
+            </div><div class="group-label">오늘</div><div class="session-row " data-component="SessionRow" data-spec="행 / 현재 대화">
+              <div class="s-title"><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="prompt">디자인 시안대로 로그인 폼 컴포넌트 만들어줘</span><span class="p10-time">14:30</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>useAuth 훅 에러 처리</span></div>
+              <div class="s-meta"><span class="prompt">useAuth에서 401 응답 처리 추가해줘</span><span class="p10-time">11:05</span></div>
+            </div><div class="session-row " data-component="SessionRow" data-spec="행 / 다른 브랜치">
+              <div class="s-title"><span>타입 검사 오류 수정</span></div>
+              <div class="s-meta"><span class="prompt">tsc 에러 12개 한 번에 고쳐줘</span><span class="p10-time">09:40</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">어제</div><div class="session-row selected" data-component="SessionRow">
+              <div class="s-title"><span>로그인 폼 대화 상자 리팩터링</span></div>
+              <div class="s-meta"><span class="prompt">Modal 컴포넌트로 로그인 폼 감싸줘</span><span class="p10-time">어제</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>README 설치 가이드 갱신</span></div>
+              <div class="s-meta"><span class="prompt">README에 pnpm 설치 방법 추가</span><span class="p10-time">어제</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">지난 7일</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>Button 컴포넌트 variant 추가</span></div>
+              <div class="s-meta"><span class="prompt">Button에 ghost, danger variant 추가</span><span class="p10-time">9월 19일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>feat/button-variants</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>vite 설정 정리</span></div>
+              <div class="s-meta"><span class="prompt">vite.config에서 안 쓰는 플러그인 정리</span><span class="p10-time">9월 17일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">이전</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>프로젝트 초기 설정</span></div>
+              <div class="s-meta"><span class="prompt">React + TypeScript 프로젝트 세팅해줘</span><span class="p10-time">9월 2일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>ESLint 규칙 마이그레이션</span></div>
+              <div class="s-meta"><span class="prompt">flat config로 옮겨줘</span><span class="p10-time">8월 28일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>chore/eslint</span></div>
+            </div></div></div>
+          <div class="p10-foot " data-spec="보관함 진입점 (SS-07)" data-note="목록 하단 고정 34px · 클릭 시 보관함 보기(10-06b)"><i data-lucide="archive" class="i14"></i>보관함<span class="num">12</span><span class="spacer"></span><i data-lucide="chevron-right" class="i12 c-tertiary"></i></div>
+        </aside>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat title="로그인 폼 대화 상자 리팩터링"><template class="messages">
+              <div class="p10-loading" data-spec="복원 중 표시">
+                <span class="spinner"></span>대화를 불러오는 중… <span class="c-tertiary">메시지 48개</span>
+              </div>
+              <div class="p10-skel-group" data-spec="스켈레톤 / 사용자 메시지"><div class="p10-skel block"></div></div>
+              <div class="p10-skel-group" data-spec="스켈레톤 / Claude 응답" data-note="shimmer 1.6s · prefers-reduced-motion 이면 정지"><div class="p10-skel" style="width:30%"></div><div class="p10-skel" style="width:92%"></div><div class="p10-skel" style="width:78%"></div><div class="p10-skel card"></div><div class="p10-skel card"></div><div class="p10-skel" style="width:60%"></div></div>
+              <div class="p10-skel-group"><div class="p10-skel block" style="height:40px"></div></div>
+              <div class="p10-skel-group"><div class="p10-skel" style="width:30%"></div><div class="p10-skel" style="width:86%"></div><div class="p10-skel" style="width:50%"></div></div>
+            </template><x-composer empty><div class="field"><span class="ph">대화를 불러오는 중…</span></div></x-composer></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+      </div>
+      <span class="pin" style="left:620px;top:123px">1</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 목록에서 어제 대화 "로그인 폼 대화 상자 리팩터링" 클릭. 선택 표시는 즉시 옮기고, 가운데 대화 패널은 JSONL을 읽는 동안 스켈레톤을 보여줍니다. 오른쪽 검토 패널의 열린 파일은 그대로.</p>
+        <p><span class="pin-ref">1</span>상단에 스피너 + "대화를 불러오는 중… 메시지 48개". 스켈레톤은 사용자 블록 / 응답 줄 / 도구 카드 모양을 흉내 냅니다.</p>
+        <ul><li>300ms 안에 끝나면 스켈레톤 없이 바로 표시(깜빡임 방지).</li><li>복원 중 입력창은 비활성 placeholder "대화를 불러오는 중…".</li><li>파일이 손상되었거나 없으면: "대화 기록을 읽지 못했습니다. Finder에서 JSONL을 확인하세요." + <code>[Finder에서 보기]</code>.</li><li>완료 → 10-07b.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="10-07b 복원됨" data-prd="SS-03" style="width:1440px;height:900px">
+      <div class="app" style="--side-w:288px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="sessions"></x-activitybar>
+          <aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header"><span class="t-section">대화</span>
+            <div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div>
+            <div class="icon-btn" title="필터·정렬" aria-label="필터·정렬"><i data-lucide="list-filter" class="i14"></i></div>
+          </div>
+          <div class="sp-search"><div class="input sm " data-spec="검색 필드 (SS-05)" data-note="⌘F · 제목과 첫 프롬프트 대상 · 입력 즉시 필터 (100ms 디바운스)"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">제목, 첫 프롬프트 검색</span><span class="spacer"></span><span class="kbd">⌘F</span></div></div>
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="group-label">고정</div><div class="session-row " data-component="SessionRow" data-spec="행 / 고정">
+              <div class="s-title"><span>인증 API 설계 메모</span><i data-lucide="pin" class="i12 p10-pin"></i></div>
+              <div class="s-meta"><span class="prompt">auth API 엔드포인트 구조 정리해줘</span><span class="p10-time">9월 18일</span></div>
+            </div><div class="group-label">오늘</div><div class="session-row " data-component="SessionRow" data-spec="행 / 현재 대화">
+              <div class="s-title"><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="prompt">디자인 시안대로 로그인 폼 컴포넌트 만들어줘</span><span class="p10-time">14:30</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>useAuth 훅 에러 처리</span></div>
+              <div class="s-meta"><span class="prompt">useAuth에서 401 응답 처리 추가해줘</span><span class="p10-time">11:05</span></div>
+            </div><div class="session-row " data-component="SessionRow" data-spec="행 / 다른 브랜치">
+              <div class="s-title"><span>타입 검사 오류 수정</span></div>
+              <div class="s-meta"><span class="prompt">tsc 에러 12개 한 번에 고쳐줘</span><span class="p10-time">09:40</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">어제</div><div class="session-row selected" data-component="SessionRow">
+              <div class="s-title"><span>로그인 폼 대화 상자 리팩터링</span></div>
+              <div class="s-meta"><span class="prompt">Modal 컴포넌트로 로그인 폼 감싸줘</span><span class="p10-time">어제</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>README 설치 가이드 갱신</span></div>
+              <div class="s-meta"><span class="prompt">README에 pnpm 설치 방법 추가</span><span class="p10-time">어제</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">지난 7일</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>Button 컴포넌트 variant 추가</span></div>
+              <div class="s-meta"><span class="prompt">Button에 ghost, danger variant 추가</span><span class="p10-time">9월 19일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>feat/button-variants</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>vite 설정 정리</span></div>
+              <div class="s-meta"><span class="prompt">vite.config에서 안 쓰는 플러그인 정리</span><span class="p10-time">9월 17일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">이전</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>프로젝트 초기 설정</span></div>
+              <div class="s-meta"><span class="prompt">React + TypeScript 프로젝트 세팅해줘</span><span class="p10-time">9월 2일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>ESLint 규칙 마이그레이션</span></div>
+              <div class="s-meta"><span class="prompt">flat config로 옮겨줘</span><span class="p10-time">8월 28일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>chore/eslint</span></div>
+            </div></div></div>
+          <div class="p10-foot " data-spec="보관함 진입점 (SS-07)" data-note="목록 하단 고정 34px · 클릭 시 보관함 보기(10-06b)"><i data-lucide="archive" class="i14"></i>보관함<span class="num">12</span><span class="spacer"></span><i data-lucide="chevron-right" class="i12 c-tertiary"></i></div>
+        </aside>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat title="로그인 폼 대화 상자 리팩터링" bottom><template class="messages">
+              <div class="p10-divider" data-component="ResumeDivider" data-spec="이어가기 구분선" data-note="복원한 기록 맨 위 · 11px --text-tertiary · 좌우 1px 선">어제 18:20 대화 이어가기 · <span class="mono">resume</span></div>
+              <div class="msg-user">로그인 폼을 Modal 컴포넌트로 감싸서 대화 상자로 보여줘</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="tool-line" data-spec="이전 도구 기록 (접힘)" data-note="복원한 턴의 도구 카드는 모두 접힌 한 줄 요약으로. 클릭 시 펼침"><i data-lucide="layers"></i>이전 도구 기록 7개 · <span class="mono">Read 4 · Edit 2 · Bash 1</span><i data-lucide="chevron-right" class="i12"></i></div>
+                <div class="md"><p><code class="path">src/components/LoginForm.tsx</code>를 <code>Modal</code>로 감쌌습니다. 바깥 클릭과 <code>Esc</code>로 닫히고, 열릴 때 아이디 입력에 포커스가 갑니다.</p></div>
+              </div>
+              <div class="msg-user">닫기 버튼 포커스 순서도 확인해줘</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="tool-line"><i data-lucide="layers"></i>이전 도구 기록 3개 · <span class="mono">Read 2 · Edit 1</span><i data-lucide="chevron-right" class="i12"></i></div>
+                <div class="md"><p>닫기 버튼을 마지막 탭 순서로 옮기고 <code>aria-label="닫기"</code>를 추가했습니다.</p></div>
+              </div>
+            </template><x-composer focus empty><div class="field"><span class="caret"></span><span class="ph">이어서 입력하면 이 대화를 resume합니다</span></div></x-composer></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+      </div>
+      <span class="pin" style="left:349px;top:374px">1</span>
+      <span class="pin" style="left:349px;top:485px">2</span>
+      <span class="pin" style="left:349px;top:760px">3</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 복원 완료. 마지막 메시지가 보이도록 아래로 스크롤된 상태로 표시합니다 (SS-03).</p>
+        <p><span class="pin-ref">1</span><b>구분선</b> "어제 18:20 대화 이어가기 · resume": 복원한 기록 맨 위. 여기서 새 메시지를 보내면 기록 끝에 "오늘 14:52" 구분선이 하나 더 붙습니다.</p>
+        <p><span class="pin-ref">2</span><b>이전 도구 기록</b>: 복원한 턴의 도구 카드·thinking은 한 줄 요약(R0 묶음 스타일)으로 접어서 표시. 텍스트 응답만 펼쳐 둡니다.</p>
+        <p><span class="pin-ref">3</span><b>입력창</b>: placeholder "이어서 입력하면 이 대화를 resume합니다". 첫 전송 시 <code>resume: sessionId</code>로 SDK 세션 시작. 설정 바는 대화에 저장된 모델·권한 모드로 복원.</p>
+      </div>
+    </div>
+    <div class="frame" data-name="10-08 실행 중 전환 확인" data-prd="SS-03, CH-05" style="width:1440px;height:900px">
+      <div class="app" style="--side-w:288px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="sessions"></x-activitybar>
+          <aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header"><span class="t-section">대화</span>
+            <div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div>
+            <div class="icon-btn" title="필터·정렬" aria-label="필터·정렬"><i data-lucide="list-filter" class="i14"></i></div>
+          </div>
+          <div class="sp-search"><div class="input sm " data-spec="검색 필드 (SS-05)" data-note="⌘F · 제목과 첫 프롬프트 대상 · 입력 즉시 필터 (100ms 디바운스)"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">제목, 첫 프롬프트 검색</span><span class="spacer"></span><span class="kbd">⌘F</span></div></div>
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="group-label">고정</div><div class="session-row " data-component="SessionRow" data-spec="행 / 고정">
+              <div class="s-title"><span>인증 API 설계 메모</span><i data-lucide="pin" class="i12 p10-pin"></i></div>
+              <div class="s-meta"><span class="prompt">auth API 엔드포인트 구조 정리해줘</span><span class="p10-time">9월 18일</span></div>
+            </div><div class="group-label">오늘</div><div class="session-row selected" data-component="SessionRow" data-spec="행 / 현재 대화 · 실행 중">
+              <div class="s-title"><span class="pulse p10-live" data-spec="실행 중 표시"><i></i><i></i><i></i></span><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="prompt">디자인 시안대로 로그인 폼 컴포넌트 만들어줘</span><span class="p10-time">14:30</span></div>
+            </div><div class="session-row is-hover" data-component="SessionRow">
+              <div class="s-title"><span>useAuth 훅 에러 처리</span><span class="p10-row-actions" data-spec="행 액션 (hover)"><span class="icon-btn" title="고정" aria-label="고정"><i data-lucide="pin" class="i12"></i></span><span class="icon-btn" title="보관 ⌘⌫" aria-label="보관"><i data-lucide="archive" class="i12"></i></span><span class="icon-btn" title="더 보기" aria-label="더 보기"><i data-lucide="ellipsis" class="i12"></i></span></span></div>
+              <div class="s-meta"><span class="prompt">useAuth에서 401 응답 처리 추가해줘</span><span class="p10-time">11:05</span></div>
+            </div><div class="session-row " data-component="SessionRow" data-spec="행 / 다른 브랜치">
+              <div class="s-title"><span>타입 검사 오류 수정</span></div>
+              <div class="s-meta"><span class="prompt">tsc 에러 12개 한 번에 고쳐줘</span><span class="p10-time">09:40</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">어제</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>로그인 폼 대화 상자 리팩터링</span></div>
+              <div class="s-meta"><span class="prompt">Modal 컴포넌트로 로그인 폼 감싸줘</span><span class="p10-time">어제</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>README 설치 가이드 갱신</span></div>
+              <div class="s-meta"><span class="prompt">README에 pnpm 설치 방법 추가</span><span class="p10-time">어제</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">지난 7일</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>Button 컴포넌트 variant 추가</span></div>
+              <div class="s-meta"><span class="prompt">Button에 ghost, danger variant 추가</span><span class="p10-time">9월 19일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>feat/button-variants</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>vite 설정 정리</span></div>
+              <div class="s-meta"><span class="prompt">vite.config에서 안 쓰는 플러그인 정리</span><span class="p10-time">9월 17일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">이전</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>프로젝트 초기 설정</span></div>
+              <div class="s-meta"><span class="prompt">React + TypeScript 프로젝트 세팅해줘</span><span class="p10-time">9월 2일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>ESLint 규칙 마이그레이션</span></div>
+              <div class="s-meta"><span class="prompt">flat config로 옮겨줘</span><span class="p10-time">8월 28일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>chore/eslint</span></div>
+            </div></div></div>
+          <div class="p10-foot " data-spec="보관함 진입점 (SS-07)" data-note="목록 하단 고정 34px · 클릭 시 보관함 보기(10-06b)"><i data-lucide="archive" class="i14"></i>보관함<span class="num">12</span><span class="spacer"></span><i data-lucide="chevron-right" class="i12 c-tertiary"></i></div>
+        </aside>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat state="running"></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+        <div class="scrim" data-spec="스크림 (L4)">
+          <div class="dialog" data-component="ConfirmDialog" data-spec="전환 확인 대화상자" data-note="Alert 420px · 기본 포커스 '취소' · Esc 취소">
+            <i data-lucide="square" class="i48 c-warning d-icon p10-stop-icon"></i>
+            <div class="t-title2">현재 턴을 중단하고 전환합니다</div>
+            <p class="t-body c-secondary">Claude가 ‘로그인 폼 컴포넌트 구현’에서 <span class="mono">npm run typecheck</span>를 실행하고 있습니다. 전환하면 실행을 중단하고, 지금까지의 대화는 저장됩니다.</p>
+            <div class="d-actions"><button class="btn secondary is-focus">취소</button><button class="btn primary">중단하고 전환</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        
+        <p><b>상황</b>: 현재 대화가 실행 중일 때 목록의 다른 대화("useAuth 훅 에러 처리")를 클릭하거나 <code>⌘N</code>. <b>단일 세션 원칙</b>: 동시에 실행하는 Claude Code 세션은 1개뿐입니다.</p>
+        <ul>
+          <li>제목은 결과를 말하는 문장, 본문은 무엇이 중단되는지(현재 도구·대상) + 무엇이 보존되는지.</li>
+          <li><b>기본 포커스 "취소"</b>(R3 규칙). <code>Esc</code> = 취소, <code>⏎</code> = 취소.</li>
+          <li><b>중단하고 전환</b>: <code>interrupt()</code> → 현재 턴 종료 이벤트 대기(최대 3초) → 선택한 대화 복원(10-07a).</li>
+          <li>승인 대기 카드만 떠 있는 상태(도구 실행 전)도 같은 대화상자, 본문은 "승인을 기다리는 요청을 거부하고 전환합니다."</li>
+        </ul>
+      </div>
+    </div>
+    <div class="frame" data-name="10-09 새 대화" data-prd="SS-01" style="width:1440px;height:900px">
+      <div class="app" style="--side-w:288px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="sessions"></x-activitybar>
+          <aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header"><span class="t-section">대화</span>
+            <div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div>
+            <div class="icon-btn" title="필터·정렬" aria-label="필터·정렬"><i data-lucide="list-filter" class="i14"></i></div>
+          </div>
+          <div class="sp-search"><div class="input sm " data-spec="검색 필드 (SS-05)" data-note="⌘F · 제목과 첫 프롬프트 대상 · 입력 즉시 필터 (100ms 디바운스)"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">제목, 첫 프롬프트 검색</span><span class="spacer"></span><span class="kbd">⌘F</span></div></div>
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="group-label">고정</div><div class="session-row " data-component="SessionRow" data-spec="행 / 고정">
+              <div class="s-title"><span>인증 API 설계 메모</span><i data-lucide="pin" class="i12 p10-pin"></i></div>
+              <div class="s-meta"><span class="prompt">auth API 엔드포인트 구조 정리해줘</span><span class="p10-time">9월 18일</span></div>
+            </div><div class="group-label">오늘</div><div class="session-row selected p10-new" data-component="SessionRow" data-spec="행 / 새 대화 (임시)" data-note="첫 메시지를 보내기 전까지 JSONL이 없음 → 다른 대화로 이동하면 사라짐">
+              <div class="s-title"><span>새 대화</span></div>
+              <div class="s-meta"><span class="prompt">아직 메시지가 없습니다</span><span class="p10-time">방금</span></div>
+            </div><div class="session-row " data-component="SessionRow" data-spec="행 / 현재 대화">
+              <div class="s-title"><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="prompt">디자인 시안대로 로그인 폼 컴포넌트 만들어줘</span><span class="p10-time">14:30</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>useAuth 훅 에러 처리</span></div>
+              <div class="s-meta"><span class="prompt">useAuth에서 401 응답 처리 추가해줘</span><span class="p10-time">11:05</span></div>
+            </div><div class="session-row " data-component="SessionRow" data-spec="행 / 다른 브랜치">
+              <div class="s-title"><span>타입 검사 오류 수정</span></div>
+              <div class="s-meta"><span class="prompt">tsc 에러 12개 한 번에 고쳐줘</span><span class="p10-time">09:40</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">어제</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>로그인 폼 대화 상자 리팩터링</span></div>
+              <div class="s-meta"><span class="prompt">Modal 컴포넌트로 로그인 폼 감싸줘</span><span class="p10-time">어제</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>README 설치 가이드 갱신</span></div>
+              <div class="s-meta"><span class="prompt">README에 pnpm 설치 방법 추가</span><span class="p10-time">어제</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">지난 7일</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>Button 컴포넌트 variant 추가</span></div>
+              <div class="s-meta"><span class="prompt">Button에 ghost, danger variant 추가</span><span class="p10-time">9월 19일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>feat/button-variants</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>vite 설정 정리</span></div>
+              <div class="s-meta"><span class="prompt">vite.config에서 안 쓰는 플러그인 정리</span><span class="p10-time">9월 17일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">이전</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>프로젝트 초기 설정</span></div>
+              <div class="s-meta"><span class="prompt">React + TypeScript 프로젝트 세팅해줘</span><span class="p10-time">9월 2일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>ESLint 규칙 마이그레이션</span></div>
+              <div class="s-meta"><span class="prompt">flat config로 옮겨줘</span><span class="p10-time">8월 28일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>chore/eslint</span></div>
+            </div></div></div>
+          <div class="p10-foot " data-spec="보관함 진입점 (SS-07)" data-note="목록 하단 고정 34px · 클릭 시 보관함 보기(10-06b)"><i data-lucide="archive" class="i14"></i>보관함<span class="num">12</span><span class="spacer"></span><i data-lucide="chevron-right" class="i12 c-tertiary"></i></div>
+        </aside>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat title="새 대화"><template class="messages">
+              <div class="empty" data-component="EmptyChat" data-spec="빈 대화" data-note="11.18: 예시 프롬프트 카드 대신 단축키 안내 3줄">
+                <i class="claude-mark" style="width:32px;height:32px"></i>
+                <div class="t-title2">무엇을 만들까요?</div>
+                <div class="t-callout">my-app · feat/login-form</div>
+                <div class="p10-shortcuts">
+                  <div><span class="kbd">/</span>스킬과 명령 실행</div>
+                  <div><span class="kbd">@</span>프로젝트 파일 참조</div>
+                  <div><span class="kbd">⇧Tab</span>권한 모드 전환</div>
+                </div>
+              </div>
+            </template><x-composer focus empty><div class="field"><span class="caret"></span><span class="ph">메시지를 입력하세요. <span class="mono">/</span> 스킬, <span class="mono">@</span> 파일</span></div></x-composer></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+      </div>
+      <span class="pin" style="left:300px;top:230px">1</span>
+      <span class="pin" style="left:695px;top:363px">2</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: <code>⌘N</code>, 목록 헤더의 새 대화 버튼, 또는 대화 헤더 캡슐 그룹의 새 대화 버튼(<code>message-square-plus</code>) (SS-01). 기존 세션과 분리된 새 세션.</p>
+        <p><span class="pin-ref">1</span><b>임시 행</b> "새 대화"(이탤릭, <code>--text-secondary</code>)를 "오늘" 맨 위에 선택 상태로 추가. 첫 메시지를 보내면 제목이 자동 생성 제목으로 바뀌고 JSONL이 생깁니다. 보내기 전에 다른 대화로 가면 임시 행은 사라집니다.</p>
+        <p><span class="pin-ref">2</span><b>빈 대화</b>(가운데 패널): Claude 마크 + 프로젝트·브랜치 + 단축키 안내 3줄(11.18). 입력창 자동 포커스.</p>
+        <ul><li>설정 바는 설정 화면의 새 대화 기본값(CF-06)으로 초기화.</li><li>이미 빈 새 대화에 있으면 <code>⌘N</code>은 입력창 포커스만.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="10-10 대화 없음" data-prd="SS-02" style="width:1440px;height:900px">
+      <div class="app" style="--side-w:288px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="sessions"></x-activitybar>
+          <aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header"><span class="t-section">대화</span>
+            <div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div>
+            <div class="icon-btn" title="필터·정렬" aria-label="필터·정렬"><i data-lucide="list-filter" class="i14"></i></div>
+          </div>
+          
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="empty p10-empty-side" data-spec="대화 없음 빈 상태">
+              <i data-lucide="messages-square" class="i32"></i>
+              <div class="t-title2">아직 대화가 없습니다</div>
+              <div class="t-callout">이 프로젝트에서 나눈 대화가 여기에 표시됩니다. 터미널에서 시작한 대화도 함께 보입니다.</div>
+              <button class="btn sm secondary" style="margin-top:var(--space-3);"><i data-lucide="message-square-plus" class="i12"></i>새 대화<span class="kbd">⌘N</span></button>
+            </div></div></div>
+          
+        </aside>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat title="새 대화"><template class="messages">
+              <div class="empty" data-component="EmptyChat" data-spec="빈 대화" data-note="11.18: 예시 프롬프트 카드 대신 단축키 안내 3줄">
+                <i class="claude-mark" style="width:32px;height:32px"></i>
+                <div class="t-title2">무엇을 만들까요?</div>
+                <div class="t-callout">my-app · feat/login-form</div>
+                <div class="p10-shortcuts">
+                  <div><span class="kbd">/</span>스킬과 명령 실행</div>
+                  <div><span class="kbd">@</span>프로젝트 파일 참조</div>
+                  <div><span class="kbd">⇧Tab</span>권한 모드 전환</div>
+                </div>
+              </div>
+            </template><x-composer focus empty><div class="field"><span class="caret"></span><span class="ph">메시지를 입력하세요. <span class="mono">/</span> 스킬, <span class="mono">@</span> 파일</span></div></x-composer></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+      </div>
+      <div class="notes">
+        
+        <p><b>상황</b>: 이 프로젝트의 <code>~/.claude/projects/&lt;경로&gt;/</code>에 JSONL이 하나도 없음 (처음 연 프로젝트).</p>
+        <ul><li>검색 필드와 보관함 진입점은 숨김 (쓸 수 없는 컨트롤을 보이지 않음). 보관한 대화만 있으면 보관함 진입점은 표시.</li><li>11.18 구조: 32px 아이콘 + 제목 + 한 줄 설명 + 버튼 1개. 설명에 터미널 대화 공유를 적어 PRD 5.4.2 설계 결정을 알립니다.</li><li>가운데 대화 패널은 10-09와 같은 빈 대화.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <section class="group" data-title="10-D 다크 · 외부 갱신" data-desc="다크 모드 확인과, 터미널 CLI와 같은 대화 기록을 공유할 때의 동기화 표시.">
+
+    <div class="frame" data-name="10-11 대화 목록 · 다크" data-prd="ST-06, SS-02" style="width:1440px;height:900px" data-theme="dark">
+      <div class="app" style="--side-w:288px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="sessions"></x-activitybar>
+          <aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header"><span class="t-section">대화</span>
+            <div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div>
+            <div class="icon-btn" title="필터·정렬" aria-label="필터·정렬"><i data-lucide="list-filter" class="i14"></i></div>
+          </div>
+          <div class="sp-search"><div class="input sm " data-spec="검색 필드 (SS-05)" data-note="⌘F · 제목과 첫 프롬프트 대상 · 입력 즉시 필터 (100ms 디바운스)"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">제목, 첫 프롬프트 검색</span><span class="spacer"></span><span class="kbd">⌘F</span></div></div>
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="group-label">고정</div><div class="session-row " data-component="SessionRow" data-spec="행 / 고정">
+              <div class="s-title"><span>인증 API 설계 메모</span><i data-lucide="pin" class="i12 p10-pin"></i></div>
+              <div class="s-meta"><span class="prompt">auth API 엔드포인트 구조 정리해줘</span><span class="p10-time">9월 18일</span></div>
+            </div><div class="group-label">오늘</div><div class="session-row selected" data-component="SessionRow" data-spec="행 / 현재 대화 · 실행 중">
+              <div class="s-title"><span class="pulse p10-live" data-spec="실행 중 표시"><i></i><i></i><i></i></span><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="prompt">디자인 시안대로 로그인 폼 컴포넌트 만들어줘</span><span class="p10-time">14:30</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>useAuth 훅 에러 처리</span></div>
+              <div class="s-meta"><span class="prompt">useAuth에서 401 응답 처리 추가해줘</span><span class="p10-time">11:05</span></div>
+            </div><div class="session-row " data-component="SessionRow" data-spec="행 / 다른 브랜치">
+              <div class="s-title"><span>타입 검사 오류 수정</span></div>
+              <div class="s-meta"><span class="prompt">tsc 에러 12개 한 번에 고쳐줘</span><span class="p10-time">09:40</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">어제</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>로그인 폼 대화 상자 리팩터링</span></div>
+              <div class="s-meta"><span class="prompt">Modal 컴포넌트로 로그인 폼 감싸줘</span><span class="p10-time">어제</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>README 설치 가이드 갱신</span></div>
+              <div class="s-meta"><span class="prompt">README에 pnpm 설치 방법 추가</span><span class="p10-time">어제</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">지난 7일</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>Button 컴포넌트 variant 추가</span></div>
+              <div class="s-meta"><span class="prompt">Button에 ghost, danger variant 추가</span><span class="p10-time">9월 19일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>feat/button-variants</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>vite 설정 정리</span></div>
+              <div class="s-meta"><span class="prompt">vite.config에서 안 쓰는 플러그인 정리</span><span class="p10-time">9월 17일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">이전</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>프로젝트 초기 설정</span></div>
+              <div class="s-meta"><span class="prompt">React + TypeScript 프로젝트 세팅해줘</span><span class="p10-time">9월 2일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>ESLint 규칙 마이그레이션</span></div>
+              <div class="s-meta"><span class="prompt">flat config로 옮겨줘</span><span class="p10-time">8월 28일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>chore/eslint</span></div>
+            </div></div></div>
+          <div class="p10-foot " data-spec="보관함 진입점 (SS-07)" data-note="목록 하단 고정 34px · 클릭 시 보관함 보기(10-06b)"><i data-lucide="archive" class="i14"></i>보관함<span class="num">12</span><span class="spacer"></span><i data-lucide="chevron-right" class="i12 c-tertiary"></i></div>
+        </aside>
+          <div class="main"><x-editor></x-editor><x-terminal></x-terminal></div>
+          <x-chat state="running"></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+      </div>
+      <div class="notes">
+        
+        <p><b>상황</b>: 다크 모드의 대화 목록 (10-01과 동일 구성).</p>
+        <ul><li>사이드 패널은 <code>--vibrancy-sidebar</code>, 선택 행 <code>--accent-subtle</code>, hover <code>--bg-hover</code>.</li><li><code>--warning</code> 브랜치 캡슐과 <code>mark.hl</code> 대비가 3:1 이상인지 확인.</li><li>그룹 라벨은 <code>--text-tertiary</code> 11px — 다크에서 너무 흐리지 않은지 QA.</li></ul>
+      </div>
+    </div>
+    <div class="frame" data-name="10-12 터미널에서 이어간 대화" data-prd="SS-03, TM-01" style="width:1440px;height:900px">
+      <div class="app" style="--side-w:288px">
+        <x-titlebar></x-titlebar>
+        <div class="app-body">
+          <x-activitybar active="sessions"></x-activitybar>
+          <aside class="sidepanel" data-component="SessionsPanel" data-note="사이드 패널 · 대화 목록 (⌘⇧H) · 이 목업에서는 288px">
+          <div class="sp-header"><span class="t-section">대화</span>
+            <div class="icon-btn" title="새 대화 ⌘N" aria-label="새 대화"><i data-lucide="message-square-plus" class="i14"></i></div>
+            <div class="icon-btn" title="필터·정렬" aria-label="필터·정렬"><i data-lucide="list-filter" class="i14"></i></div>
+          </div>
+          <div class="sp-search"><div class="input sm " data-spec="검색 필드 (SS-05)" data-note="⌘F · 제목과 첫 프롬프트 대상 · 입력 즉시 필터 (100ms 디바운스)"><i data-lucide="search" class="i12 c-tertiary"></i><span class="ph">제목, 첫 프롬프트 검색</span><span class="spacer"></span><span class="kbd">⌘F</span></div></div>
+          <div class="sp-scroll"><div class="p10-scroll" data-component="SessionList"><div class="group-label">고정</div><div class="session-row " data-component="SessionRow" data-spec="행 / 고정">
+              <div class="s-title"><span>인증 API 설계 메모</span><i data-lucide="pin" class="i12 p10-pin"></i></div>
+              <div class="s-meta"><span class="prompt">auth API 엔드포인트 구조 정리해줘</span><span class="p10-time">9월 18일</span></div>
+            </div><div class="group-label">오늘</div><div class="session-row selected" data-component="SessionRow" data-spec="행 / 현재 대화">
+              <div class="s-title"><span>로그인 폼 컴포넌트 구현</span></div>
+              <div class="s-meta"><span class="p10-ext" data-spec="외부 갱신 표시"><i data-lucide="square-terminal" class="i12"></i>터미널에서 업데이트됨</span><span class="p10-time">14:41</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>useAuth 훅 에러 처리</span></div>
+              <div class="s-meta"><span class="prompt">useAuth에서 401 응답 처리 추가해줘</span><span class="p10-time">11:05</span></div>
+            </div><div class="session-row " data-component="SessionRow" data-spec="행 / 다른 브랜치">
+              <div class="s-title"><span>타입 검사 오류 수정</span></div>
+              <div class="s-meta"><span class="prompt">tsc 에러 12개 한 번에 고쳐줘</span><span class="p10-time">09:40</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">어제</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>로그인 폼 대화 상자 리팩터링</span></div>
+              <div class="s-meta"><span class="prompt">Modal 컴포넌트로 로그인 폼 감싸줘</span><span class="p10-time">어제</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>README 설치 가이드 갱신</span></div>
+              <div class="s-meta"><span class="prompt">README에 pnpm 설치 방법 추가</span><span class="p10-time">어제</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">지난 7일</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>Button 컴포넌트 variant 추가</span></div>
+              <div class="s-meta"><span class="prompt">Button에 ghost, danger variant 추가</span><span class="p10-time">9월 19일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>feat/button-variants</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>vite 설정 정리</span></div>
+              <div class="s-meta"><span class="prompt">vite.config에서 안 쓰는 플러그인 정리</span><span class="p10-time">9월 17일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="group-label">이전</div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>프로젝트 초기 설정</span></div>
+              <div class="s-meta"><span class="prompt">React + TypeScript 프로젝트 세팅해줘</span><span class="p10-time">9월 2일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>main</span></div>
+            </div><div class="session-row " data-component="SessionRow">
+              <div class="s-title"><span>ESLint 규칙 마이그레이션</span></div>
+              <div class="s-meta"><span class="prompt">flat config로 옮겨줘</span><span class="p10-time">8월 28일</span><span class="branch-pill p10-pill-warn" title="다른 브랜치에서 만든 대화"><i data-lucide="git-branch"></i>chore/eslint</span></div>
+            </div></div></div>
+          <div class="p10-foot " data-spec="보관함 진입점 (SS-07)" data-note="목록 하단 고정 34px · 클릭 시 보관함 보기(10-06b)"><i data-lucide="archive" class="i14"></i>보관함<span class="num">12</span><span class="spacer"></span><i data-lucide="chevron-right" class="i12 c-tertiary"></i></div>
+        </aside>
+          <div class="main"><x-editor></x-editor><x-terminal><span class="prompt">jay@mac</span> <span class="path">~/project/my-app</span> <span class="dim">(feat/login-form)</span> $ claude --resume
+
+<span class="dim">? 이어갈 대화 선택</span>
+<span class="cyan">&gt;</span> 로그인 폼 컴포넌트 구현 <span class="dim">· 14:30 · feat/login-form</span>
+
+<span class="magenta">&gt;</span> 비밀번호 표시 토글도 추가해줘
+
+<span class="green">●</span> Update(<span class="cyan">src/components/LoginForm.tsx</span>)
+  <span class="dim">⎿  12줄 추가</span>
+<span class="green">●</span> 비밀번호 입력 옆에 표시/숨기기 토글을 추가했습니다.
+
+<span class="magenta">&gt;</span> <span class="term-cursor"></span></x-terminal></div>
+          <x-chat><template class="messages">
+              <div class="banner info rounded" data-component="ExternalUpdateBanner" data-spec="외부 갱신 배너" data-note="JSONL mtime·크기 변화 감지(fs.watch) · 앱이 쓰지 않은 변경일 때만">
+                <i data-lucide="square-terminal" class="i14"></i><span class="grow">터미널에서 이 대화가 업데이트되었습니다 · 메시지 4개 추가</span><button class="btn sm secondary"><i data-lucide="refresh-cw" class="i12"></i>다시 불러오기</button>
+              </div>
+              <div class="msg-user">디자인 시안대로 로그인 폼 컴포넌트 만들어줘. 에러 메시지도 보여주고.</div>
+              <div class="msg-claude">
+                <div class="claude-head"><i class="claude-mark"></i><span class="model">Opus 5.5 · high</span></div>
+                <div class="tool-line"><i data-lucide="layers"></i>도구 기록 6개 · <span class="mono">Read 4 · Write 1 · Bash 1</span><i data-lucide="chevron-right" class="i12"></i></div>
+                <div class="md"><p><code class="path">src/components/LoginForm.tsx</code>를 만들었습니다. 타입 검사를 통과했습니다.</p></div>
+              </div>
+            </template><x-composer><div class="field"><span class="ph">보내면 먼저 다시 불러온 뒤 이어갑니다</span></div></x-composer></x-chat>
+        </div>
+        <x-statusbar></x-statusbar>
+        
+      </div>
+      <span class="pin" style="left:300px;top:218px">1</span>
+      <span class="pin" style="left:349px;top:131px">2</span>
+      <span class="pin" style="left:349px;top:760px">3</span>
+      <div class="notes">
+        
+        <p><b>상황</b>: 같은 대화를 통합 터미널(또는 외부 터미널)에서 <code>claude --resume</code>으로 이어감. 앱과 CLI가 같은 JSONL을 공유하므로(PRD 5.4.2) 앱이 파일 변경을 감지합니다.</p>
+        <p><span class="pin-ref">1</span><b>목록 행</b>: 첫 프롬프트 자리에 <code>--info</code> "터미널에서 업데이트됨", 수정 시각 갱신(14:41), 목록 맨 위로 재정렬.</p>
+        <p><span class="pin-ref">2</span><b>대화 배너</b>(11.5 info, 가운데 대화 상단): "터미널에서 이 대화가 업데이트되었습니다 · 메시지 4개 추가" + <code>[다시 불러오기]</code>. 자동으로 다시 그리지 않음 — 읽던 위치를 지키기 위해.</p>
+        <p><span class="pin-ref">3</span><b>입력창</b>: 오른쪽 하단 패널의 터미널 탭(또는 외부 터미널)에서 CLI 프로세스가 아직 이 세션을 쓰고 있으면(프로세스 감지) 입력창 전송을 막고 placeholder를 "터미널에서 사용 중인 대화입니다. CLI를 종료한 뒤 보내세요."로 바꿉니다. 종료 후에는 보낼 때 먼저 다시 불러온 뒤 resume합니다.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script src="shared/partials.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>
